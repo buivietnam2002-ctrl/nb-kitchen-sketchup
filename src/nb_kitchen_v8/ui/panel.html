@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NB Tủ Bếp All-in-One V8</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface-2: #0b1222;
+    --border: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-2: #0ea5e9;
+    --ok: #10b981;
+    --warn: #f59e0b;
+    --danger: #f43f5e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    font-size: 13px;
+    background: var(--bg);
+    color: var(--text);
+    accent-color: var(--accent);
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+  header {
+    background: linear-gradient(135deg, #0b1222, #172554);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .brand { display: flex; flex-direction: column; gap: 2px; }
+  .brand h1 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: 0.2px; }
+  .brand small { color: #93c5fd; font-size: 11px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.4);
+    color: #7dd3fc; border-radius: 999px; padding: 3px 9px; font-size: 11px; font-weight: 600;
+    white-space: nowrap;
+  }
+  .badge.sel { background: rgba(16, 185, 129, 0.16); border-color: rgba(16, 185, 129, 0.45); color: #6ee7b7; }
+
+  /* Live Preview Strip */
+  .preview-strip {
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 12px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    align-items: center;
+  }
+  .preview-card {
+    background: #090f1d;
+    border: 1px solid #263449;
+    border-radius: 8px;
+    padding: 6px;
+    text-align: center;
+  }
+  .preview-card .cap {
+    font-size: 10px; font-weight: 700; color: var(--muted);
+    letter-spacing: 0.4px; margin-bottom: 4px; text-transform: uppercase;
+  }
+  .preview-card svg { width: 100%; height: 118px; display: block; }
+
+  /* Accessible Tabs */
+  .tablist {
+    display: flex;
+    overflow-x: auto;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 8px;
+    gap: 2px;
+  }
+  .tablist button[role="tab"] {
+    position: relative;
+    flex: none;
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    padding: 10px 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .tablist button[role="tab"]:hover { color: var(--text); }
+  .tablist button[role="tab"][aria-selected="true"] {
+    color: var(--accent);
+  }
+  .tablist button[role="tab"][aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    inset: auto 4px 0 4px;
+    border-block-end: 3px solid var(--accent);
+  }
+  .tablist button[role="tab"]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  main {
+    flex: 1;
+    overflow-y: auto;
+    padding-bottom: 72px;
+  }
+  .panel-inner {
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .card-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: #7dd3fc;
+    margin: 0 0 8px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .field { display: flex; flex-direction: column; gap: 3px; }
+  .field label { font-size: 11px; color: var(--muted); font-weight: 600; }
+  input[type="text"], input[type="number"], select {
+    width: 100%;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    padding: 6px 8px;
+    font-size: 12.5px;
+  }
+  input:focus, select:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: 0;
+    border-color: var(--accent);
+  }
+  .sys-pills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .sys-pill {
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 8px 6px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: center;
+  }
+  .sys-pill[aria-pressed="true"] {
+    background: rgba(56, 189, 248, 0.18);
+    border-color: var(--accent);
+    color: #bae6fd;
+  }
+
+  /* Door Type Quick Grid */
+  .door-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .door-btn {
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    border-radius: 7px;
+    padding: 7px 8px;
+    text-align: left;
+    cursor: pointer;
+    font-size: 11.5px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .door-btn strong { font-size: 12px; }
+  .door-btn span { font-size: 10.5px; color: var(--muted); }
+  .door-btn.active {
+    background: rgba(16, 185, 129, 0.16);
+    border-color: var(--ok);
+    color: #ecfdf5;
+  }
+  .door-btn.active span { color: #a7f3d0; }
+  .door-btn.rec { border-style: dashed; border-color: rgba(56, 189, 248, 0.55); }
+
+  /* Multi-cutout chips & list */
+  .preset-bar { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+  .chip-btn {
+    background: #172554;
+    border: 1px solid #3b82f6;
+    color: #dbeafe;
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .chip-btn:hover { background: #1d4ed8; }
+  .cutout-list { display: flex; flex-direction: column; gap: 8px; }
+  .cutout-item {
+    background: var(--surface-2);
+    border: 1px solid #475569;
+    border-left: 3px solid var(--danger);
+    border-radius: 8px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .cutout-item-hdr {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  }
+  .cutout-item-hdr strong { font-size: 12px; color: #fda4af; }
+  .btn-del {
+    background: rgba(244, 63, 94, 0.16);
+    border: 1px solid rgba(244, 63, 94, 0.5);
+    color: #fda4af;
+    border-radius: 5px;
+    padding: 3px 7px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .empty-hint {
+    text-align: center; color: var(--muted); font-size: 11.5px;
+    padding: 12px; border: 1px dashed var(--border); border-radius: 8px;
+  }
+
+  /* Export & GitHub buttons */
+  .btn {
+    border: none; border-radius: 7px; padding: 9px 12px;
+    font-size: 12.5px; font-weight: 700; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .btn-primary { background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff; }
+  .btn-primary:hover { filter: brightness(1.08); }
+  .btn-ok { background: linear-gradient(135deg, #059669, #10b981); color: #fff; }
+  .btn-warn { background: linear-gradient(135deg, #d97706, #f59e0b); color: #0f172a; }
+  .btn-ghost { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); }
+  .btn-full { width: 100%; }
+
+  .status-box {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 11.5px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+  }
+
+  /* Sticky Footer Action Bar */
+  footer {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: rgba(15, 23, 42, 0.96);
+    border-top: 1px solid var(--border);
+    padding: 8px 12px;
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: 8px;
+    z-index: 20;
+  }
+
+  #toast {
+    position: fixed;
+    top: 52px; left: 12px; right: 12px;
+    padding: 9px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    z-index: 50;
+    display: none;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+  }
+  #toast.ok { display: block; background: #064e3b; border: 1px solid #10b981; color: #d1fae5; }
+  #toast.err { display: block; background: #4c0519; border: 1px solid #f43f5e; color: #ffe4e6; }
+  #toast.info { display: block; background: #1e3a8a; border: 1px solid #38bdf8; color: #e0f2fe; }
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>NB Tủ Bếp All-in-One V8</h1>
+      <small id="verSub">Chuẩn CAD 2D NB • Khấu đa hạng mục • GitHub Sync</small>
+    </div>
+    <span id="selBadge" class="badge">Chế độ tạo mới</span>
+  </header>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <section class="preview-strip" aria-label="Xem trước 2D trực tiếp">
+    <div class="preview-card">
+      <div class="cap">Mặt Đứng &amp; Ký Hiệu Cánh</div>
+      <svg id="svgElev" viewBox="0 0 220 120" aria-label="Xem trước mặt đứng"></svg>
+    </div>
+    <div class="preview-card">
+      <div class="cap">Mặt Cắt B–B &amp; Khấu Tủ</div>
+      <svg id="svgSec" viewBox="0 0 220 120" aria-label="Xem trước mặt cắt"></svg>
+    </div>
+  </section>
+
+  <div class="tablist" role="tablist" aria-label="Cấu hình tủ bếp NB">
+    <button type="button" role="tab" id="tab-carcass" aria-selected="true" data-panel="panel-carcass">1. Thùng Tủ</button>
+    <button type="button" role="tab" id="tab-doors" aria-selected="false" data-panel="panel-doors">2. Cánh &amp; CNC</button>
+    <button type="button" role="tab" id="tab-cutouts" aria-selected="false" data-panel="panel-cutouts">3. Khấu Đa Hạng Mục</button>
+    <button type="button" role="tab" id="tab-export" aria-selected="false" data-panel="panel-export">4. BVKT 2D &amp; GitHub</button>
+  </div>
+
+  <main>
+    <!-- TAB 1: THÙNG TỦ -->
+    <div id="panel-carcass" role="tabpanel" aria-labelledby="tab-carcass">
+      <div class="panel-inner">
+        <div class="card">
+          <div class="card-title">Hệ Tủ &amp; Định Danh Module</div>
+          <div class="sys-pills" style="margin-bottom:8px;">
+            <button type="button" class="sys-pill" data-sys="1" aria-pressed="true">⬇ Tủ Dưới</button>
+            <button type="button" class="sys-pill" data-sys="2" aria-pressed="false">⬆ Tủ Treo</button>
+            <button type="button" class="sys-pill" data-sys="3" aria-pressed="false">▯ Tủ Đứng</button>
+          </div>
+          <div class="grid-2">
+            <div class="field"><label for="f_code">Mã tủ</label><input id="f_code" type="text" value="TD-01"></div>
+            <div class="field"><label for="f_name">Tên module</label><input id="f_name" type="text" value="Tủ dưới NB"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Kích Thước Phủ Bì (mm)</div>
+          <div class="grid-3">
+            <div class="field"><label for="c01_rong">Rộng W</label><input id="c01_rong" type="number" min="150" max="2400" step="10" value="800"></div>
+            <div class="field"><label for="c02_cao">Cao tổng H</label><input id="c02_cao" type="number" min="200" max="3000" step="10" value="790"></div>
+            <div class="field"><label for="c03_sau">Sâu thùng D</label><input id="c03_sau" type="number" min="150" max="1200" step="10" value="580"></div>
+          </div>
+          <div class="grid-3" style="margin-top:8px;">
+            <div class="field"><label for="c04_day_van">Dày ván thùng</label><input id="c04_day_van" type="number" min="9" max="36" value="18"></div>
+            <div class="field"><label for="c04b_day_hau">Dày ván hậu</label><input id="c04b_day_hau" type="number" min="5" max="25" value="18"></div>
+            <div class="field"><label for="c13_so_dot">Số đợt ngang</label><input id="c13_so_dot" type="number" min="0" max="10" value="1"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Kết Cấu Thùng, Xà &amp; Chân Tủ</div>
+          <div class="field" style="margin-bottom:8px;">
+            <label for="c05_ket_cau">6 Trường hợp kết cấu Hồi / Đáy / Hậu</label>
+            <select id="c05_ket_cau">
+              <option value="1">1. Hồi trùm đáy — Hậu lọt lòng</option>
+              <option value="2">2. Hồi trùm đáy — Hậu phủ sau</option>
+              <option value="3">3. Hồi trùm đáy — Hậu âm rãnh</option>
+              <option value="4" selected>4. Đáy trùm hồi — Hậu lọt lòng</option>
+              <option value="5">5. Đáy trùm hồi — Hậu phủ sau</option>
+              <option value="6">6. Tủ chậu rửa — Hậu 2 thanh xà</option>
+            </select>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="c06_so_xa">Thanh xà trên / Nóc</label>
+              <select id="c06_so_xa">
+                <option value="1">1. Chỉ 1 xà trước</option>
+                <option value="2">2. 2 xà trước &amp; sau</option>
+                <option value="3">3. Nóc kín</option>
+                <option value="0">0. Không xà</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="c07_huong_xa">Hướng xà trước</label>
+              <select id="c07_huong_xa">
+                <option value="1">1. Nằm ngang</option>
+                <option value="2">2. Xoay dọc (Đứng)</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid-3" style="margin-top:8px;">
+            <div class="field"><label for="c08_rong_xa">Bản rộng xà</label><input id="c08_rong_xa" type="number" value="100"></div>
+            <div class="field"><label for="c09_khau_tu">Lùi xà trước</label><input id="c09_khau_tu" type="number" value="0"></div>
+            <div class="field"><label for="c10_lui_hau">Lùi hậu TH3</label><input id="c10_lui_hau" type="number" value="15"></div>
+          </div>
+          <div class="grid-2" style="margin-top:8px;">
+            <div class="field"><label for="c11_cao_chan">Cao chân tủ (mm)</label><input id="c11_cao_chan" type="number" min="0" max="300" value="100"></div>
+            <div class="field"><label for="c12_lui_chan">Độ lùi len chân (mm)</label><input id="c12_lui_chan" type="number" min="0" max="150" value="50"></div>
+          </div>
+          <div class="field" style="margin-top:8px;">
+            <label for="carcass_mat_label">Tên vật liệu thùng (in trên BOM/BVKT)</label>
+            <input id="carcass_mat_label" type="text" value="MDF chống ẩm Melamine 18mm">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: CÁNH & PHỤ KIỆN CNC -->
+    <div id="panel-doors" role="tabpanel" aria-labelledby="tab-doors" hidden>
+      <div class="panel-inner">
+        <div class="card">
+          <div class="card-title">
+            <span>Kiểu Mở &amp; Số Cánh</span>
+            <span id="doorSysHint" style="font-size:10.5px;color:var(--ok);">Đang lọc theo Tủ dưới</span>
+          </div>
+          <div id="doorGrid" class="door-grid"></div>
+        </div>
+
+        <div class="card" id="drawerOptionsCard" hidden>
+          <div class="card-title">Tùy Chọn Ngăn Kéo (Tủ Dưới)</div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="d07_cao_nk_don">Cao mặt NK mở đơn (0 = full tủ)</label>
+              <input id="d07_cao_nk_don" type="number" min="0" max="900" value="0">
+            </div>
+            <div class="field">
+              <label for="d09_chieu_sau_ray">Chiều sâu ray trượt (mm)</label>
+              <select id="d09_chieu_sau_ray">
+                <option value="300">300 mm</option>
+                <option value="350">350 mm</option>
+                <option value="400">400 mm</option>
+                <option value="450" selected>450 mm</option>
+                <option value="500">500 mm</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid-2" style="margin-top:8px;">
+            <div class="field">
+              <label for="d08_cao_cac_tang_nk">Cao các tầng NK 2/3 tầng (vd: 320,220,140)</label>
+              <input id="d08_cao_cac_tang_nk" type="text" placeholder="Để trống = chia đều">
+            </div>
+            <div class="field">
+              <label for="d12_cao_nk_combo">Cao NK trên (Combo 1NK+2Cánh)</label>
+              <input id="d12_cao_nk_combo" type="number" min="120" max="400" value="180">
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Chất Liệu Cánh, Kính &amp; Tay Nắm</div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="b01_loai_canh">Hệ cánh tủ</label>
+              <select id="b01_loai_canh">
+                <option value="1">1. Cánh gỗ phẳng</option>
+                <option value="2">2. Cánh gỗ vát cạnh 45°</option>
+                <option value="3">3. Cánh kính khung nhôm 20mm</option>
+                <option value="4" selected>4. Cánh kính khung nhôm 53mm</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="b03_tay_nam">Kiểu tay nắm</label>
+              <select id="b03_tay_nam">
+                <option value="1">1. Tay nắm nổi (Khe 0)</option>
+                <option value="2">2. Vát cạnh 45° — Khấu xà</option>
+                <option value="3">3. Tay nắm âm C/J (Khe 25)</option>
+                <option value="4">4. Nhấn mở Push</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid-3" style="margin-top:8px;">
+            <div class="field">
+              <label for="d01_loai_kinh">Màu kính</label>
+              <select id="d01_loai_kinh">
+                <option value="1">Kính sơn kín</option>
+                <option value="2">Kính xám khói</option>
+              </select>
+            </div>
+            <div class="field"><label for="d02_day_kinh">Dày kính (mm)</label><input id="d02_day_kinh" type="number" value="5"></div>
+            <div class="field"><label for="d03_day_canh">Dày cánh (mm)</label><input id="d03_day_canh" type="number" value="18"></div>
+          </div>
+          <div class="grid-2" style="margin-top:8px;">
+            <div class="field"><label for="d04_khe_canh">Khe hở giữa cánh (mm)</label><input id="d04_khe_canh" type="number" step="0.5" value="2"></div>
+            <div class="field"><label for="door_mat_label">Nhãn vật liệu cánh (BOM)</label><input id="door_mat_label" type="text" value="Cánh kính khung nhôm 53mm"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Bản Lề CNC &amp; Xem Trước Mở Cánh 3D</div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="d10_he_ban_le">Hệ đế bản lề CNC</label>
+              <select id="d10_he_ban_le">
+                <option value="1">Blum 2 lỗ ngang (19/32 • Ø3)</option>
+                <option value="2" selected>Blum 2 lỗ dọc (37/32 • Ø3)</option>
+                <option value="3">Häfele / Eurogold 4 lỗ (24/13/32)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="d05_hien_bl">Hiển thị lỗ khoan CNC</label>
+              <select id="d05_hien_bl">
+                <option value="1" selected>Hiện lỗ chén Ø35 &amp; lỗ đế</option>
+                <option value="0">Ẩn lỗ khoan</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid-2" style="margin-top:8px;align-items:end;">
+            <div class="field"><label for="d06_kc_bl_mep">KC tâm bản lề đến mép (mm)</label><input id="d06_kc_bl_mep" type="number" value="100"></div>
+            <div class="field">
+              <label for="d11_goc_mo_canh">Độ mở cánh / kéo NK 3D: <strong id="openPctLbl">0%</strong></label>
+              <input id="d11_goc_mo_canh" type="range" min="0" max="100" step="5" value="0">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: KHẤU TỦ ĐA HẠNG MỤC -->
+    <div id="panel-cutouts" role="tabpanel" aria-labelledby="tab-cutouts" hidden>
+      <div class="panel-inner">
+        <div class="card">
+          <div class="card-title">1. Khấu Cột / Dầm / Góc Chính (Nhanh)</div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="k01_vi_tri_khau">Vị trí khấu chính</label>
+              <select id="k01_vi_tri_khau">
+                <option value="0">0. Không khấu chính</option>
+                <option value="1">1. Sau Trái — Khấu cột suốt cao</option>
+                <option value="2">2. Sau Phải — Khấu cột suốt cao</option>
+                <option value="3">3. Trên Trái — Khấu dầm góc trên</option>
+                <option value="4">4. Trên Phải — Khấu dầm góc trên</option>
+                <option value="5">5. Dưới Trái — Khấu góc dưới</option>
+                <option value="6">6. Dưới Phải — Khấu góc dưới</option>
+                <option value="7">7. Sau Trên suốt rộng — Khấu dầm ngang</option>
+                <option value="8">8. Sau Dưới suốt rộng — Khấu gờ chân/ống nước</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="k05_hop_bit_khau">Hộp bịt khấu 18mm</label>
+              <select id="k05_hop_bit_khau">
+                <option value="1" selected>Tự động tạo hộp bịt khấu 3D</option>
+                <option value="0">Chỉ khấu hở (không bịt)</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid-3" style="margin-top:8px;">
+            <div class="field"><label for="k02_rong_khau">Rộng khấu W</label><input id="k02_rong_khau" type="number" value="200"></div>
+            <div class="field"><label for="k03_sau_khau">Sâu khấu D</label><input id="k03_sau_khau" type="number" value="200"></div>
+            <div class="field"><label for="k04_cao_khau">Cao khấu H</label><input id="k04_cao_khau" type="number" value="250"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">2. Khấu Hồi Ốp Gỗ Xà &amp; Xà Giữa Ngăn Kéo</div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="c14_khau_op_go_xa">Khấu hồi ốp gỗ xà trước</label>
+              <select id="c14_khau_op_go_xa">
+                <option value="0">Không khấu</option>
+                <option value="1">Có khấu hồi + Tấm ốp gỗ xà</option>
+              </select>
+            </div>
+            <div class="field"><label for="c17_cao_xa_giua_nk">Cao xà giữa NK (vát 45°, ≥50mm)</label><input id="c17_cao_xa_giua_nk" type="number" min="50" value="60"></div>
+          </div>
+          <div class="grid-2" style="margin-top:8px;">
+            <div class="field"><label for="c15_day_op_xa">Sâu khấu / Dày ốp xà (mm)</label><input id="c15_day_op_xa" type="number" value="18"></div>
+            <div class="field"><label for="c16_cao_op_xa">Cao khấu ốp xà (0 = theo xà)</label><input id="c16_cao_op_xa" type="number" value="74"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>3. Danh Sách Khấu / Khoét Bổ Sung (Nhiều hạng mục cùng lúc)</span>
+            <span id="cuCountLbl" style="color:#fda4af;">0 hạng mục</span>
+          </div>
+          <div class="preset-bar">
+            <button type="button" class="chip-btn" onclick="addCutoutPreset('back_left')">+ Cột Sau Trái</button>
+            <button type="button" class="chip-btn" onclick="addCutoutPreset('back_right')">+ Cột Sau Phải</button>
+            <button type="button" class="chip-btn" onclick="addCutoutPreset('top_back_full')">+ Dầm Ngang Trên</button>
+            <button type="button" class="chip-btn" onclick="addCutoutPreset('bot_back_full')">+ Gờ Chân Dưới Sau</button>
+            <button type="button" class="chip-btn" onclick="addCutoutPreset('hood_pipe')">+ Ống Hút Mùi Ø150</button>
+            <button type="button" class="chip-btn" onclick="addCutoutPreset('water_pipe')">+ Ống Nước Ø60 (Hậu)</button>
+            <button type="button" class="chip-btn" onclick="addCutoutPreset('socket_rect')">+ Ổ Cắm Vuông (Hậu)</button>
+            <button type="button" class="chip-btn" onclick="addCutoutPreset('u_notch')">+ Khấu Chữ U Mép Tấm</button>
+          </div>
+          <div id="cutoutList" class="cutout-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: XUẤT BVKT 2D & ĐỒNG BỘ GITHUB -->
+    <div id="panel-export" role="tabpanel" aria-labelledby="tab-export" hidden>
+      <div class="panel-inner">
+        <div class="card">
+          <div class="card-title">Xuất Bản Vẽ Kỹ Thuật 2D (Chuẩn CAD 2D NB)</div>
+          <div class="grid-2">
+            <div class="field"><label for="ex_company">Đơn vị thiết kế</label><input id="ex_company" type="text" value="KITPRO / NB DESIGN"></div>
+            <div class="field"><label for="ex_project">Tên dự án</label><input id="ex_project" type="text" value="Tủ Bếp Inox / Gỗ NB"></div>
+          </div>
+          <div class="grid-2" style="margin-top:8px;">
+            <div class="field"><label for="ex_investor">Chủ đầu tư</label><input id="ex_investor" type="text" value="Khách hàng"></div>
+            <div class="field"><label for="ex_address">Địa chỉ công trình</label><input id="ex_address" type="text" value="Hà Nội"></div>
+          </div>
+          <div class="grid-2" style="margin-top:8px;">
+            <div class="field"><label for="ex_designer">Người thiết kế</label><input id="ex_designer" type="text" value="NB"></div>
+            <div class="field"><label for="ex_sales">Sales / Quản lý</label><input id="ex_sales" type="text" value="KITPRO"></div>
+          </div>
+          <div class="grid-3" style="margin-top:8px;">
+            <div class="field">
+              <label for="ex_template">Kiểu khung tên</label>
+              <select id="ex_template">
+                <option value="workshop_spec" selected>Khung Xưởng CNC (5 cột)</option>
+                <option value="classic_bottom">Chuẩn CAD Đáy (4 cột)</option>
+                <option value="cad_right_iso">ISO Cột Phải</option>
+                <option value="modern_banner">Banner Hiện Đại</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="ex_paper">Khổ giấy</label>
+              <select id="ex_paper">
+                <option value="A3" selected>A3 Ngang</option>
+                <option value="A4">A4 Ngang</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="ex_scope">Phạm vi xuất</label>
+              <select id="ex_scope">
+                <option value="all" selected>Toàn bộ tủ NB trong Model</option>
+                <option value="selected">Chỉ tủ đang chọn</option>
+              </select>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
+            <button type="button" class="btn btn-primary btn-full" onclick="doExport('exportDrawing2D')">📐 Xuất Bản Vẽ Kỹ Thuật 2D (4 Khung + Phân Rã CNC + BOM • In PDF)</button>
+            <div class="grid-2">
+              <button type="button" class="btn btn-ok" onclick="doExport('exportDxf')">📏 Xuất AutoCAD DXF 2D</button>
+              <button type="button" class="btn btn-warn" onclick="doExport('exportCsv')">📊 Xuất Bóc Ván Excel CSV</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Đồng Bộ &amp; Cập Nhật Tự Động Từ GitHub</div>
+          <div class="grid-3">
+            <div class="field"><label for="gh_owner">Tài khoản GitHub</label><input id="gh_owner" type="text" value="buivietnam2002-ctrl"></div>
+            <div class="field"><label for="gh_repo">Tên Repository</label><input id="gh_repo" type="text" value="nb-kitchen-sketchup"></div>
+            <div class="field"><label for="gh_branch">Nhánh (Branch)</label><input id="gh_branch" type="text" value="main"></div>
+          </div>
+          <div class="grid-2" style="margin-top:10px;">
+            <button type="button" class="btn btn-ghost" onclick="doGithub('checkGithub')">🔍 Kiểm Tra Phiên Bản</button>
+            <button type="button" class="btn btn-ok" onclick="doGithub('syncGithub')">🔄 Đồng Bộ Ngay Từ GitHub</button>
+          </div>
+          <div id="ghStatus" class="status-box" style="margin-top:8px;">Sẵn sàng đồng bộ từ github.com/buivietnam2002-ctrl/nb-kitchen-sketchup</div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <button type="button" class="btn btn-primary" onclick="sendCabinet('createCabinet')">✨ Tạo Tủ Mới</button>
+    <button type="button" class="btn btn-ok" onclick="sendCabinet('updateSelected')">🔄 Cập Nhật Tủ Đang Chọn</button>
+    <button type="button" class="btn btn-ghost" onclick="callRuby('loadSelected')" title="Đọc thông số tủ đang chọn trong SketchUp">📥 Đọc</button>
+  </footer>
+
+<script>
+const DOOR_CATALOG = [
+  { id: 0,  label: 'Không cánh',             sub: 'Khoang hở',                 sys: [1,2,3] },
+  { id: 1,  label: '1 cánh mở trái',         sub: 'Bản lề trái',               sys: [1,2,3] },
+  { id: 2,  label: '1 cánh mở phải',         sub: 'Bản lề phải',               sys: [1,2,3] },
+  { id: 3,  label: '2 cánh mở đôi',          sub: '1 Trái + 1 Phải',           sys: [1,2,3] },
+  { id: 4,  label: 'Ngăn kéo mở đơn (1 NK)', sub: 'Tủ dưới • Ray trượt đơn',   sys: [1,3], rec: [1] },
+  { id: 5,  label: 'Ngăn kéo 2 tầng',        sub: 'Tủ dưới • 2 bộ ray',        sys: [1,3] },
+  { id: 6,  label: 'Ngăn kéo 3 tầng',        sub: 'Tủ dưới • 3 bộ ray',        sys: [1,3] },
+  { id: 7,  label: 'Cánh lật mở đơn',        sub: 'Tủ treo • 1 cánh Piston',   sys: [2,3], rec: [2] },
+  { id: 8,  label: 'Cánh lật đôi Blum HF',   sub: 'Tủ treo • Tay nâng gập đôi',sys: [2],   rec: [2] },
+  { id: 9,  label: 'Cánh lật đôi Piston',    sub: 'Tủ treo • 2 tầng độc lập',  sys: [2],   rec: [2] },
+  { id: 10, label: '1 NK trên + 2 cánh mở',  sub: 'Tủ dưới • Kết hợp',         sys: [1] },
+  { id: 11, label: 'Cánh mở ngửa (MRB)',     sub: 'Tủ dưới • Máy rửa bát',     sys: [1] }
+];
+
+let state = {
+  a00_loai_tu: 1,
+  b02_so_canh: 3,
+  cutouts: []
+};
+
+function callRuby(name, payload) {
+  if (window.sketchup && typeof window.sketchup[name] === 'function') {
+    if (payload === undefined) window.sketchup[name]();
+    else window.sketchup[name](typeof payload === 'string' ? payload : JSON.stringify(payload));
+  } else {
+    showNBToast('info', '[Preview Mode] Đã gọi lệnh: ' + name);
+  }
+}
+
+// Accessible Tabs
+const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+function activateTab(tab) {
+  tabs.forEach(t => {
+    const sel = t === tab;
+    t.setAttribute('aria-selected', sel ? 'true' : 'false');
+    const pnl = document.getElementById(t.dataset.panel);
+    if (pnl) pnl.hidden = !sel;
+  });
+}
+tabs.forEach((tab, idx) => {
+  tab.addEventListener('click', () => activateTab(tab));
+  tab.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight') { const n = tabs[(idx + 1) % tabs.length]; n.focus(); activateTab(n); }
+    if (e.key === 'ArrowLeft')  { const p = tabs[(idx - 1 + tabs.length) % tabs.length]; p.focus(); activateTab(p); }
+  });
+});
+
+// System pills
+document.querySelectorAll('.sys-pill').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const sys = Number(btn.dataset.sys);
+    state.a00_loai_tu = sys;
+    document.querySelectorAll('.sys-pill').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.sys) === sys ? 'true' : 'false'));
+    if (sys === 1) {
+      setVal('c02_cao', 790); setVal('c03_sau', 580); setVal('c11_cao_chan', 100); setVal('c06_so_xa', 1);
+      if ([7,8,9].includes(state.b02_so_canh)) state.b02_so_canh = 4;
+      if (getVal('f_code').startsWith('T')) setVal('f_code', 'TD-01');
+      if (getVal('f_name').includes('NB')) setVal('f_name', 'Tủ dưới NB');
+    } else if (sys === 2) {
+      setVal('c02_cao', 700); setVal('c03_sau', 350); setVal('c11_cao_chan', 0); setVal('c06_so_xa', 3);
+      if ([4,5,6,10,11].includes(state.b02_so_canh)) state.b02_so_canh = 8;
+      if (getVal('f_code').startsWith('T')) setVal('f_code', 'TT-01');
+      if (getVal('f_name').includes('NB')) setVal('f_name', 'Tủ treo NB');
+    } else {
+      setVal('c02_cao', 2200); setVal('c03_sau', 580); setVal('c11_cao_chan', 100); setVal('c06_so_xa', 3);
+      if ([8,9,10,11].includes(state.b02_so_canh)) state.b02_so_canh = 1;
+      if (getVal('f_code').startsWith('T')) setVal('f_code', 'TC-01');
+      if (getVal('f_name').includes('NB')) setVal('f_name', 'Tủ đứng NB');
+    }
+    renderDoorGrid();
+    renderLivePreview();
+  });
+});
+
+function renderDoorGrid() {
+  const sys = state.a00_loai_tu;
+  const sysNames = { 1: 'Tủ dưới', 2: 'Tủ treo', 3: 'Tủ đứng' };
+  document.getElementById('doorSysHint').textContent = 'Phù hợp cho ' + (sysNames[sys] || '');
+  const grid = document.getElementById('doorGrid');
+  grid.innerHTML = '';
+  const items = DOOR_CATALOG.filter(d => d.sys.includes(sys) || d.id === state.b02_so_canh);
+  items.forEach(d => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'door-btn' + (d.id === state.b02_so_canh ? ' active' : '') + ((d.rec || []).includes(sys) ? ' rec' : '');
+    b.innerHTML = '<strong>' + d.label + '</strong><span>' + d.sub + '</span>';
+    b.addEventListener('click', () => {
+      state.b02_so_canh = d.id;
+      renderDoorGrid();
+      renderLivePreview();
+    });
+    grid.appendChild(b);
+  });
+  document.getElementById('drawerOptionsCard').hidden = ![4,5,6,10].includes(state.b02_so_canh);
+}
+
+// Multi-cutout manager
+function addCutoutPreset(preset) {
+  const id = 'cu_' + (state.cutouts.length + 1) + '_' + Math.floor(Math.random() * 900 + 100);
+  const W = numVal('c01_rong', 800), D = numVal('c03_sau', 580), H = numVal('c02_cao', 790);
+  const map = {
+    back_left:     { id, kind: 'back_left',     label: 'Khấu cột Sau Trái',         w: 180, d: 180, h: H,   closure_box: true },
+    back_right:    { id, kind: 'back_right',    label: 'Khấu cột Sau Phải',         w: 180, d: 180, h: H,   closure_box: true },
+    top_back_full: { id, kind: 'top_back_full', label: 'Khấu dầm ngang Sau Trên',   w: W,   d: 180, h: 200, closure_box: true },
+    bot_back_full: { id, kind: 'bot_back_full', label: 'Khấu gờ chân/ống Dưới Sau', w: W,   d: 120, h: 150, closure_box: true },
+    hood_pipe:     { id, kind: 'round_hole',    label: 'Ống hút mùi Ø150',          panel: 'noc', x: Math.round(W/2), y: Math.round(D*0.55), dia: 150 },
+    water_pipe:    { id, kind: 'round_hole',    label: 'Ống nước Ø60',              panel: 'hau', x: Math.round(W/2), y: 220, dia: 60 },
+    socket_rect:   { id, kind: 'rect_opening',  label: 'Khoét ổ cắm điện',          panel: 'hau', x: 120, y: 250, w: 120, h: 80 },
+    u_notch:       { id, kind: 'u_notch_panel', label: 'Khấu chữ U mép tấm',        panel: 'hoi_trai', edge: 'back', x: 120, w: 100, d: 80 }
+  };
+  state.cutouts.push(map[preset]);
+  renderCutoutList();
+  renderLivePreview();
+}
+
+function renderCutoutList() {
+  const el = document.getElementById('cutoutList');
+  document.getElementById('cuCountLbl').textContent = state.cutouts.length + ' hạng mục';
+  if (!state.cutouts.length) {
+    el.innerHTML = '<div class="empty-hint">Chưa có hạng mục khấu bổ sung. Nhấn các nút ở trên để thêm nhiều vị trí khấu cột, dầm, ống hút mùi, ống nước, ổ cắm, khấu U cùng lúc trên 1 tủ!</div>';
+    return;
+  }
+  el.innerHTML = '';
+  state.cutouts.forEach((cu, idx) => {
+    const div = document.createElement('div');
+    div.className = 'cutout-item';
+    let fieldsHtml = '';
+    if (cu.kind === 'round_hole') {
+      fieldsHtml = `
+        <div class="grid-2">
+          <div class="field"><label>Tấm khoét</label>
+            <select data-i="${idx}" data-k="panel">${panelOptionsHtml(cu.panel)}</select>
+          </div>
+          <div class="field"><label>Đường kính Ø (mm)</label><input type="number" data-i="${idx}" data-k="dia" value="${cu.dia || 110}"></div>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label>Tâm X (mm)</label><input type="number" data-i="${idx}" data-k="x" value="${cu.x || 200}"></div>
+          <div class="field"><label>Tâm Y/Z (mm)</label><input type="number" data-i="${idx}" data-k="y" value="${cu.y || 200}"></div>
+        </div>`;
+    } else if (cu.kind === 'rect_opening') {
+      fieldsHtml = `
+        <div class="grid-2">
+          <div class="field"><label>Tấm khoét</label>
+            <select data-i="${idx}" data-k="panel">${panelOptionsHtml(cu.panel)}</select>
+          </div>
+          <div class="field"><label>Nhãn ghi chú</label><input type="text" data-i="${idx}" data-k="label" value="${escHtml(cu.label || '')}"></div>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label>Gốc X (mm)</label><input type="number" data-i="${idx}" data-k="x" value="${cu.x || 100}"></div>
+          <div class="field"><label>Gốc Y/Z (mm)</label><input type="number" data-i="${idx}" data-k="y" value="${cu.y || 150}"></div>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label>Rộng W (mm)</label><input type="number" data-i="${idx}" data-k="w" value="${cu.w || 120}"></div>
+          <div class="field"><label>Cao H (mm)</label><input type="number" data-i="${idx}" data-k="h" value="${cu.h || 80}"></div>
+        </div>`;
+    } else if (cu.kind === 'u_notch_panel') {
+      fieldsHtml = `
+        <div class="grid-2">
+          <div class="field"><label>Tấm khấu U</label><select data-i="${idx}" data-k="panel">${panelOptionsHtml(cu.panel)}</select></div>
+          <div class="field"><label>Mép bám</label>
+            <select data-i="${idx}" data-k="edge">
+              <option value="back" ${cu.edge==='back'?'selected':''}>Mép Sau / Phải</option>
+              <option value="front" ${cu.edge==='front'?'selected':''}>Mép Trước / Trái</option>
+              <option value="top" ${cu.edge==='top'?'selected':''}>Mép Trên</option>
+              <option value="bottom" ${cu.edge==='bottom'?'selected':''}>Mép Dưới</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-3">
+          <div class="field"><label>Vị trí dọc mép</label><input type="number" data-i="${idx}" data-k="x" value="${cu.x || 100}"></div>
+          <div class="field"><label>Rộng miệng U</label><input type="number" data-i="${idx}" data-k="w" value="${cu.w || 100}"></div>
+          <div class="field"><label>Sâu khấu U</label><input type="number" data-i="${idx}" data-k="d" value="${cu.d || 80}"></div>
+        </div>`;
+    } else {
+      fieldsHtml = `
+        <div class="grid-3">
+          <div class="field"><label>Rộng W (mm)</label><input type="number" data-i="${idx}" data-k="w" value="${cu.w || 180}"></div>
+          <div class="field"><label>Sâu D (mm)</label><input type="number" data-i="${idx}" data-k="d" value="${cu.d || 180}"></div>
+          <div class="field"><label>Cao H (mm)</label><input type="number" data-i="${idx}" data-k="h" value="${cu.h || 220}"></div>
+        </div>`;
+    }
+
+    div.innerHTML = `
+      <div class="cutout-item-hdr">
+        <strong>#${idx + 1}. ${escHtml(cu.label || cu.kind)}</strong>
+        <button type="button" class="btn-del" data-del="${idx}">✕ Xóa</button>
+      </div>
+      ${fieldsHtml}`;
+    el.appendChild(div);
+  });
+
+  el.querySelectorAll('[data-del]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.cutouts.splice(Number(btn.dataset.del), 1);
+      renderCutoutList();
+      renderLivePreview();
+    });
+  });
+  el.querySelectorAll('input[data-i], select[data-i]').forEach(inp => {
+    inp.addEventListener('input', () => {
+      const i = Number(inp.dataset.i), k = inp.dataset.k;
+      state.cutouts[i][k] = inp.type === 'number' ? Number(inp.value) : inp.value;
+      renderLivePreview();
+    });
+  });
+}
+
+function panelOptionsHtml(cur) {
+  const opts = [
+    ['hoi_trai', 'Hồi Trái'], ['hoi_phai', 'Hồi Phải'],
+    ['hau', 'Hậu Tủ'], ['day', 'Đáy Tủ'], ['noc', 'Nóc Tủ'], ['dot', 'Tất cả Đợt Ngang']
+  ];
+  return opts.map(([v, l]) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${l}</option>`).join('');
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function getVal(id) { const el = document.getElementById(id); return el ? el.value : ''; }
+function setVal(id, v) { const el = document.getElementById(id); if (el && v !== undefined && v !== null) el.value = v; }
+function numVal(id, def) { const v = Number(getVal(id)); return isFinite(v) ? v : def; }
+
+function collectConfig() {
+  return {
+    code: getVal('f_code') || 'TD-01',
+    name: getVal('f_name') || 'Tủ bếp NB',
+    a00_loai_tu: state.a00_loai_tu,
+    b01_loai_canh: numVal('b01_loai_canh', 4),
+    b02_so_canh: state.b02_so_canh,
+    b03_tay_nam: numVal('b03_tay_nam', 1),
+    c01_rong: numVal('c01_rong', 800),
+    c02_cao: numVal('c02_cao', 790),
+    c03_sau: numVal('c03_sau', 580),
+    c04_day_van: numVal('c04_day_van', 18),
+    c04b_day_hau: numVal('c04b_day_hau', 18),
+    c05_ket_cau: numVal('c05_ket_cau', 4),
+    c06_so_xa: numVal('c06_so_xa', 1),
+    c07_huong_xa: numVal('c07_huong_xa', 1),
+    c08_rong_xa: numVal('c08_rong_xa', 100),
+    c09_khau_tu: numVal('c09_khau_tu', 0),
+    c10_lui_hau: numVal('c10_lui_hau', 15),
+    c11_cao_chan: state.a00_loai_tu === 2 ? 0 : numVal('c11_cao_chan', 100),
+    c12_lui_chan: numVal('c12_lui_chan', 50),
+    c13_so_dot: numVal('c13_so_dot', 1),
+    c14_khau_op_go_xa: numVal('c14_khau_op_go_xa', 0),
+    c15_day_op_xa: numVal('c15_day_op_xa', 18),
+    c16_cao_op_xa: numVal('c16_cao_op_xa', 74),
+    c17_cao_xa_giua_nk: numVal('c17_cao_xa_giua_nk', 60),
+    d01_loai_kinh: numVal('d01_loai_kinh', 1),
+    d02_day_kinh: numVal('d02_day_kinh', 5),
+    d03_day_canh: numVal('d03_day_canh', 18),
+    d04_khe_canh: numVal('d04_khe_canh', 2),
+    d05_hien_bl: numVal('d05_hien_bl', 1),
+    d06_kc_bl_mep: numVal('d06_kc_bl_mep', 100),
+    d07_cao_nk_don: numVal('d07_cao_nk_don', 0),
+    d08_cao_cac_tang_nk: getVal('d08_cao_cac_tang_nk'),
+    d09_chieu_sau_ray: numVal('d09_chieu_sau_ray', 450),
+    d10_he_ban_le: numVal('d10_he_ban_le', 2),
+    d11_goc_mo_canh: numVal('d11_goc_mo_canh', 0),
+    d12_cao_nk_combo: numVal('d12_cao_nk_combo', 180),
+    k01_vi_tri_khau: numVal('k01_vi_tri_khau', 0),
+    k02_rong_khau: numVal('k02_rong_khau', 200),
+    k03_sau_khau: numVal('k03_sau_khau', 200),
+    k04_cao_khau: numVal('k04_cao_khau', 250),
+    k05_hop_bit_khau: numVal('k05_hop_bit_khau', 1),
+    carcass_mat_label: getVal('carcass_mat_label'),
+    door_mat_label: getVal('door_mat_label'),
+    cutouts: state.cutouts
+  };
+}
+
+function sendCabinet(action) {
+  callRuby(action, collectConfig());
+}
+
+function doExport(action) {
+  callRuby(action, {
+    company: getVal('ex_company'),
+    project: getVal('ex_project'),
+    investor: getVal('ex_investor'),
+    address: getVal('ex_address'),
+    designer: getVal('ex_designer'),
+    sales: getVal('ex_sales'),
+    templateStyle: getVal('ex_template'),
+    paperSize: getVal('ex_paper'),
+    scope: getVal('ex_scope')
+  });
+}
+
+function doGithub(action) {
+  document.getElementById('ghStatus').textContent = 'Đang kết nối GitHub...';
+  callRuby(action, {
+    owner: getVal('gh_owner'),
+    repo: getVal('gh_repo'),
+    branch: getVal('gh_branch')
+  });
+}
+
+// Live 2D SVG Mini Preview (Elevation + Section)
+function renderLivePreview() {
+  const c = collectConfig();
+  const W = Math.max(150, c.c01_rong), H = Math.max(200, c.c02_cao), D = Math.max(150, c.c03_sau);
+  const leg = c.a00_loai_tu === 2 ? 0 : c.c11_cao_chan;
+  const scE = Math.min(160 / W, 92 / H);
+  const ew = W * scE, eh = H * scE;
+  const ex = (220 - ew) / 2, ey = 108 - eh;
+  const legPx = leg * scE;
+  const boxH = eh - legPx;
+
+  let svgE = `<rect x="${ex}" y="${ey}" width="${ew}" height="${boxH}" fill="#1e293b" stroke="#94a3b8" stroke-width="1.2"/>`;
+  if (legPx > 1) {
+    svgE += `<rect x="${ex + 6}" y="${ey + boxH}" width="6" height="${legPx}" fill="#64748b"/>`;
+    svgE += `<rect x="${ex + ew - 12}" y="${ey + boxH}" width="6" height="${legPx}" fill="#64748b"/>`;
+    svgE += `<line x1="${ex}" y1="${ey + eh}" x2="${ex + ew}" y2="${ey + eh}" stroke="#475569" stroke-dasharray="3,2"/>`;
+  }
+
+  // Door swing/lift/drawer symbols
+  const dt = c.b02_so_canh;
+  const drawSwing = (x, y, w, h, dir) => {
+    const r = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="rgba(56,189,248,0.10)" stroke="#38bdf8" stroke-width="1.1"/>`;
+    if (dir === 'L') return r + `<polyline points="${x+w},${y} ${x},${y+h/2} ${x+w},${y+h}" fill="none" stroke="#38bdf8" stroke-width="0.9" stroke-dasharray="3,2"/>`;
+    if (dir === 'R') return r + `<polyline points="${x},${y} ${x+w},${y+h/2} ${x},${y+h}" fill="none" stroke="#38bdf8" stroke-width="0.9" stroke-dasharray="3,2"/>`;
+    if (dir === 'UP') return r + `<polyline points="${x},${y+h} ${x+w/2},${y} ${x+w},${y+h}" fill="none" stroke="#34d399" stroke-width="1" stroke-dasharray="3,2"/>`;
+    if (dir === 'DN') return r + `<polyline points="${x},${y} ${x+w/2},${y+h} ${x+w},${y}" fill="none" stroke="#fbbf24" stroke-width="1" stroke-dasharray="3,2"/>`;
+    return r + `<line x1="${x+w*0.32}" y1="${y+h/2}" x2="${x+w*0.68}" y2="${y+h/2}" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round"/>`;
+  };
+  if (dt === 1) svgE += drawSwing(ex+1, ey+1, ew-2, boxH-2, 'L');
+  else if (dt === 2) svgE += drawSwing(ex+1, ey+1, ew-2, boxH-2, 'R');
+  else if (dt === 3) {
+    svgE += drawSwing(ex+1, ey+1, ew/2-2, boxH-2, 'L');
+    svgE += drawSwing(ex+ew/2+1, ey+1, ew/2-2, boxH-2, 'R');
+  } else if (dt === 4) {
+    const fh = (c.d07_cao_nk_don > 60 && c.d07_cao_nk_don < (H - leg - 20)) ? (c.d07_cao_nk_don * scE) : (boxH - 2);
+    svgE += drawSwing(ex+1, ey + boxH - fh - 1, ew-2, fh, 'DRW');
+    svgE += `<text x="${ex+ew/2}" y="${ey+boxH-fh/2+10}" fill="#fbbf24" font-size="8" text-anchor="middle">NK ĐƠN</text>`;
+  } else if (dt === 5 || dt === 6) {
+    const cnt = dt === 6 ? 3 : 2;
+    const th = (boxH - 2) / cnt;
+    for (let i = 0; i < cnt; i++) svgE += drawSwing(ex+1, ey+1+i*th, ew-2, th-2, 'DRW');
+  } else if (dt === 7) {
+    svgE += drawSwing(ex+1, ey+1, ew-2, boxH-2, 'UP');
+    svgE += `<text x="${ex+ew/2}" y="${ey+boxH-6}" fill="#34d399" font-size="8" text-anchor="middle">LẬT ĐƠN</text>`;
+  } else if (dt === 8 || dt === 9) {
+    const lh = (boxH - 4) / 2;
+    svgE += drawSwing(ex+1, ey+1, ew-2, lh, 'UP');
+    svgE += drawSwing(ex+1, ey+3+lh, ew-2, lh, 'UP');
+    svgE += `<text x="${ex+ew/2}" y="${ey+boxH/2+3}" fill="#34d399" font-size="8" font-weight="bold" text-anchor="middle">${dt===8?'BLUM HF':'PISTON 2T'}</text>`;
+  } else if (dt === 10) {
+    const dh = Math.min(boxH * 0.35, c.d12_cao_nk_combo * scE);
+    svgE += drawSwing(ex+1, ey+1, ew-2, dh-1, 'DRW');
+    svgE += drawSwing(ex+1, ey+dh+2, ew/2-2, boxH-dh-3, 'L');
+    svgE += drawSwing(ex+ew/2+1, ey+dh+2, ew/2-2, boxH-dh-3, 'R');
+  } else if (dt === 11) {
+    svgE += drawSwing(ex+1, ey+1, ew-2, boxH-2, 'DN');
+  }
+
+  // Primary cutout preview on Elevation
+  const kp = c.k01_vi_tri_khau;
+  if (kp > 0) {
+    const cw = (kp >= 7 ? W : Math.min(W - 36, c.k02_rong_khau)) * scE;
+    const ch = (kp <= 2 ? (H - leg) : Math.min(H - leg, c.k04_cao_khau)) * scE;
+    const cx = (kp === 2 || kp === 4 || kp === 6) ? (ex + ew - cw) : ex;
+    const cy = (kp === 5 || kp === 6 || kp === 8) ? (ey + boxH - ch) : ey;
+    svgE += `<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" fill="rgba(244,63,94,0.35)" stroke="#fb7185" stroke-width="1.2" stroke-dasharray="3,2"/>`;
+  }
+  svgE += `<text x="110" y="117" fill="#cbd5e1" font-size="9" text-anchor="middle">W=${W} × H=${H} mm</text>`;
+  document.getElementById('svgElev').innerHTML = svgE;
+
+  // Section B-B preview
+  const scS = Math.min(150 / D, 92 / H);
+  const sd = D * scS, sh = H * scS;
+  const sx = (220 - sd) / 2, sy = 108 - sh;
+  const sLeg = leg * scS, sBox = sh - sLeg;
+  let svgS = `<rect x="${sx}" y="${sy}" width="${sd}" height="${sBox}" fill="#1e293b" stroke="#94a3b8" stroke-width="1.2"/>`;
+  svgS += `<rect x="${sx + sd + 2}" y="${sy}" width="${Math.max(3, 18*scS)}" height="${sBox}" fill="#38bdf8" fill-opacity="0.35" stroke="#38bdf8" stroke-width="1"/>`;
+  if (kp > 0) {
+    const cd = Math.min(D - 36, c.k03_sau_khau) * scS;
+    const ch = (kp <= 2 ? (H - leg) : Math.min(H - leg, c.k04_cao_khau)) * scS;
+    const cy = (kp === 5 || kp === 6 || kp === 8) ? (sy + sBox - ch) : sy;
+    svgS += `<rect x="${sx}" y="${cy}" width="${cd}" height="${ch}" fill="rgba(244,63,94,0.45)" stroke="#fb7185" stroke-width="1.2"/>`;
+  }
+  if (c.c14_khau_op_go_xa === 1 && c.a00_loai_tu === 1) {
+    const nd = c.c15_day_op_xa * scS, nh = (c.c16_cao_op_xa || 74) * scS;
+    svgS += `<rect x="${sx + sd - nd}" y="${sy}" width="${nd}" height="${nh}" fill="rgba(245,158,11,0.55)" stroke="#fbbf24" stroke-width="1"/>`;
+  }
+  svgS += `<text x="110" y="117" fill="#cbd5e1" font-size="9" text-anchor="middle">D=${D} mm • ${c.cutouts.length + (kp>0?1:0) + (c.c14_khau_op_go_xa?1:0)} khấu</text>`;
+  document.getElementById('svgSec').innerHTML = svgS;
+}
+
+// Bind all inputs for live preview
+document.querySelectorAll('input, select').forEach(el => {
+  el.addEventListener('input', () => {
+    if (el.id === 'd11_goc_mo_canh') document.getElementById('openPctLbl').textContent = el.value + '%';
+    renderLivePreview();
+  });
+});
+
+// Ruby -> JS bridges
+window.loadConfigToUI = function(payload) {
+  const cfg = payload.config || {};
+  state.a00_loai_tu = Number(cfg.a00_loai_tu || 1);
+  state.b02_so_canh = Number(cfg.b02_so_canh != null ? cfg.b02_so_canh : 3);
+  state.cutouts = Array.isArray(cfg.cutouts) ? cfg.cutouts : [];
+
+  document.querySelectorAll('.sys-pill').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.sys) === state.a00_loai_tu ? 'true' : 'false'));
+  setVal('f_code', cfg.code);
+  setVal('f_name', cfg.name);
+  Object.keys(cfg).forEach(k => setVal(k, cfg[k]));
+  document.getElementById('openPctLbl').textContent = (cfg.d11_goc_mo_canh || 0) + '%';
+
+  const badge = document.getElementById('selBadge');
+  if (payload.hasSelection) {
+    badge.textContent = 'Đang chọn: ' + (payload.selectedName || cfg.code);
+    badge.className = 'badge sel';
+  } else {
+    badge.textContent = 'Model có ' + (payload.cabinetCount || 0) + ' tủ NB';
+    badge.className = 'badge';
+  }
+  renderDoorGrid();
+  renderCutoutList();
+  renderLivePreview();
+};
+
+window.initNBPanel = function(payload) {
+  if (payload.version) {
+    document.getElementById('verSub').textContent = 'v' + payload.version + ' • Chuẩn CAD 2D NB • GitHub Sync';
+  }
+  if (payload.github) {
+    setVal('gh_owner', payload.github.owner);
+    setVal('gh_repo', payload.github.repo);
+    setVal('gh_branch', payload.github.branch);
+  }
+  window.loadConfigToUI(payload);
+};
+
+window.onGithubCheck = function(res) {
+  const box = document.getElementById('ghStatus');
+  if (!res.ok) {
+    box.textContent = '❌ Không kiểm tra được GitHub: ' + (res.error || 'Lỗi mạng');
+    showNBToast('err', res.error || 'Lỗi kết nối GitHub');
+    return;
+  }
+  const loc = res.local || {}, rem = res.remote || {};
+  const logs = (rem.changelog || []).map(x => '• ' + x).join('\n');
+  box.textContent = (res.has_update ? '🟢 CÓ BẢN CẬP NHẬT MỚI!\n' : '✅ Đang dùng bản mới nhất\n') +
+    `Cục bộ: v${loc.version} (build ${loc.build}) | GitHub: v${rem.version} (build ${rem.build})\n` +
+    (logs ? 'Nội dung:\n' + logs : '');
+  showNBToast(res.has_update ? 'ok' : 'info', res.has_update ? 'Có bản mới trên GitHub! Bấm "Đồng Bộ Ngay".' : 'Plugin đã mới nhất.');
+};
+
+window.onGithubSync = function(res) {
+  const box = document.getElementById('ghStatus');
+  if (res.ok) {
+    box.textContent = '✅ ' + res.message;
+    showNBToast('ok', res.message);
+  } else {
+    box.textContent = '❌ ' + (res.error || 'Đồng bộ thất bại');
+    showNBToast('err', res.error || 'Đồng bộ thất bại');
+  }
+};
+
+let toastTimer = null;
+window.showNBToast = function(level, msg) {
+  const el = document.getElementById('toast');
+  el.className = level || 'info';
+  el.textContent = msg;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = ''; }, 4200);
+};
+
+// Initial render
+renderDoorGrid();
+renderCutoutList();
+renderLivePreview();
+callRuby('ready');
+</script>
+</body>
+</html>

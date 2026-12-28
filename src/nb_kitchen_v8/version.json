@@ -1,0 +1,90 @@
+{
+  "name": "NB Tủ Bếp All-in-One V8",
+  "version": "8.0.0",
+  "build": 1,
+  "updated": "2026-12-28T17:03:07Z",
+  "repo": "buivietnam2002-ctrl/nb-kitchen-sketchup",
+  "branch": "main",
+  "changelog": [
+    "Đồng bộ và nâng cấp từ hệ NB All-in-One V7 sang Extension hoàn chỉnh V8 có giao diện HtmlDialog & Toolbar.",
+    "Tinh chỉnh động cơ Khấu Tủ Đa Hạng Mục: xử lý đồng thời nhiều khấu cột, khấu dầm, khấu góc dưới, khấu hồi ốp gỗ xà, khấu xà giữa ngăn kéo, khấu chữ U mép tấm, khoét vuông & lỗ tròn Ø + hộp bịt khấu 18mm tự động.",
+    "Bổ sung cho Tủ Dưới: Cánh ngăn kéo mở đơn (1 ngăn, tùy chỉnh chiều cao & đợt trên), 1 cánh mở phải, Combo 1 ngăn kéo + 2 cánh mở, cánh mở ngửa MRB.",
+    "Bổ sung cho Tủ Treo: Mở đôi cánh đối xứng, Cánh lật mở đơn (Piston/HK-S), Cánh lật mở đôi Tay nâng Blum Aventos HF & Piston 2 tầng độc lập + ke treo tường.",
+    "Bổ sung bộ Xuất Bản Vẽ Kỹ Thuật 2D chuẩn CAD 2D NB: Trang tổng thể, BVKT 4 khung (Mặt đứng, Mặt cắt B-B, Phối cảnh 3D, Mặt đáy), Phân rã tấm hồi & lỗ khoan CNC, AutoCAD DXF 1:1 mm & Bóc ván Excel CSV.",
+    "Tích hợp tính năng Đồng Bộ Cập Nhật trực tiếp từ GitHub ngay trong SketchUp."
+  ],
+  "files": [
+    {
+      "src": "src/nb_kitchen_v8.rb",
+      "dst": "nb_kitchen_v8.rb",
+      "sha256": "d0887e60e9c3cdc14edbdf14deee2e0e8aa33f56ac6077caf6c45882516bbd1c",
+      "size": 1304
+    },
+    {
+      "src": "src/nb_kitchen_v8/bom_calculator.rb",
+      "dst": "nb_kitchen_v8/bom_calculator.rb",
+      "sha256": "f34d8993d3d53a3a76b82f152a56b9b19288097f9c7b6009d0e8a0a3d58aefd3",
+      "size": 11935
+    },
+    {
+      "src": "src/nb_kitchen_v8/cabinet_builder.rb",
+      "dst": "nb_kitchen_v8/cabinet_builder.rb",
+      "sha256": "218e9b2de08bbb6a7096b6085053512044f9f82c7feae78de52756773838c4a8",
+      "size": 25637
+    },
+    {
+      "src": "src/nb_kitchen_v8/config.rb",
+      "dst": "nb_kitchen_v8/config.rb",
+      "sha256": "c36aa571ca5288895985fc8f777a33eb8f9906634c76767079aaf556aeac5f85",
+      "size": 29713
+    },
+    {
+      "src": "src/nb_kitchen_v8/cutout_engine.rb",
+      "dst": "nb_kitchen_v8/cutout_engine.rb",
+      "sha256": "e0faa451058f6d7e5dfb3a69b2ffe73e206535ea0dfb703ac142cb298375848c",
+      "size": 21971
+    },
+    {
+      "src": "src/nb_kitchen_v8/drawing_2d_dxf.rb",
+      "dst": "nb_kitchen_v8/drawing_2d_dxf.rb",
+      "sha256": "d70b057bd5fb5160d4e27d683132b52fe44ef59be4b7636130bd232b9783b417",
+      "size": 15578
+    },
+    {
+      "src": "src/nb_kitchen_v8/drawing_2d_svg.rb",
+      "dst": "nb_kitchen_v8/drawing_2d_svg.rb",
+      "sha256": "3e71782386915e48ca471438186f8b41cbb19886003364e2afd93147877dbd05",
+      "size": 61066
+    },
+    {
+      "src": "src/nb_kitchen_v8/geometry_helpers.rb",
+      "dst": "nb_kitchen_v8/geometry_helpers.rb",
+      "sha256": "e3dff972904e3dd304dc64ffb37710826626585ed6d94b6b6601b6ebe453b4f3",
+      "size": 18301
+    },
+    {
+      "src": "src/nb_kitchen_v8/github_updater.rb",
+      "dst": "nb_kitchen_v8/github_updater.rb",
+      "sha256": "1271b1e95941d1c37443d2c2bc1f269759ec3bc3adf7631e27fec8b0d638b471",
+      "size": 9238
+    },
+    {
+      "src": "src/nb_kitchen_v8/main.rb",
+      "dst": "nb_kitchen_v8/main.rb",
+      "sha256": "c16677a87a27db4c0786ecf1c094e84b7b05f37abafe72f6507bbec87a4e5b76",
+      "size": 6659
+    },
+    {
+      "src": "src/nb_kitchen_v8/ui/dialog.rb",
+      "dst": "nb_kitchen_v8/ui/dialog.rb",
+      "sha256": "5f52f1927731f13e5ec7f2b5486e55170ae11af4ca5b2b799cc214d28b7547e7",
+      "size": 9904
+    },
+    {
+      "src": "src/nb_kitchen_v8/ui/panel.html",
+      "dst": "nb_kitchen_v8/ui/panel.html",
+      "sha256": "50943cd29fbd2477b192831c9e95b890134887a476685314494f236751f18597",
+      "size": 53686
+    }
+  ]
+}

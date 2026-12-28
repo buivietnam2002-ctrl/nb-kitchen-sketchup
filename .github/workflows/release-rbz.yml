@@ -1,0 +1,39 @@
+name: Test & Package NB Kitchen SketchUp V8
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.2'
+
+      - name: Check Ruby syntax across all plugin files
+        run: |
+          for f in $(find src standalone tests -name '*.rb'); do
+            ruby -c "$f"
+          done
+
+      - name: Run unit & geometry/2D export tests
+        run: ruby tests/test_plugin.rb
+
+      - name: Verify RBZ package builds cleanly
+        run: python3 scripts/build_rbz.py
+
+      - name: Upload RBZ artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nb_kitchen_v8_rbz
+          path: |
+            dist/nb_kitchen_v8.rbz
+            version.json
