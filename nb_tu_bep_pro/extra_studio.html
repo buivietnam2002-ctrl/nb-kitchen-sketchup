@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NB Vẽ Tấm Ốp / Hồi / Phào Rời — V47.0</title>
+<style>
+  :root {
+    --bg: #14171c;
+    --surface: #1d2128;
+    --surface2: #252b34;
+    --border: #313845;
+    --text: #eef1f6;
+    --muted: #94a0b2;
+    --accent: #3b82f6;
+    --accent-h: #2563eb;
+    --teal: #10b981;
+    --amber: #f59e0b;
+    --radius: 8px;
+  }
+  * { box-sizing: border-box; font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif; font-size: 12.5px; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); height: 100%; overflow: hidden; }
+  .app { display: flex; flex-direction: column; height: 100vh; }
+
+  /* Header */
+  .header { background: #101318; border-bottom: 1px solid var(--border); padding: 9px 12px; flex-shrink: 0; }
+  .brand-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
+  .brand { display: flex; align-items: center; gap: 7px; font-weight: 700; font-size: 13.5px; }
+  .badge { background: rgba(16,185,129,0.18); color: #34d399; border: 1px solid rgba(16,185,129,0.4); border-radius: 99px; padding: 1px 7px; font-size: 10.5px; font-weight: 700; }
+  .status-text { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 175px; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--teal); display: inline-block; margin-right: 4px; }
+  .status-dot.off { background: var(--amber); }
+
+  .hdr-actions { display: flex; gap: 6px; }
+  .btn-icon { flex: 1; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; cursor: pointer; font-weight: 600; font-size: 11.2px; white-space: nowrap; text-align: center; }
+  .btn-icon:hover { background: #2f3744; border-color: #4b5568; }
+  .btn-icon.primary { background: var(--teal); border-color: #059669; color: #fff; }
+  .btn-icon.primary:hover { background: #059669; }
+
+  /* Scrollable body */
+  .content { flex: 1; overflow-y: auto; padding: 10px 12px 14px; }
+  .content::-webkit-scrollbar { width: 6px; }
+  .content::-webkit-scrollbar-thumb { background: #363e4d; border-radius: 3px; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 10px; overflow: hidden; }
+  .card-hd { padding: 7px 10px; background: var(--surface2); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; font-weight: 700; font-size: 11.5px; color: #c7d2e4; }
+  .card-hd .sub { font-weight: 500; font-size: 10.5px; color: var(--muted); }
+  .card-bd { padding: 9px 10px; }
+
+  .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .preset-btn { background: #141820; border: 1px solid #333b49; color: #dbe5f4; border-radius: 6px; padding: 6px 7px; font-size: 11px; font-weight: 600; cursor: pointer; text-align: left; transition: all .12s; }
+  .preset-btn:hover { background: #1f2836; border-color: var(--teal); color: #fff; }
+  .preset-btn span { display: block; font-size: 9.8px; color: var(--muted); font-weight: 500; margin-top: 1px; }
+
+  .empty-banner { background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.35); color: #fcd34d; border-radius: 6px; padding: 8px 10px; margin-bottom: 10px; font-size: 11.5px; line-height: 1.45; }
+
+  .preview-bar { display: grid; grid-template-columns: 112px 1fr; gap: 10px; align-items: center; background: #11151b; border: 1px solid var(--border); border-radius: 6px; padding: 7px 9px; margin-bottom: 9px; }
+  #svgPrev { width: 112px; height: 78px; display: block; }
+  .prev-meta { font-size: 11px; color: #b8c4d6; line-height: 1.5; }
+  .prev-meta b { color: #fff; }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .field { margin-bottom: 8px; }
+  .field:last-child { margin-bottom: 0; }
+  .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 3px; font-weight: 500; }
+  .input-wrap { position: relative; display: flex; align-items: center; }
+  .input-wrap input { width: 100%; background: #12151a; color: #fff; border: 1px solid #353d4c; border-radius: 5px; padding: 5px 28px 5px 8px; font-weight: 600; }
+  .input-wrap input.no-unit { padding-right: 8px; }
+  .input-wrap .unit { position: absolute; right: 7px; font-size: 10.5px; color: #6c778b; pointer-events: none; }
+  input:focus, select:focus { outline: none; border-color: var(--accent) !important; }
+  select { width: 100%; background: #12151a; color: #fff; border: 1px solid #353d4c; border-radius: 5px; padding: 6px 8px; font-weight: 500; cursor: pointer; }
+
+  .seg { display: flex; background: #12151a; border: 1px solid var(--border); border-radius: 7px; padding: 2px; gap: 2px; }
+  .seg button { flex: 1; background: transparent; color: var(--muted); border: 0; border-radius: 5px; padding: 5px 4px; cursor: pointer; font-weight: 600; font-size: 11px; transition: all .12s; }
+  .seg button.active { background: var(--accent); color: #fff; }
+  .seg button:hover:not(.active) { color: #fff; background: rgba(255,255,255,0.05); }
+
+  .swatch-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-top: 3px; }
+  .swatch { width: 21px; height: 21px; border-radius: 5px; border: 2px solid #3c4657; cursor: pointer; padding: 0; transition: transform .1s, border-color .1s; }
+  .swatch:hover { transform: scale(1.1); border-color: #cbd5e1; }
+  .swatch.active { border-color: #60a5fa; box-shadow: 0 0 0 2px rgba(59,130,246,0.35); }
+  .color-pick { width: 26px; height: 22px; border: 1px solid #475569; border-radius: 4px; background: #12151a; padding: 1px; cursor: pointer; }
+  .hex-tag { font-size: 10.5px; color: var(--muted); font-family: monospace; margin-left: auto; }
+
+  .range-row { display: flex; align-items: center; gap: 8px; }
+  .range-row input[type="range"] { flex: 1; accent-color: var(--accent); cursor: pointer; }
+  .range-val { min-width: 36px; text-align: right; font-weight: 700; font-size: 11px; color: #93c5fd; }
+
+  .pill-info { display: inline-block; background: rgba(16,185,129,0.14); color: #34d399; border: 1px solid rgba(16,185,129,0.3); border-radius: 4px; padding: 1px 6px; font-size: 10.5px; font-weight: 600; }
+  .hint { font-size: 11px; color: var(--muted); margin-top: 5px; line-height: 1.4; }
+  .hidden { display: none !important; }
+
+  /* Footer */
+  .footer { background: #101318; border-top: 1px solid var(--border); padding: 8px 12px; display: flex; gap: 7px; align-items: center; flex-shrink: 0; }
+  .btn-main { flex: 1.4; background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 8px 10px; font-weight: 700; cursor: pointer; font-size: 12.5px; }
+  .btn-main:hover { background: var(--accent-h); }
+  .btn-sub { flex: 1; background: var(--surface2); color: #e2e8f0; border: 1px solid var(--border); border-radius: 6px; padding: 8px 8px; font-weight: 600; cursor: pointer; font-size: 11.5px; }
+  .btn-sub:hover { background: #2f3744; border-color: #4b5568; }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- HEADER -->
+  <div class="header">
+    <div class="brand-row">
+      <div class="brand">NB Vẽ Ốp / Hồi / Phào Rời <span class="badge">V47.0</span></div>
+      <div class="status-text"><span class="status-dot" id="stDot"></span><span id="stTxt">Sẵn sàng</span></div>
+    </div>
+    <div class="hdr-actions">
+      <button type="button" class="btn-icon" onclick="sketchup.sync_extra()" title="Đọc lại kích thước sau khi dùng Scale (S)">↺ Đọc Scale</button>
+      <button type="button" class="btn-icon primary" onclick="spawnCurrentCopy()" title="Nhân bản tấm đang chọn sang kế bên">⧉ Nhân bản tấm</button>
+      <button type="button" class="btn-icon" onclick="sketchup.open_main_panel()" title="Mở Bảng thông số module Tủ bếp">⚙ Bảng tủ</button>
+    </div>
+  </div>
+
+  <!-- BODY -->
+  <div class="content" id="scrollArea">
+    <!-- CARD 1: 1-CLICK PRESETS -->
+    <div class="card">
+      <div class="card-hd"><span>1. Tạo nhanh Tấm Ốp / Hồi / Phào rời</span><span class="sub">Đồng bộ Scale (S)</span></div>
+      <div class="card-bd">
+        <div class="preset-grid">
+          <button type="button" class="preset-btn" onclick="spawnExtraPreset('hoi_duoi')">
+            + Tấm Hồi / Ốp gỗ dưới<span>600 × 840 × 18mm • Mặt YZ</span>
+          </button>
+          <button type="button" class="preset-btn" onclick="spawnExtraPreset('hoi_dung')">
+            + Tấm Hồi / Vách tủ đứng<span>600 × 2160 × 18mm • Mặt YZ</span>
+          </button>
+          <button type="button" class="preset-btn" onclick="spawnExtraPreset('op_kinh_hoi')">
+            + Ốp kính rời (Ốp hồi)<span>600 × 840 × 5mm • Mặt YZ</span>
+          </button>
+          <button type="button" class="preset-btn" onclick="spawnExtraPreset('op_kinh_bep')">
+            + Kính ốp bếp (Tường)<span>2400 × 650 × 8mm • Đứng XZ</span>
+          </button>
+          <button type="button" class="preset-btn" onclick="spawnExtraPreset('op_nhom_53')">
+            + Ốp khung nhôm 53<span>600 × 840mm • Hệ 53 • YZ</span>
+          </button>
+          <button type="button" class="preset-btn" onclick="spawnExtraPreset('op_nk')">
+            + Ốp nhôm kính 20×20<span>600 × 840mm • Bo viền • YZ</span>
+          </button>
+          <button type="button" class="preset-btn" onclick="spawnExtraPreset('op_3d')">
+            + Tấm ốp 3D / Shaker<span>600 × 2160mm • Đứng XZ</span>
+          </button>
+          <button type="button" class="preset-btn" onclick="spawnExtraPreset('phao_go')">
+            + Phào gỗ / Giật cấp rời<span>2400 × 80 × 18mm • Đứng XZ</span>
+          </button>
+          <button type="button" class="preset-btn" onclick="spawnExtraPreset('phao_noc_19')">
+            + Phào nóc 19×19 rời<span>2400 × 80mm • Đứng XZ</span>
+          </button>
+          <button type="button" class="preset-btn" onclick="spawnExtraPreset('phao_chan_19')">
+            + Phào chân 19×19 rời<span>2400 × 100mm • Đứng XZ</span>
+          </button>
+        </div>
+        <div class="hint">Mỗi Tấm Ốp / Hồi / Phào rời là Component tham số độc lập — chọn trên bản vẽ để sửa hoặc kéo <b>Scale (S)</b> trực tiếp.</div>
+      </div>
+    </div>
+
+    <!-- EMPTY BANNER -->
+    <div id="extraEmptyBanner" class="empty-banner">
+      Chưa chọn Tấm Ốp / Hồi / Phào rời nào trên bản vẽ.<br>
+      Bấm chọn 1 tấm rời trong SketchUp để chỉnh sửa, hoặc bấm 1 nút <b>Tạo nhanh</b> ở trên.
+    </div>
+
+    <!-- EDITOR -->
+    <div id="extraEditorWrap" class="hidden">
+      <div class="card">
+        <div class="card-hd"><span>2. Thông số Tấm đang chọn</span><span class="pill-info" id="lbl_extra_badge">Tấm Ốp</span></div>
+        <div class="card-bd">
+          <!-- Live Mini 3D Preview -->
+          <div class="preview-bar">
+            <svg id="svgPrev" viewBox="0 0 112 78"></svg>
+            <div class="prev-meta" id="prevMeta">—</div>
+          </div>
+
+          <div class="field">
+            <label>Tên chi tiết</label>
+            <div class="input-wrap"><input id="e01_ten" class="no-unit" type="text" value="Tam Op Roi 01"></div>
+          </div>
+          <div class="field">
+            <label>Loại Tấm Ốp / Hồi / Phào rời</label>
+            <select id="e02_loai">
+              <option value="4">1. Tấm Ốp / Hồi gỗ phẳng rời (Ốp hồi / Vách / Đảo)</option>
+              <option value="5">2. Tấm Ốp 3D / Shaker / Luxform rời (20 biên dạng)</option>
+              <option value="7">3. Tấm Ốp Kính cường lực / Sơn màu rời (Ốp hồi / Ốp bếp)</option>
+              <option value="6">4. Tấm Ốp Khung nhôm kính rời (Bản 53 / 20×20 / Bo viền)</option>
+              <option value="1">5. Phào nhôm kính hệ 19×19 rời</option>
+              <option value="2">6. Phào gỗ / ván phẳng rời</option>
+              <option value="3">7. Phào nóc giật cấp / cổ điển rời</option>
+            </select>
+          </div>
+
+          <div class="grid3">
+            <div class="field">
+              <label>Rộng / Dài</label>
+              <div class="input-wrap"><input id="e03_rong" type="number" step="1" min="15" value="600"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label>Cao</label>
+              <div class="input-wrap"><input id="e04_cao" type="number" step="1" min="15" value="840"><span class="unit">mm</span></div>
+            </div>
+            <div class="field" id="fld_e_day">
+              <label>Dày</label>
+              <div class="input-wrap"><input id="e05_day" type="number" step="1" min="6" max="50" value="18"><span class="unit">mm</span></div>
+            </div>
+          </div>
+
+          <div class="field" style="margin-top:8px;">
+            <label>Hướng đặt 3D</label>
+            <div class="seg" id="seg_e_huong">
+              <button type="button" data-val="1" onclick="setExtraVal('e06_huong',1)">Đứng XZ (Phào/Vách)</button>
+              <button type="button" data-val="2" onclick="setExtraVal('e06_huong',2)">Ốp hồi YZ (Xoay 90°)</button>
+              <button type="button" data-val="3" onclick="setExtraVal('e06_huong',3)">Nằm ngang XY</button>
+            </div>
+            <input type="hidden" id="e06_huong" value="2">
+          </div>
+
+          <!-- Vat moi 45 cho Tam op go phang -->
+          <div class="field hidden" id="fld_e_vat" style="margin-top:8px;">
+            <label>Vát mòi 45° cạnh tấm ốp / hồi</label>
+            <select id="e07_vat_canh">
+              <option value="0">Vuông cạnh tiêu chuẩn</option>
+              <option value="1">Vát mòi 45° cạnh trái</option>
+              <option value="2">Vát mòi 45° cạnh phải</option>
+              <option value="3">Vát mòi 45° cả 2 cạnh dọc</option>
+              <option value="4">Vát 45° cạnh trên</option>
+            </select>
+          </div>
+
+          <!-- Bien dang 3D / Shaker cho Tam op 3D -->
+          <div class="hidden" id="grp_e_3d" style="margin-top:8px;">
+            <div class="field">
+              <label>Biên dạng Tấm Ốp 3D / Shaker</label>
+              <select id="e08_bien_dang">
+                <optgroup label="Hệ 3D Lacquered Laminate &amp; Luxform">
+                  <option value="3d_3d01">3D01 — Gợn sóng sin</option>
+                  <option value="3d_3d02">3D02 — Sọc rãnh vuông</option>
+                  <option value="3d_3d03">3D03 — Sọc rãnh tròn Fluted</option>
+                  <option value="3d_3d04">3D04 — Hình thoi / Rãnh chữ V</option>
+                  <option value="3d_3d05">3D05 — Hình thang</option>
+                  <option value="3d_3d07">3D07 — Kim cương Diamond 3D</option>
+                  <option value="3d_3d08">3D08 — Sọc song song mảnh</option>
+                  <option value="3d_3d13">3D13 — Shaker 45mm phối sọc</option>
+                  <option value="3d_3d15">3D15 — Shaker 55mm chỉ soi</option>
+                  <option value="3d_3d18">3D18 — Luxform Ô trám chéo</option>
+                  <option value="3d_3d19">3D19 — Luxform Huỳnh nổi</option>
+                </optgroup>
+                <optgroup label="Hệ Shaker An Cường (SKD)">
+                  <option value="shaker_skd_s">Slim Shaker (SKD-S)</option>
+                  <option value="shaker_skd_bs">Slim Shaker Vát 45° (SKD-BS)</option>
+                  <option value="shaker_skd_m">Micro Shaker (SKD-M)</option>
+                  <option value="shaker_skd_m2">Micro Shaker 2 (SKD-M2)</option>
+                  <option value="shaker_skd_m3">Micro Shaker 3 (SKD-M3)</option>
+                  <option value="shaker_skd_c">Classic Shaker (SKD-C)</option>
+                  <option value="shaker_skd_o">Shaker Overlay 23mm (SKD-O)</option>
+                  <option value="shaker_skd_d">Double Shaker (SKD-D)</option>
+                  <option value="shaker_skd_td">Twins Double Shaker (SKD-TD)</option>
+                </optgroup>
+              </select>
+            </div>
+            <div class="field">
+              <label>Hướng chạy sọc 3D</label>
+              <div class="seg" id="seg_e_soc">
+                <button type="button" data-val="1" onclick="setExtraVal('e09_huong_soc',1)">Sọc đứng</button>
+                <button type="button" data-val="2" onclick="setExtraVal('e09_huong_soc',2)">Sọc ngang</button>
+              </div>
+              <input type="hidden" id="e09_huong_soc" value="1">
+            </div>
+          </div>
+
+          <!-- He nhom kinh & kinh cho Tam op nhom kinh / Op kinh / Phao 19x19 -->
+          <div class="hidden" id="grp_e_nk" style="margin-top:8px;">
+            <div class="grid2" id="fld_e_he_nk_row">
+              <div class="field">
+                <label>Hệ khung nhôm kính</label>
+                <select id="e10_he_nk">
+                  <option value="4">Hệ 53 Tràn viền</option>
+                  <option value="3">Hệ 20×20 Bo viền</option>
+                  <option value="8">Hệ Bo viền Mở rộng</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Độ dày viền bo kính</label>
+                <div class="input-wrap"><input id="e11_vien_kinh" type="number" step="0.5" min="0" max="40" value="5"><span class="unit">mm</span></div>
+              </div>
+            </div>
+            <div class="grid2" style="margin-top:6px;">
+              <div class="field">
+                <label>Loại kính</label>
+                <select id="e13_kieu_kinh" onchange="onExtraKieuKinhChange()">
+                  <option value="1">Kính sơn màu kín (100%)</option>
+                  <option value="2">Kính trong suốt (30%)</option>
+                  <option value="3">Kính khói / trà (48%)</option>
+                  <option value="4">Kính mờ phun cát (78%)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Độ dày kính</label>
+                <div class="input-wrap"><input id="e12_day_kinh" type="number" step="1" min="3" max="19" value="5"><span class="unit">mm</span></div>
+              </div>
+            </div>
+            <div class="field hidden" id="fld_e_alpha" style="margin-top:6px;">
+              <label>Độ đục kính (15% → 100%)</label>
+              <div class="range-row">
+                <input id="e14_kinh_alpha" type="range" min="15" max="100" step="1" value="100">
+                <span class="range-val" id="lbl_e_alpha">100%</span>
+              </div>
+            </div>
+            <div class="field hidden" id="fld_e_vat_kinh" style="margin-top:6px;">
+              <label>Vát cạnh tấm ốp kính (0mm = Vuông cạnh • 2mm = Vát 4 cạnh)</label>
+              <div class="input-wrap"><input id="e19_vat_kinh" type="number" step="0.5" min="0" max="5" value="2"><span class="unit">mm</span></div>
+            </div>
+            <div class="field hidden" id="fld_e_tru_kinh" style="margin-top:6px;">
+              <label id="lbl_e_tru_kinh">Trừ kính tổng mỗi chiều (KT kính cắt = KT khung − trừ)</label>
+              <div class="input-wrap"><input id="e20_tru_kinh" type="number" step="0.5" min="0" max="60" value="3"><span class="unit">mm</span></div>
+            </div>
+            <div class="hint" id="lbl_e_glass_bom">KT cắt kính (BOM): —</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CARD 3: COLORS -->
+      <div class="card">
+        <div class="card-hd"><span>3. Màu sắc &amp; Mã vật liệu</span></div>
+        <div class="card-bd">
+          <div id="grp_e_mau_go">
+            <div class="field">
+              <label>Mã màu ghi chú (An Cường / LIVAS / ALD)</label>
+              <div class="input-wrap"><input id="e18_ma_mau" class="no-unit" type="text" value="PARC 02"></div>
+            </div>
+            <div class="field">
+              <label>Màu tấm ốp / hồi / phào gỗ</label>
+              <div class="swatch-row" data-target="e15_mau_chinh">
+                <button type="button" class="swatch" style="background:#D7C3AA" title="Sồi sáng" onclick="pickExtraColor('e15_mau_chinh','#D7C3AA')"></button>
+                <button type="button" class="swatch" style="background:#6B4A35" title="Óc chó" onclick="pickExtraColor('e15_mau_chinh','#6B4A35')"></button>
+                <button type="button" class="swatch" style="background:#F2F0EB" title="Trắng sứ" onclick="pickExtraColor('e15_mau_chinh','#F2F0EB')"></button>
+                <button type="button" class="swatch" style="background:#DFD6C7" title="Cashmere" onclick="pickExtraColor('e15_mau_chinh','#DFD6C7')"></button>
+                <button type="button" class="swatch" style="background:#7A8087" title="Ghi xám" onclick="pickExtraColor('e15_mau_chinh','#7A8087')"></button>
+                <button type="button" class="swatch" style="background:#25282C" title="Đen mờ" onclick="pickExtraColor('e15_mau_chinh','#25282C')"></button>
+                <input id="e15_mau_chinh" class="color-pick" type="color" value="#D7C3AA">
+                <span class="hex-tag" id="hex_e15">#D7C3AA</span>
+              </div>
+            </div>
+          </div>
+
+          <div id="grp_e_mau_nk" class="hidden">
+            <div class="field" id="fld_e_mau_nhom_wrap">
+              <label>Màu khung nhôm</label>
+              <div class="swatch-row" data-target="e16_mau_nhom">
+                <button type="button" class="swatch" style="background:#232528" title="Đen mờ" onclick="pickExtraColor('e16_mau_nhom','#232528')"></button>
+                <button type="button" class="swatch" style="background:#4B5056" title="Xám ghi" onclick="pickExtraColor('e16_mau_nhom','#4B5056')"></button>
+                <button type="button" class="swatch" style="background:#C8B08A" title="Champagne" onclick="pickExtraColor('e16_mau_nhom','#C8B08A')"></button>
+                <button type="button" class="swatch" style="background:#B8C0C8" title="Bạc Inox" onclick="pickExtraColor('e16_mau_nhom','#B8C0C8')"></button>
+                <button type="button" class="swatch" style="background:#EBECEE" title="Trắng sứ" onclick="pickExtraColor('e16_mau_nhom','#EBECEE')"></button>
+                <input id="e16_mau_nhom" class="color-pick" type="color" value="#232528">
+                <span class="hex-tag" id="hex_e16">#232528</span>
+              </div>
+            </div>
+            <div class="field">
+              <label>Màu tấm kính</label>
+              <div class="swatch-row" data-target="e17_mau_kinh">
+                <button type="button" class="swatch" style="background:#AF1C1C" title="Đỏ vang" onclick="pickExtraColor('e17_mau_kinh','#AF1C1C')"></button>
+                <button type="button" class="swatch" style="background:#EFECE4" title="Trắng kem" onclick="pickExtraColor('e17_mau_kinh','#EFECE4')"></button>
+                <button type="button" class="swatch" style="background:#8B929A" title="Ghi sáng" onclick="pickExtraColor('e17_mau_kinh','#8B929A')"></button>
+                <button type="button" class="swatch" style="background:#1C1F24" title="Đen bóng" onclick="pickExtraColor('e17_mau_kinh','#1C1F24')"></button>
+                <button type="button" class="swatch" style="background:#41555F" title="Xám khói" onclick="pickExtraColor('e17_mau_kinh','#41555F')"></button>
+                <button type="button" class="swatch" style="background:#6B4E37" title="Nâu trà" onclick="pickExtraColor('e17_mau_kinh','#6B4E37')"></button>
+                <input id="e17_mau_kinh" class="color-pick" type="color" value="#AF1C1C">
+                <span class="hex-tag" id="hex_e17">#AF1C1C</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <div class="footer">
+    <button type="button" class="btn-sub" onclick="spawnCurrentCopy()">+ Nhân bản kế bên</button>
+    <button type="button" class="btn-main" onclick="applyExtraAll()">✓ Cập nhật 3D</button>
+  </div>
+</div>
+
+<script>
+const EXTRA_KEYS = [
+  "e01_ten","e02_loai","e03_rong","e04_cao","e05_day","e06_huong","e07_vat_canh",
+  "e08_bien_dang","e09_huong_soc","e10_he_nk","e11_vien_kinh","e12_day_kinh",
+  "e13_kieu_kinh","e14_kinh_alpha","e15_mau_chinh","e16_mau_nhom","e17_mau_kinh","e18_ma_mau","e19_vat_kinh","e20_tru_kinh"
+];
+const EXTRA_STR_KEYS = new Set(["e01_ten","e08_bien_dang","e15_mau_chinh","e16_mau_nhom","e17_mau_kinh","e18_ma_mau"]);
+const el = id => document.getElementById(id);
+let hasExtraSelection = false;
+let extraTimer = null;
+
+function setStatus(txt, ok = true) {
+  el("stTxt").textContent = txt;
+  el("stDot").classList.toggle("off", !ok);
+}
+
+function spawnExtraPreset(preset) {
+  const map = {
+    hoi_duoi:     { e01_ten: "Tam Hoi Go Duoi",        e02_loai: 4, e03_rong: 600,  e04_cao: 840,  e05_day: 18, e06_huong: 2, e15_mau_chinh: el("e15_mau_chinh").value, e18_ma_mau: el("e18_ma_mau").value },
+    hoi_dung:     { e01_ten: "Tam Hoi Tu Dung",        e02_loai: 4, e03_rong: 600,  e04_cao: 2160, e05_day: 18, e06_huong: 2, e15_mau_chinh: el("e15_mau_chinh").value, e18_ma_mau: el("e18_ma_mau").value },
+    op_kinh_hoi:  { e01_ten: "Op Kinh Hoi Roi",        e02_loai: 7, e03_rong: 600,  e04_cao: 840,  e05_day: 5,  e06_huong: 2, e12_day_kinh: 5, e19_vat_kinh: 2, e17_mau_kinh: el("e17_mau_kinh").value },
+    op_kinh_bep:  { e01_ten: "Kinh Op Bep",            e02_loai: 7, e03_rong: 2400, e04_cao: 650,  e05_day: 8,  e06_huong: 1, e12_day_kinh: 8, e19_vat_kinh: 0, e17_mau_kinh: "#EFECE4" },
+    op_nhom_53:   { e01_ten: "Op Khung Nhom 53",       e02_loai: 6, e03_rong: 600,  e04_cao: 840,  e05_day: 18, e06_huong: 2, e10_he_nk: 4, e11_vien_kinh: 2, e12_day_kinh: 5, e16_mau_nhom: el("e16_mau_nhom").value, e17_mau_kinh: el("e17_mau_kinh").value },
+    op_nk:        { e01_ten: "Op Nhom Kinh 20x20",     e02_loai: 6, e03_rong: 600,  e04_cao: 840,  e05_day: 20, e06_huong: 2, e10_he_nk: 3, e11_vien_kinh: 5, e12_day_kinh: 5, e20_tru_kinh: 6, e16_mau_nhom: el("e16_mau_nhom").value, e17_mau_kinh: el("e17_mau_kinh").value },
+    op_3d:        { e01_ten: "Tam Op 3D Shaker",       e02_loai: 5, e03_rong: 600,  e04_cao: 2160, e05_day: 18, e06_huong: 1, e08_bien_dang: "3d_3d03", e15_mau_chinh: el("e15_mau_chinh").value, e18_ma_mau: el("e18_ma_mau").value },
+    phao_go:      { e01_ten: "Phao Go Phang Roi",      e02_loai: 2, e03_rong: 2400, e04_cao: 80,   e05_day: 18, e06_huong: 1, e15_mau_chinh: el("e15_mau_chinh").value, e18_ma_mau: el("e18_ma_mau").value },
+    phao_noc_19:  { e01_ten: "Phao Noc 19x19",         e02_loai: 1, e03_rong: 2400, e04_cao: 80,   e05_day: 19, e06_huong: 1, e20_tru_kinh: 3, e16_mau_nhom: el("e16_mau_nhom").value, e17_mau_kinh: el("e17_mau_kinh").value },
+    phao_chan_19: { e01_ten: "Phao Chan 19x19",        e02_loai: 1, e03_rong: 2400, e04_cao: 100,  e05_day: 19, e06_huong: 1, e20_tru_kinh: 3, e16_mau_nhom: el("e16_mau_nhom").value, e17_mau_kinh: el("e17_mau_kinh").value }
+  };
+  sketchup.spawn_extra(JSON.stringify(map[preset] || {}));
+}
+
+function spawnCurrentCopy() {
+  if (!hasExtraSelection) { spawnExtraPreset("hoi_duoi"); return; }
+  const d = collectExtraData();
+  d.e01_ten = (d.e01_ten || "Tam Op") + " (Copy)";
+  sketchup.spawn_extra(JSON.stringify(d));
+}
+
+function setExtraVal(id, val) {
+  el(id).value = val;
+  syncExtraControls();
+  applyExtraAll();
+}
+
+function pickExtraColor(id, hex) {
+  el(id).value = hex;
+  syncExtraControls();
+  applyExtraAll();
+}
+
+function onExtraKieuKinhChange() {
+  const kk = Number(el("e13_kieu_kinh").value) || 1;
+  const defA = {1: 100, 2: 30, 3: 48, 4: 78};
+  el("e14_kinh_alpha").value = defA[kk] || 100;
+  syncExtraControls();
+  applyExtraAll();
+}
+
+function renderMiniPreview(loai, w, h, dEff, huong) {
+  const svg = el("svgPrev");
+  const isGlass = (loai === 1 || loai === 6 || loai === 7);
+  const fillCol = isGlass ? el("e17_mau_kinh").value : el("e15_mau_chinh").value;
+  const frameCol = (loai === 1 || loai === 6) ? el("e16_mau_nhom").value : "#64748b";
+  const kk = Number(el("e13_kieu_kinh").value) || 1;
+  const op = (isGlass && kk > 1) ? Math.max(0.22, (Number(el("e14_kinh_alpha").value) || 48) / 100) : 0.92;
+
+  // Map 3D box dimensions by orientation (huong 1: XZ, 2: YZ, 3: XY)
+  let dx = w, dy = dEff, dz = h;
+  if (huong === 2) { dx = dEff; dy = w; dz = h; }
+  else if (huong === 3) { dx = w; dy = h; dz = dEff; }
+  const maxD = Math.max(dx, dy, dz, 100);
+  const sc = 48 / maxD;
+  const x = Math.max(dx * sc, 5), y = Math.max(dy * sc, 5), z = Math.max(dz * sc, 5);
+
+  const ox = 36, oy = 60;
+  const p = (px, py, pz) => [
+    (ox + px * 0.86 + py * 0.52).toFixed(1),
+    (oy + px * 0.22 - py * 0.36 - pz * 0.90).toFixed(1)
+  ];
+  const pts = arr => arr.map(a => a[0] + "," + a[1]).join(" ");
+  const A=p(0,0,0), B=p(x,0,0), C=p(x,y,0), D=p(0,y,0);
+  const E=p(0,0,z), F=p(x,0,z), G=p(x,y,z), H=p(0,y,z);
+
+  const sw = (loai === 1 || loai === 6) ? 2.4 : 1.1;
+  svg.innerHTML = `
+    <polygon points="${pts([E,F,G,H])}" fill="${fillCol}" fill-opacity="${(op*0.75).toFixed(2)}" stroke="${frameCol}" stroke-width="${sw}"/>
+    <polygon points="${pts([B,C,G,F])}" fill="${fillCol}" fill-opacity="${(op*0.62).toFixed(2)}" stroke="${frameCol}" stroke-width="${sw}"/>
+    <polygon points="${pts([A,B,F,E])}" fill="${fillCol}" fill-opacity="${op.toFixed(2)}" stroke="${frameCol}" stroke-width="${sw}"/>
+  `;
+
+  const dirTxt = huong === 1 ? "Đứng XZ (Mặt trước)" : (huong === 2 ? "Ốp hồi YZ (Xoay 90°)" : "Nằm ngang XY");
+  const area = ((w * h) / 1000000).toFixed(2);
+  el("prevMeta").innerHTML = `<b>${Math.round(w)} × ${Math.round(h)} × ${Math.round(dEff)} mm</b><br>Hướng: <b>${dirTxt}</b><br>Diện tích: <b>${area} m²</b>`;
+}
+
+function syncExtraControls() {
+  const loai  = Number(el("e02_loai").value) || 4;
+  const huong = Number(el("e06_huong").value) || 2;
+  const hsoc  = Number(el("e09_huong_soc").value) || 1;
+  const isGlassAny = (loai === 1 || loai === 6 || loai === 7);
+  const isPlainGlass = (loai === 7);
+  const lbls  = {1:"Phào NK 19×19", 2:"Phào gỗ", 3:"Phào giật cấp", 4:"Tấm Ốp / Hồi gỗ", 5:"Tấm Ốp 3D/Shaker", 6:"Ốp Khung nhôm kính", 7:"Ốp Kính rời"};
+  el("lbl_extra_badge").textContent = lbls[loai] || "Tấm rời";
+
+  document.querySelectorAll("#seg_e_huong button").forEach(b => b.classList.toggle("active", Number(b.dataset.val) === huong));
+  document.querySelectorAll("#seg_e_soc button").forEach(b => b.classList.toggle("active", Number(b.dataset.val) === hsoc));
+
+  const eHeNk = Number(el("e10_he_nk").value) || 3;
+  el("fld_e_day").classList.toggle("hidden", loai === 1 || loai === 3 || loai === 7 || (loai === 6 && eHeNk === 4));
+  el("fld_e_vat").classList.toggle("hidden", loai !== 4);
+  el("grp_e_3d").classList.toggle("hidden", loai !== 5);
+  el("grp_e_nk").classList.toggle("hidden", !isGlassAny);
+  el("fld_e_he_nk_row").classList.toggle("hidden", loai !== 6);
+  el("fld_e_vat_kinh").classList.toggle("hidden", !isPlainGlass);
+
+  const showETru = (loai === 1) || (loai === 6 && eHeNk !== 4);
+  el("fld_e_tru_kinh").classList.toggle("hidden", !showETru);
+  el("lbl_e_tru_kinh").textContent = (loai === 1)
+    ? "Trừ kính tổng mỗi chiều — Phào 19×19 (KT kính = KT phào − trừ)"
+    : "Trừ kính tổng mỗi chiều — Bản 20×20 / Bo viền (0 = Tự theo viền)";
+
+  const ew = Number(el("e03_rong").value) || 600;
+  const eh = Number(el("e04_cao").value) || 840;
+  const ed = Number(el("e05_day").value) || 18;
+  const edk = Number(el("e12_day_kinh").value) || 5;
+  const ev = Math.max(0, Number(el("e11_vien_kinh").value) || 0);
+  const et = Math.max(0, Number(el("e20_tru_kinh").value) || 0);
+  let eTruEff = 0;
+  if (loai === 1) eTruEff = et;
+  else if (loai === 6 && eHeNk === 4) eTruEff = 2 * ev;
+  else if (loai === 6) eTruEff = (et > 0.01) ? et : ((ev >= 5) ? (2 * (Math.max(ev - 3, 2) + 1)) : 6);
+  const ekw = Math.max(0, ew - eTruEff).toFixed(1);
+  const ekh = Math.max(0, eh - eTruEff).toFixed(1);
+  const eArea = ((Number(ekw) * Number(ekh)) / 1000000).toFixed(3);
+  el("lbl_e_glass_bom").textContent = "KT cắt kính (BOM): " + ekw + " × " + ekh + " mm (Trừ " + eTruEff.toFixed(1) + "mm • " + eArea + " m²)";
+
+  el("grp_e_mau_go").classList.toggle("hidden", isGlassAny);
+  el("grp_e_mau_nk").classList.toggle("hidden", !isGlassAny);
+  el("fld_e_mau_nhom_wrap").classList.toggle("hidden", isPlainGlass);
+
+  const kk = Number(el("e13_kieu_kinh").value) || 1;
+  el("fld_e_alpha").classList.toggle("hidden", kk === 1);
+  el("lbl_e_alpha").textContent = (kk === 1 ? 100 : (Number(el("e14_kinh_alpha").value) || 48)) + "%";
+
+  [["e15_mau_chinh","hex_e15"],["e16_mau_nhom","hex_e16"],["e17_mau_kinh","hex_e17"]].forEach(([cid, hid]) => {
+    const hex = (el(cid).value || "").toUpperCase();
+    if (el(hid)) el(hid).textContent = hex;
+    const row = document.querySelector(`.swatch-row[data-target="${cid}"]`);
+    if (row) {
+      row.querySelectorAll(".swatch").forEach(sw => {
+        const m = (sw.getAttribute("onclick") || "").match(/#[0-9A-Fa-f]{6}/);
+        sw.classList.toggle("active", !!(m && m[0].toUpperCase() === hex));
+      });
+    }
+  });
+
+  const dPrev = (loai === 7) ? edk : (loai === 1 ? 19 : (loai === 3 ? 24 : (loai === 6 && eHeNk === 4 ? (18 + Math.max(edk - 2, 0)) : ed)));
+  renderMiniPreview(loai, ew, eh, dPrev, huong);
+}
+
+function loadExtraData(data) {
+  hasExtraSelection = !!data;
+  el("extraEmptyBanner").classList.toggle("hidden", hasExtraSelection);
+  el("extraEditorWrap").classList.toggle("hidden", !hasExtraSelection);
+  if (!data) {
+    setStatus("Chưa chọn tấm rời", false);
+    return;
+  }
+  EXTRA_KEYS.forEach(k => {
+    if (data[k] !== undefined && el(k)) el(k).value = data[k];
+  });
+  syncExtraControls();
+  setStatus(data.e01_ten || "Tấm Ốp / Hồi / Phào", true);
+}
+
+function collectExtraData() {
+  const obj = {};
+  EXTRA_KEYS.forEach(k => {
+    const inp = el(k);
+    if (!inp) return;
+    obj[k] = EXTRA_STR_KEYS.has(k) ? inp.value : Number(inp.value);
+  });
+  return obj;
+}
+
+function applyExtraAll() {
+  syncExtraControls();
+  if (!hasExtraSelection) { setStatus("Chưa chọn tấm rời!", false); return; }
+  sketchup.apply_extra_data(JSON.stringify(collectExtraData()));
+}
+
+function scheduleExtraApply(delayMs = 0) {
+  if (extraTimer) clearTimeout(extraTimer);
+  if (delayMs <= 0) { applyExtraAll(); }
+  else { extraTimer = setTimeout(() => { extraTimer = null; applyExtraAll(); }, delayMs); }
+}
+
+document.addEventListener("input", e => {
+  if (e.target.tagName === "INPUT") { syncExtraControls(); scheduleExtraApply(260); }
+});
+document.addEventListener("change", e => {
+  if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") { syncExtraControls(); scheduleExtraApply(0); }
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Enter") { e.preventDefault(); scheduleExtraApply(0); }
+});
+window.addEventListener("DOMContentLoaded", () => {
+  syncExtraControls();
+  sketchup.sync_extra();
+});
+</script>
+</body>
+</html>

@@ -1,67 +1,63 @@
-# NB Tủ Bếp All-in-One V8 — Plugin SketchUp & Xuất Bản Vẽ Kỹ Thuật 2D (Chuẩn CAD 2D NB)
+# NB Tủ Bếp Pro — SketchUp Extension (V47.0)
 
-Plugin thiết kế tủ bếp 3D chuyên nghiệp cho **SketchUp (2020 – 2026)**, đồng bộ chuẩn kỹ thuật xưởng CNC từ **CAD 2D NB** và tích hợp **cập nhật tự động trực tiếp từ GitHub**.
+Hệ module Tủ Bếp tham số **Pure Ruby** cho SketchUp Desktop, giữ trọn 100% dữ liệu cánh **V46.5** (An Cường / LIVAS / ALD, 22 biên dạng CNC, 9 tay âm C/J/LL 1D, Cánh kính CK53 / CK20 / Bo viền mở rộng, Gỗ tự nhiên Pano/Phẳng/Vát 45°), 7 kiểu kết cấu thùng, 6 icon 64×64 chuyên biệt và **tự động đồng bộ cập nhật từ GitHub** ngay trong SketchUp.
 
-## Tính năng chính trong V8
+## Cài đặt & Tự động đồng bộ GitHub
 
-1. **3 Hệ tủ hoàn chỉnh (Tủ Dưới • Tủ Treo • Tủ Đứng)**
-   - 6 trường hợp kết cấu Hồi / Đáy / Hậu chuẩn xưởng CNC (bao gồm tủ chậu rửa hậu 2 thanh xà).
-   - 4 hệ cánh: Cánh gỗ phẳng, Cánh gỗ vát cạnh 45° (vát mép trên cho tủ dưới, vát mép dưới cho tủ treo), Cánh kính khung nhôm 20mm & 53mm (bo cong 20 điểm, vát góc 45°, kính vát cạnh 2mm).
-   - 4 kiểu tay nắm, chân nhựa tăng chỉnh tự động (4/6 chân, tự bỏ chân rơi vào vùng khấu), ke treo tường tủ treo, mô phỏng mở cánh 3D (`0% – 100%`).
+1. Tải gói cài đặt [dist/NB_TuBep_Pro_V47_0.rbz](dist/NB_TuBep_Pro_V47_0.rbz).
+2. Trong SketchUp: mở **Extensions → Extension Manager → Install Extension...** và chọn `NB_TuBep_Pro_V47_0.rbz`.
+3. Từ các bản cập nhật sau, chỉ cần bấm nút **↻ GitHub** trên Bảng điều khiển (hoặc **Extensions → NB Tủ Bếp Pro → Kiểm tra cập nhật Online (GitHub)**) — plugin đã cấu hình sẵn repo `buivietnam2002-ctrl/nb-kitchen-sketchup` (`main`), tự tải file mới từ `version.json` và hot-reload không cần khởi động lại SketchUp.
 
-2. **Bổ sung đầy đủ kiểu cánh Tủ Dưới & Tủ Treo**
-   - **Tủ dưới**:
-     - **Cánh ngăn kéo mở đơn (1 ngăn)** — hỗ trợ full chiều cao hoặc tùy chỉnh chiều cao mặt ngăn kéo (tự giữ đợt phía trên), hộp ngăn kéo 5 chi tiết + ray trượt bi/âm + lỗ khoan ray 37mm.
-     - Ngăn kéo 2 tầng, 3 tầng (tùy chỉnh chiều cao từng tầng), 1 cánh mở trái/phải, 2 cánh mở đôi, Combo 1 ngăn kéo + 2 cánh mở, Cánh mở ngửa (Máy rửa bát).
-   - **Tủ treo**:
-     - **Mở đôi cánh** đối xứng (và 1 cánh mở trái/phải).
-     - **Cánh lật mở đơn** (1 cánh lật lên + Piston/HK-S + bản lề trên).
-     - **Cánh lật mở đôi — Tay nâng Blum Aventos HF** (2 cánh gấp đôi + hộp lực & tay đòn 3D + bản lề trên & bản lề nối giữa).
-     - **Cánh lật mở đôi — Piston 2 tầng độc lập** (có đợt ngăn tầng cố định ở giữa + 2 cặp Piston).
+## Thanh công cụ 6 Icon chuẩn 64×64
 
-3. **Động cơ Khấu Tủ Đa Hạng Mục (Multi-Cutout Engine 3D & CNC)**
-   - Hỗ trợ xử lý **đồng thời nhiều hạng mục khấu** trên cùng 1 module tủ:
-     - Khấu cột suốt cao (`Sau Trái`, `Sau Phải`)
-     - Khấu dầm góc trên & dầm ngang suốt rộng (`Trên Trái`, `Trên Phải`, `Sau Trên suốt rộng`)
-     - Khấu góc dưới & gờ chân/ống nước (`Dưới Trái`, `Dưới Phải`, `Sau Dưới suốt rộng`)
-     - Khấu hồi góc trên-trước **ốp gỗ thanh xà** & **khấu chữ U xà giữa ngăn kéo** (cánh vát 45°)
-     - **Khấu chữ U bám mép bất kỳ**, **Khoét lỗ chữ nhật** (ổ cắm, hộp gen) & **Khoét lỗ tròn Ø** (ống hút mùi Ø150 trên nóc/đợt, ống nước Ø60 trên hậu/đáy)
-   - Tự động dựng **Hộp bịt khấu 18mm** (`Vách bịt đứng`, `Hậu bịt khấu`, `Đợt bịt ngang`) và loại trừ chân nhựa rơi vào vùng khấu.
-
-4. **Xuất Bản Vẽ Kỹ Thuật 2D Chuẩn CAD 2D NB**
-   - **HTML / Vector SVG (In PDF A3 / A4 Ngang)**:
-     - Trang tổng thể: Mặt đứng & Mặt bằng bố trí toàn bộ tủ NB trong model.
-     - Trang BVKT 4 Khung từng module: **Mặt đứng**, **Mặt cắt B–B**, **Phối cảnh 3D (NTS)**, **Mặt đáy & lỗ chân**.
-     - Trang **Phân rã Tấm Hồi & Lỗ Khoan CNC**: Hồi Trái, Hồi Phải, Chi tiết phóng to lỗ đế bản lề (Blum 19/32, Blum 37/32, Häfele 4 lỗ) & chén Ø35mm.
-     - Trang **Bảng Thống Kê Ván Cắt (BOM), Bóc Cánh & Phụ Kiện**.
-     - 4 kiểu khung tên chuẩn CAD 2D NB (`workshop_spec`, `classic_bottom`, `cad_right_iso`, `modern_banner`).
-   - **Xuất AutoCAD DXF 2D (`AC1009`, tỷ lệ 1:1 mm)** với đầy đủ Layer & lỗ khoan `CIRCLE` chuẩn CNC.
-   - **Xuất Bảng Bóc Ván & Bóc Cánh Excel CSV** (UTF-8 BOM, mở thẳng không lỗi font tiếng Việt).
-
-5. **Tự Động Đồng Bộ & Cập Nhật Từ GitHub**
-   - Trong SketchUp vào **Extensions → NB Tủ Bếp V8.0.0 → Đồng Bộ Cập Nhật Từ GitHub** (hoặc tab 4 trong bảng cấu hình).
-   - Plugin tự đọc `version.json`, tải toàn bộ file mới nhất từ GitHub và reload nóng mà không cần cài lại `.rbz`.
+| Icon | Tên công cụ | Chức năng |
+|---|---|---|
+| `icon_new.png` | Tạo Tủ Bếp NB Mới | Thêm module tủ mới kế bên tủ đang chọn |
+| `icon_panel.png` | Bảng Điều Khiển Tủ Bếp NB | Toàn bộ thông số thùng, cánh, khe, mở, phụ kiện, phào/ốp |
+| `icon_cutout.png` | Khoét Tủ & Định Vị Lỗ NB | Studio 2D/3D kéo thả & khấu đa hạng mục |
+| `icon_extra.png` | Vẽ Tấm Ốp / Hồi / Phào Rời | Vẽ tấm ốp kính, hồi rời, phào độc lập |
+| `icon_dim.png` | Dim Tủ & Dim Tổng NB Pro | Tự động ghi kích thước chi tiết & Dim tổng hệ bếp |
+| `icon_drawing2d.png` | **Xuất Bản Vẽ Kỹ Thuật 2D (CAD NB)** | Xuất hồ sơ 2D chuẩn CAD 2D NB (HTML/PDF, AutoCAD DXF, Excel CSV) |
 
 ---
 
-## Cách cài đặt vào SketchUp
+## Cập nhật nổi bật V47.0
 
-### Cách 1: Cài file `.rbz` (Khuyên dùng)
-1. Tải file [`dist/nb_kitchen_v8.rbz`](dist/nb_kitchen_v8.rbz) từ repo này.
-2. Mở SketchUp → **Extensions → Extension Manager → Install Extension…** → chọn `nb_kitchen_v8.rbz`.
-3. Mở **Extensions → NB Tủ Bếp V8.0.0 → Mở Bảng Cấu Hình NB V8**.
+### 1. Sửa triệt để kết cấu thùng tủ & Kiểm thử 7 kiểu kết cấu (`m03_ket_cau = 1..7`)
+- **Sửa lỗi `ket_cau == 7` (Đáy & Nóc phủ Hậu):** `Noc_Tu` phủ đủ tới `saupb` (trùm kín đỉnh `Hau_Tu`, xóa hoàn toàn khe hở 18×18mm trên đỉnh sau) cho tủ tiêu chuẩn, tủ góc mù, tủ thiết bị, `cutout_studio` và `NB Dim Tu Pro`.
+- **Tự động dời / loại chân nhựa khi khấu đáy/cột (`filter_legs_for_notches`)** — không còn chân nhựa lòi vào hộp kỹ thuật / cột bê tông.
+- **Tự động tách xà hậu khi khấu** trên `ket_cau == 6` (`Hau_Xa_Tren`/`Hau_Xa_Duoi`), tủ treo bỏ đáy (`bo_day_treo == 2`), và tủ góc mù.
+- **Tự dựng ván bịt khấu & cắt đợt né khấu** cho cả **Tủ thiết bị** (lò nướng, vi sóng, tủ lạnh) và **Tủ rượu**.
 
-### Cách 2: Cài nhanh 1 bước từ GitHub qua Ruby Console
-1. Mở SketchUp → **Window → Ruby Console**.
-2. Dán toàn bộ nội dung file [`standalone/install_from_github.rb`](standalone/install_from_github.rb) và nhấn **Enter**.
-3. Từ các lần cập nhật sau, chỉ cần bấm nút **🔄 Đồng Bộ Ngay Từ GitHub** ngay trong plugin!
+### 2. Nâng cấp Khấu Tủ Đa Hạng Mục (`cutout_studio.html` & Engine 3D)
+- Hỗ trợ **nhiều cụm khấu đồng thời độc lập** trên cùng 1 tủ nhờ phân vùng theo `sync_id` (VD: cột góc trái + né dầm trên phải + gờ dưới cùng lúc).
+- Mở rộng hộp công cụ **7 chế độ tạo cụm đồng bộ:** Cột/Hộp KT suốt cao, Né dầm ngang trên, Dầm suốt ngang trên, Khấu góc dưới/Gờ BT, Gờ chân/Ống suốt dưới, Ống xuyên 2 Hồi đối xứng, và Combo MEP (Chậu rửa / Hút mùi).
+- Nút **✕ Xóa cả cụm**, kéo thả đồng bộ 2 mặt `hoi_trai ↔ hoi_phai`, và bảo vệ chống `pushpull` nhầm toàn bộ tấm chính khi có nhiều lỗ khoét.
 
-## Kiểm thử & Đóng gói (Dành cho phát triển)
+### 3. Bổ sung kiểu mở cánh cho Tủ Dưới & Tủ Treo
+- **Tủ dưới & Tủ đứng:**
+  - **Cánh ngăn kéo mở đơn (`n06 = 12`):** Full chiều cao (`n10_nk_t1 = 0`) hoặc tùy chỉnh chiều cao ngăn kéo dưới + tự động thêm đợt ngăn trên (`Dot_Tren_NK1`) & giữ nguyên đợt khoang trên (`m05_so_dot`), dựng hộp ngăn kéo 5 chi tiết 3D + 2 thanh ray trượt.
+  - **1 cánh mở phải (`n06 = 13`):** Cánh đơn bản lề bên phải (`w_don`, đầy đủ chén CNC & đế bản lề hồi phải).
+  - **Sửa Phụ kiện cánh kéo (`n06 = 7`):** Khi chọn Giá dao thớt (`3`), Thùng gạo (`4`), hoặc Thùng rác (`5`) sẽ dựng đúng **1 mặt cánh kéo đơn** thay vì chia 2 tầng.
+- **Tủ treo:**
+  - Đầy đủ **Mở đôi cánh (`n06 = 2`)**, **1 cánh mở trái/phải (`n06 = 1, 13`)**, **Cánh lật mở đơn (`n06 = 8`, Blum HK/HL/HS/HK-S/Piston)**, **Blum Aventos HF gập đôi (`n06 = 9`)**, và **Cánh lật mở đôi Piston 2 tầng độc lập có đợt ngăn giữa (`n06 = 14`)**.
+  - Bổ sung khoét chén bản lề CNC mặt sau cánh lật, đế bản lề ngang mặt dưới nóc/đợt (`37/32mm`), và cụm Piston thủy lực 3D (đế + ống xi-lanh + ty inox).
 
+### 4. Xuất Bản Vẽ Kỹ Thuật 2D chuẩn CAD 2D NB (`drawing_2d_nb.rb` & `drawing_studio.html`)
+- **4 mẫu khung tên chuẩn CAD 2D NB:** Cổ điển 4 ô (`classic_bottom`), AutoCAD ISO cột phải (`cad_right_iso`), Hiện đại Banner (`modern_banner`), và Xưởng sản xuất kèm ghi chú CNC (`workshop_spec`).
+- **Bộ tờ bản vẽ Vector SVG in PDF A3/A4 ngang:**
+  1. **Mặt bằng & Mặt đứng tổng thể hệ bếp** (ký hiệu mở cánh đầy đủ cho cánh mở, ngăn kéo đơn/đa tầng, cánh lật đơn/HF/Piston 2 tầng).
+  2. **BVKT Thùng tủ 4 ô** (Mặt đứng, Mặt cắt B–B, Phối cảnh 3D kỹ thuật NTS, Mặt đáy & lỗ chân nhựa `4×Ø3mm` + vòng Zoom).
+  3. **Phân rã Tấm Hồi & Lỗ khoan CNC 3 cột** (Hồi Trái, Hồi Phải, Hậu/Đáy/Nóc, lỗ đế 37/32mm, đường ray, đế tay nâng/piston, lỗ liên kết `4×Ø5.5mm`).
+  4. **Bảng Bóc Ván, Bóc Cánh, Kích thước cắt Kính & Phụ kiện BOM** (đồng bộ trực tiếp mã màu gỗ An Cường/LIVAS/ALD & công thức trừ kính CK53/CK20/Bo viền V46.5).
+- **Xuất AutoCAD 2D DXF (`AC1009`, tỷ lệ `1:1 mm`)** theo layer chuẩn (`CARCASS`, `DOORS`, `CUTOUTS`, `CNC_HOLES`, `DIMS`, `TEXT`).
+- **Xuất Excel CSV (UTF-8 BOM)** mở thẳng tiếng Việt không lỗi font.
+
+---
+
+## Kiểm thử tự động (CI)
 ```bash
-# Kiểm tra cú pháp & chạy bộ test tự động
-ruby tests/test_plugin.rb
-
-# Đóng gói lại dist/nb_kitchen_v8.rbz & cập nhật version.json
+ruby -c nb_tu_bep_pro.rb nb_tu_bep_pro/*.rb tests/*.rb
+ruby tests/test_nb_tubep_pro.rb -v
 python3 scripts/build_rbz.py
 ```

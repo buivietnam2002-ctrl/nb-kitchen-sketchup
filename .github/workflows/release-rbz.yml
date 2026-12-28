@@ -1,4 +1,4 @@
-name: Test & Package NB Kitchen SketchUp V8
+name: Test & Package NB Tu Bep Pro V47.0
 
 on:
   push:
@@ -18,22 +18,23 @@ jobs:
         with:
           ruby-version: '3.2'
 
-      - name: Check Ruby syntax across all plugin files
+      - name: Check Ruby syntax across all plugin and test files
         run: |
-          for f in $(find src standalone tests -name '*.rb'); do
+          ruby -c nb_tu_bep_pro.rb
+          for f in nb_tu_bep_pro/*.rb tests/*.rb; do
             ruby -c "$f"
           done
 
-      - name: Run unit & geometry/2D export tests
-        run: ruby tests/test_plugin.rb
+      - name: Run full headless SketchUp Ruby test suite
+        run: ruby tests/test_nb_tubep_pro.rb -v
 
-      - name: Verify RBZ package builds cleanly
+      - name: Build & verify V47.0 RBZ package
         run: python3 scripts/build_rbz.py
 
-      - name: Upload RBZ artifact
+      - name: Upload V47.0 RBZ artifact
         uses: actions/upload-artifact@v4
         with:
-          name: nb_kitchen_v8_rbz
+          name: NB_TuBep_Pro_V47_0_rbz
           path: |
-            dist/nb_kitchen_v8.rbz
+            dist/NB_TuBep_Pro_V47_0.rbz
             version.json

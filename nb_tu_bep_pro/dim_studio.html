@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NB Dim Tủ Pro — Ứng Dụng Dim Tủ &amp; Dim Tổng</title>
+<style>
+  :root {
+    --bg: #11151b;
+    --surface: #1a2029;
+    --surface2: #222936;
+    --border: #2f3848;
+    --text: #eef2f7;
+    --muted: #93a1b5;
+    --accent: #0284c7;
+    --accent-h: #0369a1;
+    --teal: #10b981;
+    --amber: #f59e0b;
+    --danger: #ef4444;
+    --cyan: #38bdf8;
+    --radius: 8px;
+  }
+  * { box-sizing: border-box; font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif; font-size: 12px; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); height: 100%; overflow: hidden; user-select: none; }
+  .app { display: flex; flex-direction: column; height: 100vh; }
+
+  .header { background: #0d1015; border-bottom: 1px solid var(--border); padding: 9px 12px; flex-shrink: 0; }
+  .brand-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
+  .brand { display: flex; align-items: center; gap: 7px; font-weight: 700; font-size: 13.5px; }
+  .badge { background: rgba(56,189,248,0.18); color: #38bdf8; border: 1px solid rgba(56,189,248,0.4); border-radius: 99px; padding: 1px 7px; font-size: 10.5px; font-weight: 700; }
+  .status-wrap { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); max-width: 175px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--teal); flex-shrink: 0; }
+  .dot.off { background: var(--amber); }
+
+  .hdr-actions { display: flex; gap: 6px; }
+  .btn-top { flex: 1; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; cursor: pointer; font-weight: 600; font-size: 11px; text-align: center; transition: all .12s; }
+  .btn-top:hover { background: #2c3545; border-color: #4b586e; }
+
+  .content { flex: 1; overflow-y: auto; padding: 10px 12px 14px; display: flex; flex-direction: column; gap: 9px; }
+  .content::-webkit-scrollbar { width: 6px; }
+  .content::-webkit-scrollbar-thumb { background: #333c4c; border-radius: 3px; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; flex-shrink: 0; }
+  .card-hd { background: var(--surface2); border-bottom: 1px solid var(--border); padding: 6px 10px; display: flex; align-items: center; justify-content: space-between; font-weight: 700; font-size: 11.5px; color: #d5dfef; }
+  .card-hd .sub { font-weight: 500; font-size: 10.5px; color: var(--muted); }
+  .card-bd { padding: 9px 10px; }
+
+  .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 8px; }
+  .stat-box { background: #121720; border: 1px solid #283244; border-radius: 6px; padding: 6px 5px; text-align: center; }
+  .stat-val { font-size: 15px; font-weight: 700; color: #fff; line-height: 1.15; }
+  .stat-val.cyan { color: #38bdf8; }
+  .stat-val.teal { color: #34d399; }
+  .stat-val.amber { color: #fbbf24; }
+  .stat-lbl { font-size: 9.8px; color: var(--muted); margin-top: 2px; }
+
+  .scan-note { background: #10141c; border: 1px solid #263042; border-radius: 6px; padding: 6px 8px; font-size: 10.8px; color: #a7b6cb; line-height: 1.5; margin-bottom: 9px; font-family: Consolas, monospace; }
+  .scan-note b { color: #fff; }
+
+  .act-stack { display: flex; flex-direction: column; gap: 6px; }
+  .btn-act { width: 100%; border: 0; border-radius: 7px; padding: 8px 10px; font-weight: 700; font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; transition: all .14s; color: #fff; }
+  .btn-act .btn-sub { font-weight: 500; font-size: 10.5px; opacity: 0.88; }
+  .btn-act.blue { background: linear-gradient(135deg, #0284c7, #2563eb); }
+  .btn-act.blue:hover { background: linear-gradient(135deg, #0369a1, #1d4ed8); }
+  .btn-act.teal { background: linear-gradient(135deg, #059669, #0d9488); }
+  .btn-act.teal:hover { background: linear-gradient(135deg, #047857, #0f766e); }
+  .btn-act.amber { background: #262e3d; border: 1px solid rgba(245,158,11,0.45); color: #fde68a; }
+  .btn-act.amber:hover { background: #d97706; border-color: #d97706; color: #fff; }
+
+  .chk-list { display: flex; flex-direction: column; gap: 6px; }
+  .chk-item { display: flex; align-items: flex-start; gap: 7px; padding: 5px 7px; border-radius: 6px; background: #131822; border: 1px solid #263042; cursor: pointer; transition: border-color .12s; }
+  .chk-item:hover { border-color: #3f4f6b; }
+  .chk-item input { margin: 2px 0 0; accent-color: #38bdf8; cursor: pointer; width: 14px; height: 14px; flex-shrink: 0; }
+  .chk-txt { flex: 1; }
+  .chk-title { font-weight: 600; font-size: 11.5px; color: #e2e8f0; }
+  .chk-sub { font-size: 10.2px; color: var(--muted); margin-top: 1px; }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .field { margin-bottom: 8px; }
+  .field:last-child { margin-bottom: 0; }
+  .field label { display: block; font-size: 10.8px; color: var(--muted); margin-bottom: 3px; font-weight: 600; }
+  .in-wrap { position: relative; display: flex; align-items: center; }
+  .in-wrap input, select { width: 100%; background: #11151b; color: #fff; border: 1px solid #343e50; border-radius: 5px; padding: 5px 26px 5px 8px; font-weight: 600; font-size: 12px; }
+  select { padding-right: 8px; cursor: pointer; }
+  input:focus, select:focus { outline: none; border-color: var(--cyan); }
+  .unit { position: absolute; right: 7px; font-size: 10px; color: #6c798e; pointer-events: none; }
+
+  .seg { display: flex; background: #11151b; border: 1px solid var(--border); border-radius: 6px; padding: 2px; gap: 2px; }
+  .seg button { flex: 1; background: transparent; border: 0; color: var(--muted); border-radius: 4px; padding: 5px 4px; cursor: pointer; font-weight: 600; font-size: 10.8px; transition: all .12s; }
+  .seg button.active { background: var(--accent); color: #fff; }
+  .seg button:hover:not(.active) { color: #fff; background: rgba(255,255,255,0.05); }
+
+  .swatch-row { display: flex; align-items: center; gap: 5px; margin-top: 3px; }
+  .sw { width: 20px; height: 20px; border-radius: 5px; border: 2px solid #384457; cursor: pointer; padding: 0; }
+  .sw.active { border-color: #fff; box-shadow: 0 0 0 2px rgba(56,189,248,0.45); }
+  .cpick { width: 26px; height: 21px; border: 1px solid #475569; border-radius: 4px; background: #11151b; padding: 1px; cursor: pointer; }
+
+  .footer { background: #0d1015; border-top: 1px solid var(--border); padding: 8px 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex-shrink: 0; }
+  .btn-ft { background: var(--surface2); color: #cbd5e1; border: 1px solid var(--border); border-radius: 6px; padding: 6px 6px; cursor: pointer; font-weight: 600; font-size: 11px; text-align: center; transition: all .12s; }
+  .btn-ft:hover { background: #2c3648; color: #fff; }
+  .btn-ft.danger { background: rgba(239,68,68,0.14); border-color: rgba(239,68,68,0.4); color: #fca5a5; }
+  .btn-ft.danger:hover { background: #dc2626; border-color: #dc2626; color: #fff; }
+  .btn-ft.off-layer { background: rgba(245,158,11,0.14); border-color: rgba(245,158,11,0.45); color: #fde68a; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="brand-row">
+      <div class="brand">📐 NB Dim Tủ Pro <span class="badge">V47.0</span></div>
+      <div class="status-wrap"><span class="dot" id="stDot"></span><span id="stTxt">Sẵn sàng</span></div>
+    </div>
+    <div class="hdr-actions">
+      <button type="button" class="btn-top" onclick="sketchup.sync_dim()">↻ Quét lại</button>
+      <button type="button" class="btn-top" onclick="sketchup.open_main_panel()">⚙ Bảng Tủ</button>
+      <button type="button" class="btn-top" onclick="sketchup.open_cutout_studio()">✂ Khoét Lỗ</button>
+      <button type="button" class="btn-top" style="border-color:#10b981;color:#6ee7b7;" onclick="sketchup.open_drawing_studio()">📐 BV 2D</button>
+    </div>
+  </div>
+
+  <div class="content">
+    <div class="card">
+      <div class="card-hd"><span>1. Quét Tủ &amp; Thực Thi Dim</span><span class="sub" id="lblDimCount">0 nhóm Dim</span></div>
+      <div class="card-bd">
+        <div class="stat-grid">
+          <div class="stat-box"><div class="stat-val cyan" id="stSel">0</div><div class="stat-lbl">Đang chọn</div></div>
+          <div class="stat-box"><div class="stat-val teal" id="stTotal">0</div><div class="stat-lbl">Tổng số tủ</div></div>
+          <div class="stat-box"><div class="stat-val" id="stBase">0</div><div class="stat-lbl">Tủ dưới</div></div>
+          <div class="stat-box"><div class="stat-val amber" id="stWallTall">0</div><div class="stat-lbl">Treo / Đứng</div></div>
+        </div>
+        <div class="scan-note" id="scanNote">Đang quét danh sách khoang tủ NB trên bản vẽ...</div>
+        <div class="act-stack">
+          <button type="button" class="btn-act blue" onclick="runDim('selected')">
+            <span>📏 Dim Tủ Đang Chọn</span>
+            <span class="btn-sub" id="subSelBtn">Chi tiết + Tổng nếu ≥ 2 tủ</span>
+          </button>
+          <button type="button" class="btn-act teal" onclick="runDim('all')">
+            <span>📐 Quét Toàn Bộ &amp; Dim Tổng</span>
+            <span class="btn-sub">Đầy đủ từng khoang + Dãy + Tổng X/Y/Z</span>
+          </button>
+          <button type="button" class="btn-act amber" onclick="runDim('totals_only')">
+            <span>📊 Chỉ Dim Tổng Toàn Hệ Bếp</span>
+            <span class="btn-sub">Dãy X/Y + Tổng phủ bì + Cao độ &amp; Kính bếp</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hd"><span>2. Thông Số Hiển Thị Khi Dim</span><span class="sub">Tự phân tầng chống đè chữ</span></div>
+      <div class="card-bd">
+        <div class="chk-list">
+          <label class="chk-item">
+            <input type="checkbox" id="opt_overall" checked>
+            <div class="chk-txt">
+              <div class="chk-title">Kích thước phủ bì từng tủ (W × D × H)</div>
+              <div class="chk-sub">Rộng phủ bì, Cao tổng, Sâu phủ bì của từng khoang tủ</div>
+            </div>
+          </label>
+          <label class="chk-item">
+            <input type="checkbox" id="opt_height_parts" checked>
+            <div class="chk-txt">
+              <div class="chk-title">Phân tầng chiều cao (Chân / Thân thùng / Phào nóc)</div>
+              <div class="chk-sub">Tách rõ cao chân nhựa, cao thân thùng &amp; phào nóc phía trên</div>
+            </div>
+          </label>
+          <label class="chk-item">
+            <input type="checkbox" id="opt_depth_parts" checked>
+            <div class="chk-txt">
+              <div class="chk-title">Tách chiều sâu thùng &amp; chiều sâu phủ bì</div>
+              <div class="chk-sub">Hiển thị cả sâu thùng thực tế và sâu phủ bì tính cả cánh</div>
+            </div>
+          </label>
+          <label class="chk-item">
+            <input type="checkbox" id="opt_front_details" checked>
+            <div class="chk-txt">
+              <div class="chk-title">Chi tiết mặt trước (Cánh / Ngăn kéo / Góc / Thiết bị)</div>
+              <div class="chk-sub">Rộng-cao từng cánh, khe trên, tầng ngăn kéo, khoang lò nướng/vi sóng, cánh vát 45° &amp; góc mù</div>
+            </div>
+          </label>
+          <label class="chk-item">
+            <input type="checkbox" id="opt_cutouts" checked>
+            <div class="chk-txt">
+              <div class="chk-title">Dim đoạn khấu cột, khấu dầm &amp; lỗ khoét kỹ thuật</div>
+              <div class="chk-sub">Tự động dim kích thước phần khấu góc và lỗ khoét trên hồi/hậu/đáy/nóc</div>
+            </div>
+          </label>
+          <label class="chk-item">
+            <input type="checkbox" id="opt_labels" checked>
+            <div class="chk-txt">
+              <div class="chk-title">Gắn nhãn tên &amp; quy cách khoang (Text 3D)</div>
+              <div class="chk-sub">Ghi rõ tên module + W×D×H + số cánh/loại khoang ở mặt trước</div>
+            </div>
+          </label>
+          <label class="chk-item">
+            <input type="checkbox" id="opt_totals" checked>
+            <div class="chk-txt">
+              <div class="chk-title">Dim tổng dãy &amp; Tổng toàn hệ (Trục X, Y, Cao độ Z)</div>
+              <div class="chk-sub">Chuỗi dim từng khoang thẳng hàng + Dim tổng từng dãy + Tổng bếp + Khe kính bếp</div>
+            </div>
+          </label>
+          <label class="chk-item">
+            <input type="checkbox" id="opt_prefix" checked>
+            <div class="chk-txt">
+              <div class="chk-title">Kèm nhãn chữ dễ đọc (R:800, C:840, Chan:100, TONG:3200)</div>
+              <div class="chk-sub">Bỏ tick nếu muốn hiển thị số kích thước CAD thuần túy (800, 840...)</div>
+            </div>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hd"><span>3. Bố Cục, Khoảng Cách &amp; Màu Sắc</span></div>
+      <div class="card-bd">
+        <div class="field">
+          <label>Hướng bố trí đường Dim (tối ưu góc nhìn)</label>
+          <div class="seg" id="seg_view_mode">
+            <button type="button" class="active" data-val="1" onclick="setViewMode(1)">3D Hỗn hợp</button>
+            <button type="button" data-val="2" onclick="setViewMode(2)">Mặt đứng (Front)</button>
+            <button type="button" data-val="3" onclick="setViewMode(3)">Mặt bằng (Top)</button>
+          </div>
+          <input type="hidden" id="opt_view_mode" value="1">
+        </div>
+
+        <div class="grid2">
+          <div class="field">
+            <label>Đẩy Dim chi tiết</label>
+            <div class="in-wrap"><input id="opt_offset" type="number" step="10" min="40" max="450" value="120"><span class="unit">mm</span></div>
+          </div>
+          <div class="field">
+            <label>Đẩy tầng Dim tổng</label>
+            <div class="in-wrap"><input id="opt_total_offset" type="number" step="10" min="60" max="500" value="160"><span class="unit">mm</span></div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Kiểu đầu mũi tên đường Dim</label>
+          <select id="opt_arrow">
+            <option value="1" selected>Gạch chéo kiến trúc ( / ) — Khuyên dùng</option>
+            <option value="2">Mũi tên đặc ( ▶ )</option>
+            <option value="3">Chấm tròn ( • )</option>
+          </select>
+        </div>
+
+        <div class="grid2">
+          <div class="field">
+            <label>Màu Dim chi tiết</label>
+            <div class="swatch-row" data-target="opt_color_detail">
+              <button type="button" class="sw active" style="background:#0284C7" onclick="pickCol('opt_color_detail','#0284C7')"></button>
+              <button type="button" class="sw" style="background:#2563EB" onclick="pickCol('opt_color_detail','#2563EB')"></button>
+              <button type="button" class="sw" style="background:#0F172A" onclick="pickCol('opt_color_detail','#0F172A')"></button>
+              <button type="button" class="sw" style="background:#059669" onclick="pickCol('opt_color_detail','#059669')"></button>
+              <input id="opt_color_detail" class="cpick" type="color" value="#0284C7">
+            </div>
+          </div>
+          <div class="field">
+            <label>Màu Dim tổng</label>
+            <div class="swatch-row" data-target="opt_color_total">
+              <button type="button" class="sw active" style="background:#DC2626" onclick="pickCol('opt_color_total','#DC2626')"></button>
+              <button type="button" class="sw" style="background:#D97706" onclick="pickCol('opt_color_total','#D97706')"></button>
+              <button type="button" class="sw" style="background:#7C3AED" onclick="pickCol('opt_color_total','#7C3AED')"></button>
+              <button type="button" class="sw" style="background:#059669" onclick="pickCol('opt_color_total','#059669')"></button>
+              <input id="opt_color_total" class="cpick" type="color" value="#DC2626">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <button type="button" class="btn-ft" id="btnTogDetail" onclick="sketchup.toggle_dim_layer('detail')">👁 Ẩn/Hiện Dim CT</button>
+    <button type="button" class="btn-ft" id="btnTogTotal" onclick="sketchup.toggle_dim_layer('total')">👁 Ẩn/Hiện Dim Tổng</button>
+    <button type="button" class="btn-ft danger" onclick="sketchup.clear_dims('selected')">🗑 Xóa Dim Đang Chọn</button>
+    <button type="button" class="btn-ft danger" onclick="sketchup.clear_dims('all')">🗑 Xóa Toàn Bộ Dim</button>
+  </div>
+</div>
+
+<script>
+const el = id => document.getElementById(id);
+
+function setStatus(txt, ok = true) {
+  el("stTxt").textContent = txt;
+  el("stDot").classList.toggle("off", !ok);
+}
+
+function setViewMode(v) {
+  el("opt_view_mode").value = v;
+  document.querySelectorAll("#seg_view_mode button").forEach(b => {
+    b.classList.toggle("active", Number(b.dataset.val) === Number(v));
+  });
+}
+
+function pickCol(id, hex) {
+  el(id).value = hex;
+  syncSwatches();
+}
+
+function syncSwatches() {
+  ["opt_color_detail", "opt_color_total"].forEach(id => {
+    const val = (el(id).value || "").toUpperCase();
+    const row = document.querySelector(`.swatch-row[data-target="${id}"]`);
+    if (!row) return;
+    row.querySelectorAll(".sw").forEach(b => {
+      const m = (b.getAttribute("onclick") || "").match(/#[0-9A-Fa-f]{6}/);
+      b.classList.toggle("active", !!(m && m[0].toUpperCase() === val));
+    });
+  });
+}
+
+function collectOpts() {
+  return {
+    overall:      el("opt_overall").checked,
+    height_parts: el("opt_height_parts").checked,
+    depth_parts:  el("opt_depth_parts").checked,
+    front_details:el("opt_front_details").checked,
+    cutouts:      el("opt_cutouts").checked,
+    labels:       el("opt_labels").checked,
+    totals:       el("opt_totals").checked,
+    prefix:       el("opt_prefix").checked,
+    view_mode:    Number(el("opt_view_mode").value) || 1,
+    offset_mm:    Math.max(40, Number(el("opt_offset").value) || 120),
+    total_offset: Math.max(60, Number(el("opt_total_offset").value) || 160),
+    arrow_type:   Number(el("opt_arrow").value) || 1,
+    color_detail: el("opt_color_detail").value || "#0284C7",
+    color_total:  el("opt_color_total").value || "#DC2626"
+  };
+}
+
+function loadSavedOpts(opts) {
+  if (!opts) return;
+  const bools = [
+    ["overall", "opt_overall"], ["height_parts", "opt_height_parts"],
+    ["depth_parts", "opt_depth_parts"], ["front_details", "opt_front_details"],
+    ["cutouts", "opt_cutouts"], ["labels", "opt_labels"],
+    ["totals", "opt_totals"], ["prefix", "opt_prefix"]
+  ];
+  bools.forEach(([k, id]) => { if (opts[k] !== undefined) el(id).checked = !!opts[k]; });
+  if (opts.view_mode)    setViewMode(opts.view_mode);
+  if (opts.offset_mm)    el("opt_offset").value = opts.offset_mm;
+  if (opts.total_offset) el("opt_total_offset").value = opts.total_offset;
+  if (opts.arrow_type)   el("opt_arrow").value = opts.arrow_type;
+  if (opts.color_detail) el("opt_color_detail").value = opts.color_detail;
+  if (opts.color_total)  el("opt_color_total").value = opts.color_total;
+  syncSwatches();
+}
+
+function loadDimSummary(data) {
+  if (!data) return;
+  el("stSel").textContent = data.selected_count || 0;
+  el("stTotal").textContent = data.total_count || 0;
+  el("stBase").textContent = data.base_count || 0;
+  el("stWallTall").textContent = (data.wall_count || 0) + (data.tall_count || 0);
+  el("lblDimCount").textContent = (data.dim_groups || 0) + " nhóm Dim";
+
+  if (data.selected_count === 0) {
+    el("subSelBtn").textContent = "Chưa chọn tủ nào trên bản vẽ";
+  } else if (data.selected_count === 1) {
+    el("subSelBtn").textContent = data.selected_name || "1 khoang tủ";
+  } else {
+    el("subSelBtn").textContent = data.selected_count + " tủ đang chọn (+ Dim tổng)";
+  }
+
+  if (data.total_count === 0) {
+    el("scanNote").innerHTML = "Chưa có khoang tủ NB nào trên bản vẽ. Hãy tạo tủ trước khi Dim.";
+  } else {
+    let lines = [];
+    lines.push(`Phủ bì toàn hệ: <b>${data.bbox_x} × ${data.bbox_y} × ${data.bbox_z} mm</b>`);
+    if (data.runs_desc && data.runs_desc.length > 0) {
+      lines.push(data.runs_desc.join(" | "));
+    }
+    if (data.gap_bw && data.gap_bw > 20) {
+      lines.push(`Khe kính bếp (Dưới → Treo): <b>${data.gap_bw} mm</b>`);
+    }
+    el("scanNote").innerHTML = lines.join("<br>");
+  }
+
+  const bD = el("btnTogDetail"), bT = el("btnTogTotal");
+  bD.classList.toggle("off-layer", data.detail_visible === false);
+  bD.textContent = (data.detail_visible === false) ? "🚫 Đang ẩn Dim CT" : "👁 Hiện Dim CT";
+  bT.classList.toggle("off-layer", data.total_visible === false);
+  bT.textContent = (data.total_visible === false) ? "🚫 Đang ẩn Dim Tổng" : "👁 Hiện Dim Tổng";
+
+  if (data.opts) loadSavedOpts(data.opts);
+  setStatus(data.status || "Đã đồng bộ bản vẽ", true);
+}
+
+function runDim(mode) {
+  const payload = JSON.stringify({ mode, opts: collectOpts() });
+  sketchup.run_dim(payload);
+}
+
+["opt_color_detail", "opt_color_total"].forEach(id => {
+  el(id).addEventListener("input", syncSwatches);
+});
+
+window.addEventListener("DOMContentLoaded", () => {
+  syncSwatches();
+  sketchup.sync_dim();
+});
+</script>
+</body>
+</html>

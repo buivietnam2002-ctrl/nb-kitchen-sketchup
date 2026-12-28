@@ -1,0 +1,2829 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NB Tủ Bếp Pro — Bảng Điều Khiển</title>
+<style>
+  :root {
+    --bg: #14171c;
+    --surface: #1d2128;
+    --surface2: #252b34;
+    --border: #313845;
+    --text: #eef1f6;
+    --muted: #94a0b2;
+    --accent: #3b82f6;
+    --accent-h: #2563eb;
+    --teal: #10b981;
+    --amber: #f59e0b;
+    --danger: #ef4444;
+    --radius: 8px;
+  }
+  * { box-sizing: border-box; font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif; font-size: 12.5px; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); height: 100%; overflow: hidden; }
+  .app { display: flex; flex-direction: column; height: 100vh; }
+
+  /* Sticky Top Header */
+  .header { background: #101318; border-bottom: 1px solid var(--border); padding: 10px 12px 8px; flex-shrink: 0; }
+  .brand-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .brand { display: flex; align-items: center; gap: 7px; font-weight: 700; font-size: 13.5px; letter-spacing: 0.2px; }
+  .badge { background: rgba(59,130,246,0.18); color: #60a5fa; border: 1px solid rgba(59,130,246,0.35); border-radius: 99px; padding: 1px 7px; font-size: 10.5px; font-weight: 700; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--teal); display: inline-block; margin-right: 4px; }
+  .status-dot.off { background: var(--amber); }
+  .status-text { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 175px; }
+
+  /* Quick Module Name + System Pills */
+  .mod-row { display: flex; gap: 6px; margin-bottom: 8px; }
+  .mod-row input { flex: 1; background: var(--surface); color: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font-weight: 600; }
+  .mod-row input:focus { outline: none; border-color: var(--accent); }
+  .btn-icon { background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px 9px; cursor: pointer; font-weight: 600; font-size: 11.5px; white-space: nowrap; }
+  .btn-icon:hover { background: #2f3744; border-color: #4b5568; }
+  .btn-icon.primary { background: var(--teal); border-color: #059669; color: #fff; }
+  .btn-icon.primary:hover { background: #059669; }
+
+  /* Segmented Control */
+  .seg { display: flex; background: var(--surface); border: 1px solid var(--border); border-radius: 7px; padding: 2px; gap: 2px; }
+  .seg button { flex: 1; background: transparent; color: var(--muted); border: 0; border-radius: 5px; padding: 5px 6px; cursor: pointer; font-weight: 600; font-size: 11.5px; transition: all .12s; }
+  .seg button.active { background: var(--accent); color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.35); }
+  .seg button:hover:not(.active) { color: #fff; background: rgba(255,255,255,0.05); }
+
+  /* Tab Bar */
+  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); background: #161a21; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .tab-btn { background: transparent; border: 0; border-bottom: 2px solid transparent; color: var(--muted); padding: 9px 2px; cursor: pointer; font-weight: 600; font-size: 10.8px; text-align: center; transition: all .12s; }
+  .tab-btn:hover { color: #d8dee9; background: rgba(255,255,255,0.02); }
+  .tab-btn.active { color: #60a5fa; border-bottom-color: var(--accent); background: rgba(59,130,246,0.07); }
+
+  /* Scrollable Tab Content Area (never jumps scroll!) */
+  .content { flex: 1; overflow-y: auto; padding: 10px 12px 14px; }
+  .content::-webkit-scrollbar { width: 6px; }
+  .content::-webkit-scrollbar-thumb { background: #363e4d; border-radius: 3px; }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  /* Cards */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 10px; overflow: hidden; }
+  .card-hd { padding: 7px 10px; background: var(--surface2); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; font-weight: 700; font-size: 11.5px; color: #c7d2e4; }
+  .card-hd .sub { font-weight: 500; font-size: 10.5px; color: var(--muted); }
+  .card-bd { padding: 9px 10px; }
+
+  /* Form Layouts */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .field { margin-bottom: 8px; }
+  .field:last-child { margin-bottom: 0; }
+  .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 3px; font-weight: 500; }
+  .input-wrap { position: relative; display: flex; align-items: center; }
+  .input-wrap input { width: 100%; background: #12151a; color: #fff; border: 1px solid #353d4c; border-radius: 5px; padding: 5px 28px 5px 8px; font-weight: 600; }
+  .input-wrap input.no-unit { padding-right: 8px; }
+  .input-wrap .unit { position: absolute; right: 7px; font-size: 10.5px; color: #6c778b; pointer-events: none; }
+  input:focus, select:focus { outline: none; border-color: var(--accent) !important; }
+  select { width: 100%; background: #12151a; color: #fff; border: 1px solid #353d4c; border-radius: 5px; padding: 6px 8px; font-weight: 500; cursor: pointer; }
+
+  /* Choice Chips Grid */
+  .chips { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .chips.c3 { grid-template-columns: 1fr 1fr 1fr; }
+  .chip { background: #141820; border: 1px solid #333b49; color: #c5cedb; border-radius: 6px; padding: 6px 7px; cursor: pointer; text-align: center; font-weight: 600; font-size: 11.5px; transition: all .12s; }
+  .chip:hover { border-color: #52607a; color: #fff; }
+  .chip.active { background: rgba(59,130,246,0.2); border-color: var(--accent); color: #93c5fd; }
+
+  /* Visual 4-Edge Gap Diagram */
+  .gap-diagram { display: grid; grid-template-columns: 78px 1fr 78px; grid-template-rows: auto 66px auto; gap: 6px; align-items: center; justify-items: center; padding: 4px 0; }
+  .gap-box { grid-column: 2; grid-row: 2; width: 100%; height: 100%; border: 2px dashed #4b576e; border-radius: 6px; background: rgba(59,130,246,0.06); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+  .gap-box span { font-size: 10.5px; color: var(--muted); }
+  .gap-box .mid-in { width: 56px; text-align: center; background: #12151a; color: #fff; border: 1px solid #3d4759; border-radius: 4px; padding: 2px 4px; font-weight: 700; font-size: 11.5px; }
+  .gap-slot { width: 100%; }
+  .gap-slot label { display: block; font-size: 10px; color: var(--muted); text-align: center; margin-bottom: 2px; }
+  .gap-slot input { width: 100%; text-align: center; background: #12151a; color: #fff; border: 1px solid #353d4c; border-radius: 5px; padding: 4px; font-weight: 700; }
+
+  /* Live Spec Summary Strip + Bottom Bar */
+  .spec-strip { background: #111419; border-top: 1px solid var(--border); padding: 7px 12px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: space-between; font-size: 11px; color: #9fb0c7; flex-shrink: 0; }
+  .spec-strip b { color: #fff; }
+  .footer { background: #101318; border-top: 1px solid var(--border); padding: 8px 12px; display: flex; gap: 7px; align-items: center; flex-shrink: 0; }
+  .btn-main { flex: 1.4; background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 8px 10px; font-weight: 700; cursor: pointer; font-size: 12.5px; }
+  .btn-main:hover { background: var(--accent-h); }
+  .btn-door { flex: 1; background: #c2410c; color: #fff; border: 0; border-radius: 6px; padding: 8px 8px; font-weight: 700; cursor: pointer; font-size: 12px; }
+  .btn-door:hover { background: #9a3412; }
+  .btn-door.open { background: #047857; }
+  .hidden { display: none !important; }
+  .hint { font-size: 11px; color: var(--muted); margin-top: 5px; line-height: 1.4; }
+  .pill-info { display: inline-block; background: rgba(16,185,129,0.14); color: #34d399; border: 1px solid rgba(16,185,129,0.3); border-radius: 4px; padding: 1px 6px; font-size: 10.5px; font-weight: 600; }
+  .upd-pill { background: #1d2430; color: #93c5fd; border: 1px solid #334155; border-radius: 99px; padding: 2px 8px; font-size: 10.5px; font-weight: 700; cursor: pointer; transition: all .15s; }
+  .upd-pill:hover { background: #263144; border-color: #60a5fa; color: #fff; }
+  .upd-pill.has-new { background: rgba(16,185,129,0.22); border-color: #10b981; color: #6ee7b7; }
+  .modal-bg { position: fixed; inset: 0; background: rgba(6,8,12,0.78); z-index: 99; display: flex; align-items: center; justify-content: center; padding: 12px; }
+  .modal-box { width: 100%; max-width: 360px; background: var(--surface); border: 1px solid #3c4657; border-radius: 10px; overflow: hidden; box-shadow: 0 12px 32px rgba(0,0,0,0.55); }
+  .modal-hd { padding: 10px 12px; background: #101318; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; font-weight: 700; font-size: 12.5px; }
+  .modal-close { background: transparent; border: 0; color: var(--muted); font-size: 16px; cursor: pointer; line-height: 1; padding: 2px 4px; }
+  .modal-close:hover { color: #fff; }
+  .modal-bd { padding: 10px 12px; max-height: 75vh; overflow-y: auto; }
+  .upd-box { background: #12151b; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; margin: 8px 0; font-size: 11.5px; line-height: 1.45; color: #cfd8e6; }
+  .upd-box.ok { border-color: rgba(16,185,129,0.5); background: rgba(16,185,129,0.08); color: #a7f3d0; }
+  .upd-box.warn { border-color: rgba(245,158,11,0.5); background: rgba(245,158,11,0.08); color: #fde68a; }
+  .upd-box.err { border-color: rgba(239,68,68,0.5); background: rgba(239,68,68,0.08); color: #fecaca; }
+  .chk-row { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 11.5px; color: #cfd5df; cursor: pointer; }
+  .chk-row input { width: auto; margin: 0; cursor: pointer; }
+  .upd-actions { display: flex; gap: 6px; margin-top: 10px; }
+  .upd-actions button { flex: 1; border: 0; border-radius: 6px; padding: 7px 8px; font-weight: 700; font-size: 11.5px; cursor: pointer; color: #fff; }
+  .btn-check { background: #334155; }
+  .btn-check:hover { background: #475569; }
+  .btn-install { background: #10b981; }
+  .btn-install:hover { background: #059669; }
+  .btn-install:disabled { opacity: 0.45; cursor: not-allowed; }
+  .path-note { font-size: 10.5px; color: var(--muted); word-break: break-all; margin-top: 6px; }
+  .sub-sys-box { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); }
+  .swatch-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-top: 3px; }
+  .swatch { width: 21px; height: 21px; border-radius: 5px; border: 2px solid #3c4657; cursor: pointer; padding: 0; transition: transform .1s, border-color .1s; }
+  .swatch:hover { transform: scale(1.1); border-color: #cbd5e1; }
+  .swatch.active { border-color: #60a5fa; box-shadow: 0 0 0 2px rgba(59,130,246,0.35); }
+  .color-pick { width: 26px; height: 22px; border: 1px solid #475569; border-radius: 4px; background: #12151a; padding: 1px; cursor: pointer; }
+  .hex-tag { font-size: 10.5px; color: var(--muted); font-family: monospace; margin-left: auto; }
+  .range-row { display: flex; align-items: center; gap: 8px; }
+  .range-row input[type="range"] { flex: 1; accent-color: var(--accent); cursor: pointer; }
+  .range-val { min-width: 36px; text-align: right; font-weight: 700; font-size: 11px; color: #93c5fd; }
+  .sys-banner { background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.35); color: #6ee7b7; border-radius: 7px; padding: 7px 10px; margin-bottom: 10px; font-size: 11.5px; line-height: 1.4; }
+  .rec-box { background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.38); color: #fde68a; border-radius: 6px; padding: 7px 9px; margin-top: 8px; font-size: 11px; line-height: 1.45; }
+  .rec-btn { margin-top: 6px; background: #d97706; color: #fff; border: 0; border-radius: 5px; padding: 4px 8px; font-weight: 700; font-size: 11px; cursor: pointer; }
+  .rec-btn:hover { background: #b45309; }
+  .code-swatches { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+  .code-chip { display: inline-flex; align-items: center; gap: 5px; background: #141820; border: 1px solid #333b49; color: #d1d9e6; border-radius: 5px; padding: 3px 7px; font-size: 10.5px; font-weight: 600; cursor: pointer; transition: all .12s; }
+  .code-chip:hover { border-color: #60a5fa; color: #fff; }
+  .code-chip.active { background: rgba(59,130,246,0.22); border-color: #3b82f6; color: #93c5fd; }
+  .code-dot { width: 11px; height: 11px; border-radius: 3px; border: 1px solid rgba(255,255,255,0.25); flex-shrink: 0; }
+  .sys-banner.wood { background: rgba(245,158,11,0.10); border-color: rgba(245,158,11,0.32); color: #fcd34d; }
+  .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .preset-btn { background: #141820; border: 1px solid #333b49; color: #dbe5f4; border-radius: 6px; padding: 6px 7px; font-size: 11px; font-weight: 600; cursor: pointer; text-align: left; transition: all .12s; }
+  .preset-btn:hover { background: #1f2836; border-color: #3b82f6; color: #fff; }
+  .preset-btn span { display: block; font-size: 9.8px; color: var(--muted); font-weight: 500; margin-top: 1px; }
+  .mod-pills { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; margin-top: 6px; }
+  .mod-pill { background: #161b23; border: 1px solid #2e3645; color: #9aa7bc; border-radius: 5px; padding: 4px 2px; font-size: 10.2px; font-weight: 600; cursor: pointer; text-align: center; transition: all .12s; white-space: nowrap; }
+  .mod-pill:hover { color: #fff; border-color: #4f5f78; }
+  .mod-pill.active { background: rgba(16,185,129,0.20); border-color: #10b981; color: #6ee7b7; }
+  .hole-row { background: #12151b; border: 1px solid #2b3342; border-radius: 6px; padding: 6px 7px; margin-bottom: 6px; }
+  .hole-top { display: flex; gap: 5px; align-items: center; margin-bottom: 5px; }
+  .hole-top select { flex: 1; padding: 3px 5px; font-size: 11px; }
+  .hole-del { background: rgba(239,68,68,0.16); border: 1px solid rgba(239,68,68,0.4); color: #fca5a5; border-radius: 4px; padding: 2px 7px; cursor: pointer; font-weight: 700; font-size: 11px; }
+  .hole-del:hover { background: #dc2626; color: #fff; }
+  .hole-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .hole-grid label { display: block; font-size: 9.5px; color: var(--muted); margin-bottom: 1px; }
+  .hole-grid input { width: 100%; background: #191e27; color: #fff; border: 1px solid #353d4c; border-radius: 4px; padding: 3px 4px; font-size: 11px; font-weight: 600; text-align: center; }
+  .hole-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 7px; }
+  .hole-btn { background: #141820; border: 1px solid #333b49; color: #cfe0f5; border-radius: 5px; padding: 5px 6px; font-size: 10.5px; font-weight: 600; cursor: pointer; text-align: left; }
+  .hole-btn:hover { border-color: #3b82f6; color: #fff; background: #1e2736; }
+  .empty-banner { background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.35); color: #fcd34d; border-radius: 6px; padding: 7px 10px; margin-bottom: 10px; font-size: 11.5px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- TOP HEADER -->
+  <div class="header">
+    <div class="brand-row">
+      <div class="brand">NB Tủ Bếp Pro <span class="badge" id="verBadge">V47.0</span><button type="button" class="upd-pill" id="btnUpdateBadge" onclick="openUpdateModal(false)" title="Kiểm tra & cập nhật trực tuyến từ GitHub">↻ GitHub</button></div>
+      <div class="status-text" id="statusWrap"><span class="status-dot" id="statusDot"></span><span id="statusTxt">Sẵn sàng</span></div>
+    </div>
+
+    <div class="mod-row">
+      <input id="a01_ten_module" type="text" placeholder="Tên module (VD: Tủ Bếp Dưới 01)">
+      <button class="btn-icon" onclick="sketchup.sync_selected()" title="Đọc lại kích thước sau khi Scale (S)">↻ Scale</button>
+      <button class="btn-icon" style="border-color:#10b981;color:#6ee7b7;" onclick="sketchup.open_drawing_studio()" title="Xuất Bản vẽ kỹ thuật 2D chuẩn CAD 2D NB (PDF/DXF/CSV)">📐 BV 2D</button>
+      <button class="btn-icon primary" onclick="sketchup.spawn_cabinet()" title="Tạo thêm 1 khoang tủ mới kế bên">+ Tạo tủ</button>
+    </div>
+
+    <div class="seg" id="seg_he_tu">
+      <button type="button" data-val="1" onclick="setHeTu(1)">Tủ dưới (740)</button>
+      <button type="button" data-val="2" onclick="setHeTu(2)">Tủ treo (700)</button>
+      <button type="button" data-val="3" onclick="setHeTu(3)">Tủ đứng (2060)</button>
+    </div>
+    <input type="hidden" id="a02_he_tu" value="1">
+
+    <div class="mod-pills" id="seg_loai_mod" style="display:flex;gap:3px;">
+      <button type="button" style="flex:1" class="mod-pill active" data-val="1" onclick="setLoaiMod(1)">Tiêu chuẩn</button>
+      <button type="button" style="flex:1" class="mod-pill" data-val="2" onclick="setLoaiMod(2)">Góc dưới</button>
+      <button type="button" style="flex:1" class="mod-pill" data-val="3" onclick="setLoaiMod(3)">Góc treo</button>
+      <button type="button" style="flex:1" class="mod-pill" data-val="4" onclick="setLoaiMod(4)">Thiết bị</button>
+      <button type="button" style="flex:1" class="mod-pill" data-val="5" onclick="setLoaiMod(5)">Tủ rượu</button>
+    </div>
+    <input type="hidden" id="u01_loai_mod" value="1">
+  </div>
+
+  <!-- 4 CLEAN TABS -->
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="t1" onclick="openTab('t1')">1. Thùng tủ</button>
+    <button class="tab-btn" data-tab="t2" onclick="openTab('t2')">2. Cánh &amp; Khe</button>
+    <button class="tab-btn" data-tab="t3" onclick="openTab('t3')">3. Mở &amp; PK</button>
+    <button class="tab-btn" data-tab="t4" onclick="openTab('t4')">4. Phào &amp; Ốp</button>
+  </div>
+
+  <!-- TAB BODY -->
+  <div class="content" id="scrollArea">
+    <div id="emptyBanner" class="empty-banner hidden">
+      <span>Chưa chọn khoang tủ NB nào.</span>
+      <button class="btn-icon primary" onclick="sketchup.spawn_cabinet()">+ Tạo tủ ngay</button>
+    </div>
+
+    <!-- ==================== TAB 1: THUNG TU ==================== -->
+    <div id="t1" class="tab-pane active">
+      <div class="card">
+        <div class="card-hd"><span>Kích thước phủ bì (Đồng bộ Scale S)</span><span class="pill-info" id="lbl_legs">4 chân nhựa</span></div>
+        <div class="card-bd">
+          <div class="grid2">
+            <div class="field">
+              <label>Rộng phủ bì (≥1000: 6 chân)</label>
+              <div class="input-wrap"><input id="lenx" type="number" step="1"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label>Sâu phủ bì (cả cánh)</label>
+              <div class="input-wrap"><input id="leny" type="number" step="1"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label>Cao tổng (cả chân &amp; phào)</label>
+              <div class="input-wrap"><input id="lenz" type="number" step="1"><span class="unit">mm</span></div>
+            </div>
+            <div class="field" id="fld_cao_chan">
+              <label>Chiều cao chân nhựa</label>
+              <div class="input-wrap"><input id="m01_cao_chan" type="number" step="1"><span class="unit">mm</span></div>
+            </div>
+          </div>
+          <div class="hint" id="lbl_carcass_depth">Sâu thùng thực tế: <b>577 mm</b></div>
+        </div>
+      </div>
+
+      <!-- CAU HINH RIENG: TU GOC DUOI / TU GOC TREO -->
+      <div class="card hidden" id="card_mod_goc">
+        <div class="card-hd"><span id="hd_mod_goc">Cấu hình Tủ góc dưới (600×600)</span><span class="pill-info">Góc L / 45° / Mù</span></div>
+        <div class="card-bd">
+          <div class="grid2">
+            <div class="field">
+              <label>Kiểu tủ góc</label>
+              <select id="u02_goc_kieu" onchange="onGocKieuChange()">
+                <option value="1">1. Góc L vuông 90° (Cánh gập L)</option>
+                <option value="2">2. Góc vát chéo 45° (Ngũ giác)</option>
+                <option value="3" selected>3. Tủ góc mù (Bịt góc + Xà bắt cánh)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Hướng xoay góc</label>
+              <select id="u05_goc_huong">
+                <option value="1">Góc trái (Tường Sau &amp; Trái)</option>
+                <option value="2">Góc phải (Tường Sau &amp; Phải)</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid2" id="grp_goc_l_dims" style="margin-top:8px;">
+            <div class="field">
+              <label id="lbl_goc_sx">Sâu nhánh trái / phải</label>
+              <div class="input-wrap"><input id="u03_goc_sau_x" type="number" step="1" min="180" value="600"><span class="unit">mm</span></div>
+            </div>
+            <div class="field" id="fld_goc_sy">
+              <label>Sâu nhánh tường sau</label>
+              <div class="input-wrap"><input id="u04_goc_sau_y" type="number" step="1" min="180" value="600"><span class="unit">mm</span></div>
+            </div>
+          </div>
+
+          <div id="grp_goc_mu" class="hidden" style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);">
+            <div class="grid2">
+              <div class="field">
+                <label>Rộng cánh phủ bì</label>
+                <div class="input-wrap"><input id="u17_goc_rong_canh" type="number" step="5" min="180" value="400"><span class="unit">mm</span></div>
+              </div>
+              <div class="field">
+                <label>Bản lề / Vị trí Xà bắt cánh</label>
+                <select id="u18_goc_banle">
+                  <option value="1">A. Trùm ngoài / Thẳng (−36mm)</option>
+                  <option value="2">B. Cong vừa / Trùm nửa (−27mm)</option>
+                  <option value="3">C. Lọt lòng thanh xà (−18mm)</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid2" style="margin-top:8px;">
+              <div class="field">
+                <label>Phào thoát góc mù</label>
+                <select id="u19_goc_phao" onchange="onGocPhaoChange()">
+                  <option value="1">Có phào phẳng bằng cánh</option>
+                  <option value="2">Có phào góc chữ L (2 cạnh)</option>
+                  <option value="0">Không phào thoát</option>
+                </select>
+              </div>
+              <div class="field" id="fld_goc_rong_phao">
+                <label>Bề rộng phào thoát</label>
+                <div class="input-wrap"><input id="u20_goc_rong_phao" type="number" step="5" min="18" max="150" value="50"><span class="unit">mm</span></div>
+              </div>
+            </div>
+            <div class="field" style="margin-top:8px;">
+              <label>Kiểu cánh mở / Phụ kiện góc mù</label>
+              <select id="u21_goc_canh_pk">
+                <option value="1">1. Cánh mở bản lề — Bắt vào Xà góc</option>
+                <option value="2">2. Cánh mở bản lề — Bắt vào Hồi ngoài</option>
+                <option value="3" data-base-only="1">3. Phụ kiện Giá góc liên hoàn 4 rổ (Kéo cánh)</option>
+                <option value="4" data-base-only="1">4. Phụ kiện Giá chiếc lá / Mâm xoay 2 tầng</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="grp_goc_vat" class="hidden" style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);">
+            <div class="grid2">
+              <div class="field">
+                <label>Số cánh / Bản lề góc vát 45°</label>
+                <select id="u28_vat_so_canh">
+                  <option value="1">1 cánh mở trái</option>
+                  <option value="2">1 cánh mở phải</option>
+                  <option value="3">2 cánh mở đôi</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Thu hẹp cánh mỗi bên (né tủ bên)</label>
+                <div class="input-wrap"><input id="u29_vat_thu_canh" type="number" step="0.5" min="0" max="60" value="3"><span class="unit">mm</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="hint" id="lbl_goc_info">Góc L dưới chuẩn: Sâu 2 nhánh 600mm, cửa gập 90° ăn khít 2 dãy tủ liền kề.</div>
+        </div>
+      </div>
+
+      <!-- CAU HINH RIENG: HE TU THIET BI (LO NUONG / VI SONG BOSCH / TU LANH / MRB) -->
+      <div class="card hidden" id="card_mod_tb">
+        <div class="card-hd"><span>Cấu hình Hệ Tủ Thiết Bị</span><span class="pill-info">Chuẩn sâu 600</span></div>
+        <div class="card-bd">
+          <div class="field">
+            <label>Kiểu khoang thiết bị</label>
+            <select id="u06_tb_kieu" onchange="onTbKieuChange()">
+              <option value="2" data-tb-sys="tall">1. Cột 2 Thiết bị (Lò nướng + Lò vi sóng — Bosch S8)</option>
+              <option value="1" data-tb-sys="tall">2. Cột 1 Thiết bị (Lò nướng âm tủ + Khoang trên/dưới)</option>
+              <option value="3" data-tb-sys="tall">3. Tủ bao Tủ lạnh (Hốc tủ lạnh + Khoang kịch trần)</option>
+              <option value="4" data-tb-sys="base">4. Khoang Máy rửa bát âm tủ (Sâu 600)</option>
+            </select>
+          </div>
+          <div class="grid2" id="grp_tb_heights">
+            <div class="field">
+              <label id="lbl_tb_duoi">Cao khoang dưới</label>
+              <div class="input-wrap"><input id="u07_tb_cao_duoi" type="number" step="1" min="150" value="300"><span class="unit">mm</span></div>
+            </div>
+            <div class="field" id="fld_tb_thoang">
+              <label>Khe thoáng khí sau hậu</label>
+              <div class="input-wrap"><input id="u10_tb_thoang_hau" type="number" step="1" min="0" max="120" value="50"><span class="unit">mm</span></div>
+            </div>
+            <div class="field" id="fld_tb_1">
+              <label>Cao Thiết bị 1 (Lò nướng)</label>
+              <div class="input-wrap"><input id="u08_tb_cao_1" type="number" step="1" min="200" value="595"><span class="unit">mm</span></div>
+            </div>
+            <div class="field" id="fld_tb_2">
+              <label>Cao Thiết bị 2 (Vi sóng)</label>
+              <div class="input-wrap"><input id="u09_tb_cao_2" type="number" step="1" min="0" value="385"><span class="unit">mm</span></div>
+            </div>
+          </div>
+          <div id="grp_tb_bot_door" style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);">
+            <div style="font-weight:700;font-size:11px;color:#93c5fd;margin-bottom:5px;">Cánh / Ngăn kéo Khoang DƯỚI (Độc lập)</div>
+            <div class="grid2">
+              <div class="field">
+                <label>Kiểu mở Dưới</label>
+                <select id="u22_tb_mo_duoi">
+                  <option value="4" selected>Ngăn kéo 1 tầng (300mm)</option>
+                  <option value="1">1 cánh mở trái</option>
+                  <option value="2">1 cánh mở phải</option>
+                  <option value="3">2 cánh mở đôi</option>
+                  <option value="0">Khoang hở (không cánh)</option>
+                </select>
+              </div>
+              <div class="field" id="fld_tb_tay_duoi">
+                <label>Loại tay nắm Dưới</label>
+                <select id="u23_tb_tay_duoi">
+                  <option value="0">Theo hệ cánh chính (Tab 2)</option>
+                  <option value="1">Nhấn mở (không tay)</option>
+                  <option value="2">Vát cạnh 45°</option>
+                  <option value="3">Tay âm C nhôm</option>
+                  <option value="4">Tay âm J nhôm</option>
+                  <option value="5">Tay dương CNC 53 / Vuông 20</option>
+                  <option value="6">Tay âm liền cánh J (gỗ CN)</option>
+                </select>
+              </div>
+            </div>
+            <div class="field" id="fld_tb_chieu_duoi" style="margin-top:5px;">
+              <label>Chiều đặt tay nắm Dưới</label>
+              <select id="u24_tb_chieu_duoi">
+                <option value="0">Tự động (Ngang cạnh trên)</option>
+                <option value="1">Ngang cạnh trên</option>
+                <option value="2">Ngang cạnh dưới</option>
+                <option value="3">Dọc cạnh trái</option>
+                <option value="4">Dọc cạnh phải</option>
+                <option value="5">Dọc đối xứng (2 cánh)</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="grp_tb_top_door" style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);">
+            <div style="font-weight:700;font-size:11px;color:#34d399;margin-bottom:5px;">Cánh / Tay nâng Blum Khoang TRÊN (Độc lập)</div>
+            <div class="grid2">
+              <div class="field">
+                <label>Kiểu mở Trên</label>
+                <select id="u25_tb_mo_tren">
+                  <option value="3" selected>2 cánh mở đôi</option>
+                  <option value="1">1 cánh mở trái</option>
+                  <option value="2">1 cánh mở phải</option>
+                  <option value="4">Tay nâng Blum — Lật đơn (HK/HL/HS/Piston)</option>
+                  <option value="5">Tay nâng Blum Aventos HF — Gập đôi 2 cánh</option>
+                  <option value="0">Khoang hở (không cánh)</option>
+                </select>
+              </div>
+              <div class="field" id="fld_tb_tay_tren">
+                <label>Loại tay nắm Trên</label>
+                <select id="u26_tb_tay_tren">
+                  <option value="0">Theo hệ cánh chính (Tab 2)</option>
+                  <option value="1">Nhấn mở (không tay)</option>
+                  <option value="2">Vát cạnh 45°</option>
+                  <option value="3">Tay âm C nhôm</option>
+                  <option value="4">Tay âm J nhôm</option>
+                  <option value="5">Tay dương CNC 53 / Vuông 20</option>
+                  <option value="6">Tay âm liền cánh J (gỗ CN)</option>
+                </select>
+              </div>
+            </div>
+            <div id="grp_tb_blum" class="sub-sys-box hidden" style="margin-top:6px;">
+              <div style="font-weight:700;font-size:10.8px;color:#6ee7b7;margin-bottom:5px;">Cơ cấu Tay nâng Blum (Khoang trên Thiết bị)</div>
+              <div class="grid2">
+                <div class="field" id="fld_tb_tay_nang">
+                  <label>Dòng tay nâng</label>
+                  <select id="u36_tb_tay_nang">
+                    <option value="2">Blum Aventos HK top</option>
+                    <option value="3">Blum Aventos HL (Song song)</option>
+                    <option value="4">Blum Aventos HS (Hất vòng)</option>
+                    <option value="5">Blum Aventos HK-S / HK-XS</option>
+                    <option value="6">Piston thủy lực (Khí nén)</option>
+                  </select>
+                </div>
+                <div class="field" id="fld_tb_blum_luc">
+                  <label>Hộp lực (LF)</label>
+                  <select id="u37_tb_blum_luc">
+                    <option value="0">Tự động theo KT cánh</option>
+                    <option value="1">LF 20 (Cánh nhẹ)</option>
+                    <option value="2">LF 22 (Trung bình)</option>
+                    <option value="3">LF 25 (Tiêu chuẩn)</option>
+                    <option value="4">LF 28 (Cánh nặng/lớn)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid2" style="margin-top:6px;">
+                <div class="field hidden" id="fld_tb_ty_le_hf">
+                  <label>Tỷ lệ cánh dưới HF (%)</label>
+                  <div class="input-wrap"><input id="u38_tb_ty_le_hf" type="number" step="1" min="30" max="70" value="50"><span class="unit">%</span></div>
+                </div>
+                <div class="field" id="fld_tb_goc_lat">
+                  <label>Góc mở lật tối đa</label>
+                  <div class="input-wrap"><input id="u39_tb_goc_lat" type="number" step="5" min="70" max="110" value="100"><span class="unit">°</span></div>
+                </div>
+              </div>
+            </div>
+            <div class="field" id="fld_tb_chieu_tren" style="margin-top:5px;">
+              <label>Chiều đặt tay nắm Trên</label>
+              <select id="u27_tb_chieu_tren">
+                <option value="0">Tự động (Ngang cạnh dưới)</option>
+                <option value="1">Ngang cạnh trên</option>
+                <option value="2">Ngang cạnh dưới</option>
+                <option value="3">Dọc cạnh trái</option>
+                <option value="4">Dọc cạnh phải</option>
+                <option value="5">Dọc đối xứng (2 cánh)</option>
+              </select>
+            </div>
+          </div>
+          <div class="hint">Hậu tủ đồng nhất &amp; phẳng kín suốt (trừ lỗ khoét), mặt kính thiết bị <b>phủ kín 2 hồi</b>.</div>
+        </div>
+      </div>
+
+      <!-- CAU HINH RIENG: HE TU RUOU (O CARO X + DOT KINH/GO + GIA TREO LY + LED) -->
+      <div class="card hidden" id="card_mod_ruou">
+        <div class="card-hd"><span>Cấu hình Hệ Tủ Rượu</span><span class="pill-info">Caro X + LED</span></div>
+        <div class="card-bd">
+          <div class="field">
+            <label>Bố cục khoang Tủ rượu</label>
+            <select id="u11_ruou_kieu">
+              <option value="1">1. Kết hợp: Cánh dưới + Ô caro X + Trưng bày trên</option>
+              <option value="2">2. Full trưng bày: Ô caro X đáy + Đợt kính &amp; Giá ly</option>
+              <option value="3">3. 2 tầng đối xứng: Cánh dưới + Khoang kính trên</option>
+            </select>
+          </div>
+          <div class="grid2">
+            <div class="field" id="fld_ruou_duoi">
+              <label>Cao khoang cánh dưới</label>
+              <div class="input-wrap"><input id="u12_ruou_cao_duoi" type="number" step="1" min="0" value="740"><span class="unit">mm</span></div>
+            </div>
+            <div class="field" id="fld_ruou_o">
+              <label>Cao khu ô caro X</label>
+              <div class="input-wrap"><input id="u13_ruou_cao_o" type="number" step="1" min="0" value="420"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label>Số đợt khoang trưng bày</label>
+              <div class="input-wrap"><input id="u14_ruou_so_dot" type="number" step="1" min="0" max="8" value="3" class="no-unit"></div>
+            </div>
+            <div class="field">
+              <label>Loại đợt trưng bày</label>
+              <select id="u16_ruou_loai_dot">
+                <option value="1">Đợt kính cường lực 8mm</option>
+                <option value="2">Đợt ván gỗ 18mm</option>
+              </select>
+            </div>
+          </div>
+          <div class="field" style="margin-top:8px;">
+            <label>Đèn LED thanh nhôm dọc 2 hồi (Ánh sáng vàng 3000K)</label>
+            <div class="seg" id="seg_ruou_led">
+              <button type="button" data-val="1" onclick="setVal('u15_ruou_led',1)">Bật LED 2 hồi</button>
+              <button type="button" data-val="0" onclick="setVal('u15_ruou_led',0)">Tắt LED</button>
+            </div>
+            <input type="hidden" id="u15_ruou_led" value="1">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd"><span>Kết cấu thùng &amp; Ván</span></div>
+        <div class="card-bd">
+          <div class="field">
+            <label>7 trường hợp kết cấu thùng - hậu</label>
+            <select id="m03_ket_cau">
+              <option value="1">1. Hồi trùm đáy — Hậu lọt lòng</option>
+              <option value="2">2. Hồi trùm đáy — Hậu phủ sau</option>
+              <option value="3">3. Hồi trùm đáy — Hậu âm rãnh (lùi 15mm)</option>
+              <option value="4">4. Đáy trùm hồi — Hậu lọt lòng</option>
+              <option value="5">5. Đáy trùm hồi — Hậu phủ sau</option>
+              <option value="6" id="opt_kc_6">6. Tủ chậu rửa — Hậu 2 xà hở</option>
+              <option value="7">7. Đáy phủ hết (Trùm cả hồi &amp; hậu)</option>
+            </select>
+          </div>
+          <div class="grid2">
+            <div class="field">
+              <label>Độ dày ván thùng</label>
+              <div class="input-wrap"><input id="m02_day_van" type="number" step="1"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label>Số đợt ngang (Mặc định 0)</label>
+              <div class="input-wrap"><input id="m05_so_dot" type="number" step="1" min="0" value="0" class="no-unit"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" id="card_xa_tren">
+        <div class="card-hd"><span>Thanh giằng / Nóc tủ</span><span class="sub">Mặc định 74mm xoay dọc</span></div>
+        <div class="card-bd">
+          <div class="field">
+            <label>Bố trí thanh giằng trên</label>
+            <select id="m04_so_xa">
+              <option value="1">1. Chỉ 1 thanh giằng trước</option>
+              <option value="2">2. 2 thanh giằng trước &amp; sau</option>
+              <option value="3">3. Nóc kín phủ suốt</option>
+              <option value="0">0. Không thanh giằng</option>
+            </select>
+          </div>
+          <div class="grid2" id="grp_xa_dims">
+            <div class="field">
+              <label>Bản rộng / Cao xà chặn cánh trên</label>
+              <div class="input-wrap"><input id="m06_rong_xa" type="number" step="1" min="20"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label>Hướng thanh giằng</label>
+              <select id="m07_huong_xa">
+                <option value="2">Xoay dọc (Đứng)</option>
+                <option value="1">Nằm ngang</option>
+              </select>
+            </div>
+          </div>
+          <div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <label style="margin:0;font-size:10.5px;color:#cbd5e1;flex:1;">Lỗ liên kết 4×Ø5,5mm (tủ chung hệ sát nhau)</label>
+            <select id="m11_lo_lien_ket" style="width:92px;padding:3px 5px;font-size:10.5px;">
+              <option value="1">Tự động</option>
+              <option value="0">Tắt</option>
+            </select>
+            <button type="button" class="btn-icon" style="padding:3px 7px;font-size:10px;" onclick="sketchup.sync_connectors()" title="Quét và khoan lại lỗ liên kết Ø5.5mm cho tất cả tủ sát nhau">↻ Quét</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- CAU HINH RIENG TU TREO: BO DAY (HUT MUI / GIA BAT) + BAS TREO / KHOET LO TREO -->
+      <div class="card hidden" id="card_treo_tu">
+        <div class="card-hd"><span>Cấu hình Tủ Treo (Đáy &amp; Treo tủ)</span><span class="pill-info">Hút mùi / Giá bát</span></div>
+        <div class="card-bd">
+          <div class="field" id="fld_bo_day_treo">
+            <label>Đáy tủ treo (Bỏ đáy thay bằng xà cho Hút mùi / Giá bát)</label>
+            <select id="m08_bo_day_treo">
+              <option value="0">0. Đáy kín tiêu chuẩn</option>
+              <option value="1">1. Bỏ đáy — 1 thanh xà trước (chặn cánh)</option>
+              <option value="2">2. Bỏ đáy — 2 thanh xà trước &amp; sau</option>
+              <option value="3">3. Bỏ đáy — Để hở hoàn toàn</option>
+            </select>
+          </div>
+          <div class="grid2 hidden" id="grp_xa_day_treo">
+            <div class="field">
+              <label>Hướng thanh xà đáy</label>
+              <select id="m09_huong_xa_day">
+                <option value="2">Xoay dọc (Đứng)</option>
+                <option value="1">Nằm ngang</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Cao / Bản rộng xà chặn cánh</label>
+              <div class="input-wrap"><input id="m10_cao_xa_day" type="number" step="1" min="20" max="300" value="74"><span class="unit">mm</span></div>
+            </div>
+          </div>
+
+          <div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);">
+            <div class="field">
+              <label>Kiểu treo tủ tường (Tự động cập nhật khi đổi cỡ tủ)</label>
+              <select id="u30_treo_kieu">
+                <option value="1">1. Bas treo tủ âm 3D (kèm rãnh móc hậu)</option>
+                <option value="2">2. Khoét lỗ treo tủ trực tiếp trên hậu</option>
+                <option value="0">0. Không tạo chi tiết treo</option>
+              </select>
+            </div>
+            <div id="grp_treo_dims">
+              <div class="grid2">
+                <div class="field">
+                  <label>Cách đỉnh tủ xuống</label>
+                  <div class="input-wrap"><input id="u31_treo_cach_noc" type="number" step="1" min="20" value="65"><span class="unit">mm</span></div>
+                </div>
+                <div class="field">
+                  <label>Cách mặt trong hồi</label>
+                  <div class="input-wrap"><input id="u32_treo_cach_hoi" type="number" step="1" min="5" value="50"><span class="unit">mm</span></div>
+                </div>
+              </div>
+              <div class="grid3" style="margin-top:5px;">
+                <div class="field" id="fld_treo_hinh">
+                  <label>Hình lỗ</label>
+                  <select id="u35_treo_hinh">
+                    <option value="1">Chữ nhật</option>
+                    <option value="2">Tròn Ø</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label id="lbl_treo_rong">Rộng / Ø</label>
+                  <div class="input-wrap"><input id="u33_treo_rong" type="number" step="1" min="12" value="40"><span class="unit">mm</span></div>
+                </div>
+                <div class="field" id="fld_treo_cao">
+                  <label>Cao lỗ</label>
+                  <div class="input-wrap"><input id="u34_treo_cao" type="number" step="1" min="12" value="50"><span class="unit">mm</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- KHOET LO KY THUAT 3D THAT (HOI / HAU / DAY / NOC - GIONG CAD 2D NB) -->
+      <div class="card" id="card_khoet_lo">
+        <div class="card-hd"><span>Khoét lỗ kỹ thuật (Hồi / Hậu / Đáy / Nóc)</span><span class="pill-info" id="lbl_hole_cnt">0 lỗ</span></div>
+        <div class="card-bd">
+          <button type="button" class="btn-main" style="width:100%;margin-bottom:8px;padding:7px 10px;background:#ea580c;font-size:11.5px;" onclick="sketchup.open_cutout_studio()">⊞ Mở Giao Diện Khoét Tủ Riêng (Có Hình 2D/3D)</button>
+          <div class="hole-presets">
+            <button type="button" class="hole-btn" onclick="addCutoutPreset('hau_nuoc')">+ Hậu: Cấp/thoát 200×200</button>
+            <button type="button" class="hole-btn" onclick="addCutoutPreset('hau_dien')">+ Hậu: Ổ điện 100×100</button>
+            <button type="button" class="hole-btn" onclick="addCutoutPreset('day_thoat')">+ Đáy: Ống chậu Ø110</button>
+            <button type="button" class="hole-btn" onclick="addCutoutPreset('noc_hut')">+ Nóc: Ống hút Ø150</button>
+            <button type="button" class="hole-btn" onclick="addCutoutPreset('hoi_trai')">+ Hồi trái: Ống Ø60</button>
+            <button type="button" class="hole-btn" onclick="addCutoutPreset('hoi_phai')">+ Hồi phải: Ống Ø60</button>
+            <button type="button" class="hole-btn" style="border-color:#d97706;color:#fde68a;" onclick="addQuickKhau('tl')">⊞ Khấu cột S-T 150×150</button>
+            <button type="button" class="hole-btn" style="border-color:#d97706;color:#fde68a;" onclick="addQuickKhau('tr')">⊞ Khấu cột S-P 150×150</button>
+            <button type="button" class="hole-btn" style="border-color:#ea580c;color:#fdba74;" onclick="addQuickKhau('beam_full')">⊞ Né dầm suốt ngang</button>
+            <button type="button" class="hole-btn" style="border-color:#0284c7;color:#7dd3fc;" onclick="addQuickKhau('bot_full')">⊞ Khấu gờ dưới suốt</button>
+          </div>
+          <div style="display:flex;gap:4px;margin-bottom:6px;align-items:center;">
+            <input id="qk_w" type="number" value="150" min="30" step="10" style="width:58px;padding:3px 5px;background:#12151a;border:1px solid #353d4c;color:#fff;border-radius:4px;font-size:11px;" title="Rộng khấu (mm)">
+            <span style="color:#94a3b8;font-size:10px;">×</span>
+            <input id="qk_d" type="number" value="150" min="30" step="10" style="width:58px;padding:3px 5px;background:#12151a;border:1px solid #353d4c;color:#fff;border-radius:4px;font-size:11px;" title="Sâu khấu (mm)">
+            <button type="button" class="hole-btn" style="flex:1;text-align:center;border-color:#ea580c;color:#fdba74;" onclick="addQuickKhau('beam')">⊞ Khấu né dầm góc</button>
+          </div>
+          <div id="cutoutList"></div>
+          <input type="hidden" id="k01_khoet_lo" value="[]">
+          <div class="hint">Tọa độ (mm): <b>Hậu</b> (X từ trái, Y từ đáy) • <b>Đáy/Nóc</b> (X từ trái, Y từ trước) • <b>Hồi</b> (X từ trước, Y từ đáy). Hỗ trợ nhiều cụm khấu đồng thời + tự ốp ván bịt &amp; dời chân nhựa.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 2: CANH & KHE HO ==================== -->
+    <div id="t2" class="tab-pane">
+      <!-- CAP 1: CHON HE CANH CHINH -> CAP 2: CHI HIEN CHI TIET HE CON TUONG UNG -->
+      <div class="card">
+        <div class="card-hd"><span>1. Chọn Hệ cánh tủ</span><span class="pill-info" id="lbl_door_sys">Cánh kính khung nhôm</span></div>
+        <div class="card-bd">
+          <div class="chips" id="chips_he_canh">
+            <button type="button" class="chip" data-sys="nk" onclick="setDoorSys('nk')">Cánh kính khung nhôm</button>
+            <button type="button" class="chip" data-sys="gcn" onclick="setDoorSys('gcn')">Cánh gỗ công nghiệp</button>
+            <button type="button" class="chip" data-sys="gtn" onclick="setDoorSys('gtn')">Cánh gỗ tự nhiên</button>
+            <button type="button" class="chip" data-sys="none" onclick="setDoorSys('none')">Không lắp cánh (Hở)</button>
+          </div>
+
+          <!-- HE CON 1: CANH KINH KHUNG NHOM (53 TRAN VIEN / 20x20 BO VIEN / BO VIEN MO RONG) -->
+          <div id="sub_sys_nk" class="sub-sys-box">
+            <div class="field">
+              <label>Chi tiết hệ Cánh kính khung nhôm</label>
+              <div class="chips c3">
+                <button type="button" class="chip sub-chip" data-val="4" onclick="selectGlassSys(4)">Hệ 53 Tràn viền</button>
+                <button type="button" class="chip sub-chip" data-val="3" onclick="selectGlassSys(3)">Hệ 20×20 Bo viền</button>
+                <button type="button" class="chip sub-chip" data-val="8" onclick="selectGlassSys(8)">Bo viền Mở rộng</button>
+              </div>
+            </div>
+            <div class="grid2" style="margin-top:8px;">
+              <div class="field">
+                <label id="lbl_vien_kinh">Độ dày viền bo kính (Kính chạy theo)</label>
+                <div class="input-wrap"><input id="n22_vien_kinh" type="number" step="0.5" min="0" max="40" value="2"><span class="unit">mm</span></div>
+              </div>
+              <div class="field" id="fld_day_kinh_nk">
+                <label>Độ dày kính</label>
+                <div class="input-wrap"><input id="n05_day_kinh" type="number" step="1" min="3" max="8" value="5"><span class="unit">mm</span></div>
+              </div>
+            </div>
+            <div class="grid2 hidden" id="fld_bv_ext_dim" style="margin-top:6px;">
+              <div class="field">
+                <label>Bản rộng khung bo viền</label>
+                <div class="input-wrap"><input id="n23_rong_khung_bv" type="number" step="1" min="16" max="70" value="22"><span class="unit">mm</span></div>
+              </div>
+              <div class="field">
+                <label>Độ dày khung bo viền</label>
+                <div class="input-wrap"><input id="n24_day_khung_bv" type="number" step="1" min="16" max="28" value="20"><span class="unit">mm</span></div>
+              </div>
+            </div>
+            <div class="field hidden" id="fld_tru_kinh_20" style="margin-top:6px;">
+              <label>Trừ kính tổng mỗi chiều — Bản 20×20 / Bo viền (0 = Tự theo viền)</label>
+              <div class="input-wrap"><input id="n25_tru_kinh_20" type="number" step="0.5" min="0" max="60" value="6"><span class="unit">mm</span></div>
+            </div>
+            <div class="hint" id="lbl_rim_hint">Hệ 53 tràn viền: nhập 0mm = tràn viền kín; tăng viền → tấm kính tự thu gọn theo khung.</div>
+          </div>
+
+          <!-- HE CON 2: CANH GO CONG NGHIEP (AN CUONG / LIVAS / ALD - ACRYLIC / LAMINATE / MELAMINE + 22 BIEN DANG) -->
+          <div id="sub_sys_gcn" class="sub-sys-box hidden">
+            <div class="field">
+              <label>Hãng vật liệu (Bê dữ liệu CAD 2D NB)</label>
+              <div class="seg" id="seg_hang_go">
+                <button type="button" data-val="ancuong" onclick="setWoodBrand('ancuong')">An Cường</button>
+                <button type="button" data-val="livas" onclick="setWoodBrand('livas')">LIVAS</button>
+                <button type="button" data-val="ald" onclick="setWoodBrand('ald')">ALD</button>
+              </div>
+              <input type="hidden" id="w01_hang_go" value="ancuong">
+            </div>
+
+            <div class="grid2" style="margin-top:8px;">
+              <div class="field">
+                <label>Hệ bề mặt cánh</label>
+                <select id="w02_be_mat_go" onchange="onWoodSurfaceChange()"></select>
+              </div>
+              <div class="field">
+                <label>Cốt ván</label>
+                <select id="w03_cot_van"></select>
+              </div>
+            </div>
+
+            <div class="field" style="margin-top:8px;">
+              <label>Biên dạng mặt cánh (22 biên dạng chuẩn 3D)</label>
+              <select id="w05_bien_dang">
+                <optgroup label="A. Phẳng &amp; Khung kính gỗ">
+                  <option value="solid">Cánh phẳng tiêu chuẩn</option>
+                  <option value="glass_wood">Khung gỗ ghép mòi 45° (50mm) lắp kính 5mm</option>
+                </optgroup>
+                <optgroup label="B. Hệ Shaker An Cường (SKD — 9 biên dạng)">
+                  <option value="shaker_skd_s">Slim Shaker (SKD-S • Viền 20mm, âm 5mm)</option>
+                  <option value="shaker_skd_bs">Slim Shaker Vát 45° (SKD-BS • Viền 20mm)</option>
+                  <option value="shaker_skd_m">Micro Shaker (SKD-M • Viền siêu mảnh 10mm)</option>
+                  <option value="shaker_skd_m2">Micro Shaker 2 bậc (SKD-M2 • 10+10mm)</option>
+                  <option value="shaker_skd_m3">Micro Shaker 3 vát 45° (SKD-M3 • Viền 14mm)</option>
+                  <option value="shaker_skd_c">Classic Shaker Tân cổ điển (SKD-C • Viền 50mm)</option>
+                  <option value="shaker_skd_o">Shaker Overlay Tăng dày 23mm (SKD-O • Viền 50mm)</option>
+                  <option value="shaker_skd_d">Double Shaker Tân cổ điển (SKD-D • 50+18mm)</option>
+                  <option value="shaker_skd_td">Twins Double Shaker (SKD-TD • 25+25mm)</option>
+                </optgroup>
+                <optgroup label="C. Hệ 3D Lacquered Laminate &amp; Luxform (11 biên dạng)">
+                  <option value="3d_3d01">3D01 — Gợn sóng sin (Bước 24mm, sâu 3,5mm)</option>
+                  <option value="3d_3d02">3D02 — Sọc rãnh vuông (Nan 16mm / rãnh 8mm)</option>
+                  <option value="3d_3d03">3D03 — Sọc rãnh tròn Fluted (Bán nguyệt 17mm)</option>
+                  <option value="3d_3d04">3D04 — Hình thoi / Rãnh chữ V (Bước 24mm)</option>
+                  <option value="3d_3d05">3D05 — Hình thang (Bước 26mm, sâu 3,5mm)</option>
+                  <option value="3d_3d07">3D07 — Kim cương Diamond 3D nổi 4mm</option>
+                  <option value="3d_3d08">3D08 — Sọc song song mảnh (Nan 11mm / rãnh 5mm)</option>
+                  <option value="3d_3d13">3D13 — Shaker 45mm phối lòng sọc 3D</option>
+                  <option value="3d_3d15">3D15 — Shaker 55mm chỉ soi Tân cổ điển</option>
+                  <option value="3d_3d18">3D18 — Luxform Ô trám chéo Tân cổ điển</option>
+                  <option value="3d_3d19">3D19 — Luxform Cánh huỳnh nổi bo 4 cạnh</option>
+                </optgroup>
+              </select>
+            </div>
+
+            <div class="field hidden" id="fld_huong_soc_3d" style="margin-top:8px;">
+              <label>Hướng chạy sọc 3D</label>
+              <div class="seg" id="seg_huong_soc">
+                <button type="button" data-val="1" onclick="setVal('w06_huong_soc',1)">Sọc đứng (Dọc cánh)</button>
+                <button type="button" data-val="2" onclick="setVal('w06_huong_soc',2)">Sọc ngang</button>
+              </div>
+              <input type="hidden" id="w06_huong_soc" value="1">
+            </div>
+
+            <div class="hint" id="lbl_gcn_spec">An Cường • Acrylic • MDF lõi xanh • Dày 18mm.</div>
+          </div>
+
+          <!-- HE CON 3: CANH GO TU NHIEN -->
+          <div id="sub_sys_gtn" class="sub-sys-box hidden">
+            <div class="field">
+              <label>Chi tiết hệ Cánh gỗ tự nhiên (Gỗ thịt — Dày 20mm)</label>
+              <div class="chips c3">
+                <button type="button" class="chip sub-chip" data-val="5" onclick="setVal('n01_loai_canh',5)">Pano / Huỳnh soi</button>
+                <button type="button" class="chip sub-chip" data-val="6" onclick="setVal('n01_loai_canh',6)">Gỗ TN phẳng</button>
+                <button type="button" class="chip sub-chip" data-val="7" onclick="setVal('n01_loai_canh',7)">Gỗ TN vát 45°</button>
+              </div>
+            </div>
+          </div>
+
+          <input type="hidden" id="n01_loai_canh" value="4">
+        </div>
+      </div>
+
+      <!-- CAP 2b: CHI TIET TAY NAM & DO DAY KINH (CHI BIEN DANG & C/J AN CUONG, KHONG TAY DUONG LAP ROI) -->
+      <div class="card" id="card_tay_nam">
+        <div class="card-hd"><span id="hd_tay_nam">2. Hệ tay nắm &amp; Quy cách kính</span></div>
+        <div class="card-bd">
+          <!-- Tay nam cho CK53 va Go tu nhien -->
+          <div class="field" id="fld_tay_nam_chung">
+            <label>Hệ tay nắm</label>
+            <select id="n02_tay_nam">
+              <option value="3" data-for="ck53">Tay nắm âm C nhôm (Xuyên suốt)</option>
+              <option value="4" data-for="ck53">Tay nắm âm J nhôm (Xuyên suốt)</option>
+              <option value="6" data-for="ck53">Tay dương CNC bản 53mm (Chia giữa)</option>
+              <option value="2" data-for="wood">Vát cạnh 45° — Khấu lùi xà</option>
+              <option value="5" data-for="all">Nhấn mở Push-to-Open (Không tay)</option>
+            </select>
+          </div>
+
+          <!-- Tay nam RIENG cho CANH GO CONG NGHIEP (Chi bien dang & tay C/J co san cua An Cuong) -->
+          <div class="field hidden" id="fld_tay_go_cn">
+            <label>Biên dạng tay nắm liền cánh &amp; Tay C / J An Cường</label>
+            <select id="w07_tay_go" onchange="onWoodHandleChange()">
+              <option value="bevel_k">Vát cạnh 45° — Biên dạng K (Khấu lùi xà)</option>
+              <option value="j_direct">Tay âm chữ J liền cánh (An Cường LL 1D — 21mm)</option>
+              <option value="u_direct">Tay âm chữ U liền cánh (An Cường LL 1D — 21mm)</option>
+              <option value="z_direct">Tay âm chữ Z bậc 90° (An Cường LL 1D — 21mm)</option>
+              <option value="uj_direct">Tay âm chữ UJ — Móc J + Chỉ U (LL 1D — 21mm)</option>
+              <option value="uju_direct">Tay âm chữ UJU — Rãnh kép (LL 1D — 21mm)</option>
+              <option value="alu_c">Tay nắm âm chữ C nhôm An Cường (Gắn mép cánh)</option>
+              <option value="alu_j">Tay nắm âm chữ J nhôm An Cường (Gắn mép cánh)</option>
+              <option value="standard">Phẳng tiêu chuẩn / Nhấn mở Push-to-Open</option>
+            </select>
+          </div>
+
+          <!-- Tay nam RIENG cho CK20x20 -->
+          <div class="field hidden" id="fld_tay_ck20">
+            <label>Hệ tay nắm (Hệ bo viền 20×20 &amp; Mở rộng)</label>
+            <select id="n18_tay_ck20">
+              <option value="1">Tay nắm vuông (≤1m: 20cm • &gt;1m: 1,1m hoặc 20cm)</option>
+              <option value="2">Tay nắm vát (≤1m: 25cm giữa • &gt;1m: 1,1m lệch đáy 10cm)</option>
+              <option value="0">Không lắp tay nắm (Nhấn mở)</option>
+            </select>
+          </div>
+
+          <div class="field hidden" id="fld_kieu_tay_vuong_20">
+            <label>Tùy chọn Tay vuông khi cạnh cánh &gt; 1000 mm</label>
+            <select id="n19_kieu_tay_vuong_20">
+              <option value="1">Tay vuông lệch 1,1m (1100mm — cách đáy 100mm)</option>
+              <option value="2">Tay vuông 20cm (200mm — chia giữa cánh)</option>
+            </select>
+          </div>
+
+          <!-- Chieu tay nam & Chieu cao C/J (dung chung cho Nhom kinh va Go CN co bien dang / C / J) -->
+          <div class="field" id="fld_chieu_tay">
+            <label>Chiều cạnh lắp tay nắm (Tự động theo Hệ tủ)</label>
+            <select id="n03_chieu_tay">
+              <option value="0">Tự động (Dưới: Trên • Treo: Dưới • Đứng: Dọc)</option>
+              <option value="1">Ngang cạnh trên</option>
+              <option value="2">Ngang cạnh dưới</option>
+              <option value="3">Dọc cạnh trái</option>
+              <option value="4">Dọc cạnh phải</option>
+              <option value="5">Dọc đối xứng 2 cánh (Mép giữa)</option>
+            </select>
+          </div>
+
+          <div class="field" id="fld_cao_cj">
+            <label>Chiều cao thanh nhôm âm C / J</label>
+            <div class="input-wrap"><input id="n16_cao_cj" type="number" step="1" min="10" max="120" value="22"><span class="unit">mm</span></div>
+          </div>
+
+          <div class="field hidden" id="fld_mau_cj_go">
+            <label>Màu thanh nhôm âm C / J trên cánh gỗ</label>
+            <div class="swatch-row" data-target="c02_mau_nhom_tay_go">
+              <button type="button" class="swatch" style="background:#232528" title="Đen mờ" onclick="pickWoodAluColor('#232528')"></button>
+              <button type="button" class="swatch" style="background:#C8B08A" title="Vàng Champagne" onclick="pickWoodAluColor('#C8B08A')"></button>
+              <button type="button" class="swatch" style="background:#B8C0C8" title="Bạc Inox" onclick="pickWoodAluColor('#B8C0C8')"></button>
+              <button type="button" class="swatch" style="background:#4B5056" title="Xám ghi" onclick="pickWoodAluColor('#4B5056')"></button>
+              <button type="button" class="swatch" style="background:#EBECEE" title="Trắng sứ" onclick="pickWoodAluColor('#EBECEE')"></button>
+            </div>
+          </div>
+
+          <!-- Goi y chuyen sang Lacquered Laminate LL An Cuong khi dung 3D / LL 1D -->
+          <div id="box_ll_suggest" class="rec-box hidden">
+            <div>⚠ Biên dạng <b>3D / Tay âm liền cánh (J/U/Z/UJ/UJU)</b> chuẩn sản xuất của <b>Lacquered Laminate (LL) — An Cường</b> (dày 21mm).</div>
+            <button type="button" class="rec-btn" onclick="switchToAnCuongLL()">⚡ Chuyển sang Lacquered Laminate (LL) An Cường</button>
+          </div>
+
+          <div id="grp_kinh">
+            <div class="field" id="fld_loai_tay_cnc">
+              <label>Mã Tay dương CNC bản 53 (Chia giữa khung)</label>
+              <select id="n17_loai_tay_cnc">
+                <option value="0">Tự động theo kích thước cạnh khung</option>
+                <option value="1">Tay dương 350 (KT tay 210 mm)</option>
+                <option value="2">Tay dương 450 (KT tay 250 mm)</option>
+                <option value="3">Tay dương 550 (KT tay 300 mm)</option>
+                <option value="4">Tay dương 650 (KT tay 350 mm)</option>
+                <option value="5">Tay dương 750 (KT tay 400 mm)</option>
+                <option value="6">Tay dương 880 (KT tay 400 mm)</option>
+                <option value="7">Tay dương 1000 (KT tay 400 mm)</option>
+                <option value="8">Tay dương 2500 (KT tay 600 mm)</option>
+              </select>
+            </div>
+
+            <input type="hidden" id="n04_mau_kinh" value="1">
+            <div class="hint" id="lbl_glass_info">CK53 • Kính 5mm (âm 2mm, lồi 3mm, vát 2mm).</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- THE 3A: TUY CHINH MAU SAC HE NHOM & KINH (CHI HIEN KHI CHON HE CANH KINH KHUNG NHOM) -->
+      <div class="card" id="card_mau_nhom_kinh">
+        <div class="card-hd"><span>3. Màu sắc Hệ Nhôm &amp; Kính</span><span class="sub">Tùy chỉnh tự do</span></div>
+        <div class="card-bd">
+          <!-- Mau khung nhom canh -->
+          <div class="field">
+            <label>Màu khung nhôm cánh</label>
+            <div class="swatch-row" data-target="c01_mau_nhom_khung">
+              <button type="button" class="swatch" style="background:#232528" title="Đen mờ" onclick="pickColor('c01_mau_nhom_khung','#232528')"></button>
+              <button type="button" class="swatch" style="background:#4B5056" title="Xám ghi" onclick="pickColor('c01_mau_nhom_khung','#4B5056')"></button>
+              <button type="button" class="swatch" style="background:#C8B08A" title="Vàng Champagne" onclick="pickColor('c01_mau_nhom_khung','#C8B08A')"></button>
+              <button type="button" class="swatch" style="background:#B88464" title="Vàng hồng / Đồng" onclick="pickColor('c01_mau_nhom_khung','#B88464')"></button>
+              <button type="button" class="swatch" style="background:#B8C0C8" title="Bạc Inox" onclick="pickColor('c01_mau_nhom_khung','#B8C0C8')"></button>
+              <button type="button" class="swatch" style="background:#EBECEE" title="Trắng sứ" onclick="pickColor('c01_mau_nhom_khung','#EBECEE')"></button>
+              <button type="button" class="swatch" style="background:#543F32" title="Nâu cafe" onclick="pickColor('c01_mau_nhom_khung','#543F32')"></button>
+              <input id="c01_mau_nhom_khung" class="color-pick" type="color" value="#232528" title="Chọn màu nhôm tùy ý">
+              <span class="hex-tag" id="hex_c01">#232528</span>
+            </div>
+          </div>
+
+          <!-- Mau tay nam & nhom phao 19x19 -->
+          <div class="grid2" style="margin-bottom:8px;">
+            <div class="field">
+              <label>Màu tay nắm nhôm</label>
+              <select id="c07_tay_dong_mau">
+                <option value="1">Đồng màu khung cánh</option>
+                <option value="0">Chọn màu tay riêng</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Màu nhôm phào 19×19</label>
+              <select id="c08_phao_dong_mau">
+                <option value="1">Đồng màu khung cánh</option>
+                <option value="0">Chọn màu phào riêng</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field hidden" id="fld_mau_tay_rieng">
+            <label>Màu riêng cho Tay nắm</label>
+            <div class="swatch-row" data-target="c02_mau_nhom_tay">
+              <button type="button" class="swatch" style="background:#232528" title="Đen mờ" onclick="pickColor('c02_mau_nhom_tay','#232528')"></button>
+              <button type="button" class="swatch" style="background:#C8B08A" title="Champagne" onclick="pickColor('c02_mau_nhom_tay','#C8B08A')"></button>
+              <button type="button" class="swatch" style="background:#B88464" title="Vàng đồng" onclick="pickColor('c02_mau_nhom_tay','#B88464')"></button>
+              <button type="button" class="swatch" style="background:#B8C0C8" title="Bạc Inox" onclick="pickColor('c02_mau_nhom_tay','#B8C0C8')"></button>
+              <button type="button" class="swatch" style="background:#4B5056" title="Xám ghi" onclick="pickColor('c02_mau_nhom_tay','#4B5056')"></button>
+              <input id="c02_mau_nhom_tay" class="color-pick" type="color" value="#3E4248">
+              <span class="hex-tag" id="hex_c02">#3E4248</span>
+            </div>
+          </div>
+
+          <div class="field hidden" id="fld_mau_phao_rieng">
+            <label>Màu riêng cho Khung nhôm phào 19×19</label>
+            <div class="swatch-row" data-target="c03_mau_nhom_phao">
+              <button type="button" class="swatch" style="background:#232528" title="Đen mờ" onclick="pickColor('c03_mau_nhom_phao','#232528')"></button>
+              <button type="button" class="swatch" style="background:#4B5056" title="Xám ghi" onclick="pickColor('c03_mau_nhom_phao','#4B5056')"></button>
+              <button type="button" class="swatch" style="background:#C8B08A" title="Champagne" onclick="pickColor('c03_mau_nhom_phao','#C8B08A')"></button>
+              <button type="button" class="swatch" style="background:#B8C0C8" title="Bạc Inox" onclick="pickColor('c03_mau_nhom_phao','#B8C0C8')"></button>
+              <button type="button" class="swatch" style="background:#EBECEE" title="Trắng sứ" onclick="pickColor('c03_mau_nhom_phao','#EBECEE')"></button>
+              <input id="c03_mau_nhom_phao" class="color-pick" type="color" value="#232528">
+              <span class="hex-tag" id="hex_c03">#232528</span>
+            </div>
+          </div>
+
+          <!-- Kieu kinh & Mau sac kinh -->
+          <div class="sub-sys-box">
+            <div class="field">
+              <label>Loại tấm kính (Kính màu kín / Kính trong / Kính mờ)</label>
+              <select id="n20_kieu_kinh" onchange="onKieuKinhChange()">
+                <option value="1">1. Kính sơn màu kín (Đục 100%)</option>
+                <option value="2">2. Kính trong xuyên thấu (Trong suốt 30%)</option>
+                <option value="3">3. Kính trong màu khói / trà (Bán trong 48%)</option>
+                <option value="4">4. Kính mờ / Phun cát (Mờ đục 78%)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Màu sắc tấm kính cánh</label>
+              <div class="swatch-row" data-target="c04_mau_kinh_canh">
+                <button type="button" class="swatch" style="background:#AF1C1C" title="Đỏ rượu vang" onclick="pickColor('c04_mau_kinh_canh','#AF1C1C')"></button>
+                <button type="button" class="swatch" style="background:#EFECE4" title="Trắng kem / Sữa" onclick="pickColor('c04_mau_kinh_canh','#EFECE4')"></button>
+                <button type="button" class="swatch" style="background:#8B929A" title="Ghi sáng" onclick="pickColor('c04_mau_kinh_canh','#8B929A')"></button>
+                <button type="button" class="swatch" style="background:#1C1F24" title="Đen bóng" onclick="pickColor('c04_mau_kinh_canh','#1C1F24')"></button>
+                <button type="button" class="swatch" style="background:#1E5B63" title="Xanh cổ vịt" onclick="pickColor('c04_mau_kinh_canh','#1E5B63')"></button>
+                <button type="button" class="swatch" style="background:#41555F" title="Xám khói" onclick="pickColor('c04_mau_kinh_canh','#41555F')"></button>
+                <button type="button" class="swatch" style="background:#6B4E37" title="Nâu trà" onclick="pickColor('c04_mau_kinh_canh','#6B4E37')"></button>
+                <button type="button" class="swatch" style="background:#A5D4D9" title="Xanh trong" onclick="pickColor('c04_mau_kinh_canh','#A5D4D9')"></button>
+                <input id="c04_mau_kinh_canh" class="color-pick" type="color" value="#AF1C1C" title="Chọn màu kính tùy ý">
+                <span class="hex-tag" id="hex_c04">#AF1C1C</span>
+              </div>
+            </div>
+            <div class="field hidden" id="fld_kinh_alpha">
+              <label>Độ đục / Mờ của kính (15% rất trong → 100% đục kín)</label>
+              <div class="range-row">
+                <input id="n21_kinh_alpha" type="range" min="15" max="100" step="1" value="100">
+                <span class="range-val" id="lbl_kinh_alpha">100%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- THE 3B: MAU SAC CANH GO (MA MAU CHUAN AN CUONG / LIVAS / ALD + COLOR PICKER) -->
+      <div class="card hidden" id="card_mau_go">
+        <div class="card-hd"><span id="hd_mau_go">3. Mã màu vật liệu &amp; Phào gỗ</span><span class="sub" id="sub_mau_go">An Cường</span></div>
+        <div class="card-bd">
+          <div class="field hidden" id="fld_ma_mau_gcn">
+            <label>Mã màu theo Hãng &amp; Bề mặt (Bấm chọn nhanh)</label>
+            <div class="code-swatches" id="box_wood_codes"></div>
+            <div class="input-wrap" style="margin-top:6px;">
+              <input id="w04_ma_mau_go" class="no-unit" type="text" placeholder="Nhập mã màu tùy ý (VD: PARC 02, LL 05, LV 12)">
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Màu hiển thị 3D (Đồng bộ cánh &amp; phào gỗ)</label>
+            <div class="swatch-row" data-target="c06_mau_go_canh">
+              <button type="button" class="swatch" style="background:#D7C3AA" title="Sồi sáng" onclick="pickColor('c06_mau_go_canh','#D7C3AA')"></button>
+              <button type="button" class="swatch" style="background:#6B4A35" title="Óc chó (Walnut)" onclick="pickColor('c06_mau_go_canh','#6B4A35')"></button>
+              <button type="button" class="swatch" style="background:#9C5638" title="Xoan đào / Gõ đỏ" onclick="pickColor('c06_mau_go_canh','#9C5638')"></button>
+              <button type="button" class="swatch" style="background:#F2F0EB" title="Trắng sứ" onclick="pickColor('c06_mau_go_canh','#F2F0EB')"></button>
+              <button type="button" class="swatch" style="background:#DDD5C7" title="Kem / Cashmere" onclick="pickColor('c06_mau_go_canh','#DDD5C7')"></button>
+              <button type="button" class="swatch" style="background:#7A8087" title="Ghi xám" onclick="pickColor('c06_mau_go_canh','#7A8087')"></button>
+              <button type="button" class="swatch" style="background:#3A4A44" title="Xanh rêu" onclick="pickColor('c06_mau_go_canh','#3A4A44')"></button>
+              <input id="c06_mau_go_canh" class="color-pick" type="color" value="#D7C3AA" title="Chọn màu gỗ tùy ý">
+              <span class="hex-tag" id="hex_c06">#D7C3AA</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Chi tiet Khau cho CANH GO (chi hien khi chon Canh go phang / Canh go vat 45) -->
+      <div class="card hidden" id="card_khau_go">
+        <div class="card-hd"><span>Khấu xà chặn cánh &amp; Khấu hồi (Cánh gỗ)</span></div>
+        <div class="card-bd">
+          <div class="field">
+            <label>Khấu lùi xà trước chặn cánh</label>
+            <div class="input-wrap"><input id="o01_khau_xa" type="number" step="1" min="0"><span class="unit">mm</span></div>
+          </div>
+          <div class="grid2">
+            <div class="field">
+              <label>Khấu hồi góc trên — Cao</label>
+              <div class="input-wrap"><input id="o02_khau_hoi_cao" type="number" step="1" min="0"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label>Khấu hồi góc trên — Giật sâu</label>
+              <div class="input-wrap"><input id="o03_khau_hoi_sau" type="number" step="1" min="0"><span class="unit">mm</span></div>
+            </div>
+          </div>
+          <div id="grp_khau_nk" style="margin-top:8px;">
+            <div class="field" id="fld_khe_nk_vat" style="margin-bottom:8px;">
+              <label>Khoảng hở giữa các cánh ngăn kéo (Cánh vát gỗ)</label>
+              <div class="input-wrap"><input id="o06_khe_nk_vat" type="number" step="1" min="0"><span class="unit">mm</span></div>
+            </div>
+            <div class="grid2">
+              <div class="field">
+                <label>Khấu hồi ngăn kéo — Cao</label>
+                <div class="input-wrap"><input id="o04_khau_nk_cao" type="number" step="1" min="0"><span class="unit">mm</span></div>
+              </div>
+              <div class="field">
+                <label>Khấu hồi ngăn kéo — Giật sâu</label>
+                <div class="input-wrap"><input id="o05_khau_nk_sau" type="number" step="1" min="0"><span class="unit">mm</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="hint">Nhập &gt; 0 để tự động khấu 2 tấm hồi tạo khe móc tay / ốp thanh gỗ chặn cánh.</div>
+        </div>
+      </div>
+
+      <!-- So do Tru khe ho 4 canh -->
+      <div class="card" id="card_khe_ho">
+        <div class="card-hd"><span>Trừ khe hở 4 cạnh cánh (mm)</span><span class="sub">Tủ dưới mặc định trên 25mm</span></div>
+        <div class="card-bd">
+          <div class="gap-diagram">
+            <div class="gap-slot" style="grid-column:2; grid-row:1; max-width:110px;">
+              <label>Trên (cách nóc)</label>
+              <input id="p01_khe_tren" type="number" step="1">
+            </div>
+            <div class="gap-slot" style="grid-column:1; grid-row:2;">
+              <label>Trái</label>
+              <input id="p02_khe_trai" type="number" step="1">
+            </div>
+            <div class="gap-box">
+              <span>Khe giữa</span>
+              <input id="p05_khe_giua" class="mid-in" type="number" step="1">
+            </div>
+            <div class="gap-slot" style="grid-column:3; grid-row:2;">
+              <label>Phải</label>
+              <input id="p03_khe_phai" type="number" step="1">
+            </div>
+            <div class="gap-slot" style="grid-column:2; grid-row:3; max-width:110px;">
+              <label>Dưới</label>
+              <input id="p04_khe_duoi" type="number" step="1">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 3: MO CANH & PHU KIEN ==================== -->
+    <div id="t3" class="tab-pane">
+      <div class="card" id="card_kieu_mo_main">
+        <div class="card-hd"><span>Chế độ mở cánh / Khoang công năng</span><span class="sub" id="lbl_mode_sys">Tủ dưới</span></div>
+        <div class="card-bd">
+          <div class="seg" id="seg_mode" style="margin-bottom:8px;">
+            <button type="button" id="btn_mode_bl" data-mode="bl" onclick="setMode('bl')">Bản lề mở</button>
+            <button type="button" id="btn_mode_nk" data-mode="nk" onclick="setMode('nk')">Ngăn kéo</button>
+            <button type="button" id="btn_mode_tn" data-mode="tn" onclick="setMode('tn')">Cánh lật / Blum</button>
+            <button type="button" id="btn_mode_pk" data-mode="pk" onclick="setMode('pk')">Phụ kiện 3D</button>
+          </div>
+          <div class="field" id="fld_kieu_mo_detail">
+            <label>Kiểu mở chi tiết</label>
+            <select id="n06_kieu_mo">
+              <option value="1" data-sys="all">Bản lề — 1 cánh mở trái</option>
+              <option value="13" data-sys="all">Bản lề — 1 cánh mở phải</option>
+              <option value="2" data-sys="all">Bản lề — 2 cánh mở đôi (Mở đôi cánh)</option>
+              <option value="12" data-sys="base,tall">Ngăn kéo — 1 tầng mở đơn (Cánh ngăn kéo mở đơn)</option>
+              <option value="3" data-sys="base,tall">Ngăn kéo — 2 tầng hộp gỗ</option>
+              <option value="4" data-sys="base,tall">Ngăn kéo — 3 tầng hộp gỗ</option>
+              <option value="8" data-sys="wall">Cánh lật mở đơn — Tay nâng (Blum HK/HL/HS/Piston)</option>
+              <option value="9" data-sys="wall">Cánh lật mở đôi — Blum Aventos HF (Gập đôi 2 cánh)</option>
+              <option value="14" data-sys="wall">Cánh lật mở đôi — Piston 2 tầng độc lập (Có đợt giữa)</option>
+              <option value="5" data-sys="all">Phụ kiện — 1 cánh mở</option>
+              <option value="6" data-sys="all">Phụ kiện — 2 cánh mở đôi</option>
+              <option value="7" data-sys="base">Phụ kiện — Cánh kéo (Giá xoong/Dao thớt/Gạo/Rác)</option>
+              <option value="10" data-sys="wall">Phụ kiện — Tay nâng Blum HF (Giá bát)</option>
+              <option value="11" data-sys="wall">Phụ kiện — Cánh lật mở đơn (Giá bát)</option>
+            </select>
+          </div>
+          <div class="field" id="fld_open_angle">
+            <label>Góc mở cửa / Hành trình kéo</label>
+            <div class="seg" id="seg_open">
+              <button type="button" data-val="0" onclick="setVal('n07_mo_cua',0)">Đóng (0°)</button>
+              <button type="button" data-val="50" onclick="setVal('n07_mo_cua',50)">Mở hé (45°)</button>
+              <button type="button" data-val="100" onclick="setVal('n07_mo_cua',100)">Mở hết (90°)</button>
+            </div>
+            <input type="hidden" id="n07_mo_cua" value="0">
+          </div>
+        </div>
+      </div>
+
+      <!-- Chi hien khi che do co Ban le hoac Canh lat CNC -->
+      <div class="card" id="card_banle">
+        <div class="card-hd"><span>Chi tiết Bản lề CNC (Đục khung nhôm &amp; hồi / nóc)</span></div>
+        <div class="card-bd">
+          <div class="field">
+            <label>Đục chén bản lề 3D &amp; lỗ đế 37/32mm</label>
+            <select id="n08_bl_hien">
+              <option value="1">Bật — Đục lõm chén 12mm vào cánh + lỗ đế hồi/nóc</option>
+              <option value="0">Tắt — Không đục lỗ bản lề</option>
+            </select>
+          </div>
+          <div class="field" id="fld_bl_mep">
+            <label>Khoảng cách tâm chén bản lề tới mép khung</label>
+            <div class="input-wrap"><input id="n09_bl_mep" type="number" step="1"><span class="unit">mm</span></div>
+          </div>
+          <div class="hint">CK53 &amp; Cánh gỗ đục chén Ø35mm + 2 vít 45mm; CK20 đục chén gọn Ø15mm. Cánh lật tự bắt đế bản lề mặt dưới nóc/đợt.</div>
+        </div>
+      </div>
+
+      <!-- Chi hien khi TU TREO va chon che do Tay nang Blum / Canh lat (8, 9, 10, 11, 14) -->
+      <div class="card hidden" id="card_tay_nang">
+        <div class="card-hd"><span>Chi tiết Tay nâng Blum / Cánh lật (Tủ treo)</span><span class="pill-info" id="pill_tay_nang">Aventos</span></div>
+        <div class="card-bd">
+          <div class="grid2">
+            <div class="field" id="fld_wall_tay_nang">
+              <label>Dòng tay nâng (Lật đơn)</label>
+              <select id="n26_tay_nang">
+                <option value="2">Blum Aventos HK top</option>
+                <option value="3">Blum Aventos HL (Song song)</option>
+                <option value="4">Blum Aventos HS (Hất vòng)</option>
+                <option value="5">Blum Aventos HK-S / HK-XS</option>
+                <option value="6">Piston thủy lực (Khí nén)</option>
+              </select>
+            </div>
+            <div class="field" id="fld_wall_blum_luc">
+              <label>Hộp lực (LF)</label>
+              <select id="n27_blum_luc">
+                <option value="0">Tự động theo KT cánh</option>
+                <option value="1">LF 20 (Cánh nhẹ)</option>
+                <option value="2">LF 22 (Trung bình)</option>
+                <option value="3">LF 25 (Tiêu chuẩn)</option>
+                <option value="4">LF 28 (Cánh nặng/lớn)</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid2" style="margin-top:6px;">
+            <div class="field hidden" id="fld_wall_ty_le_hf">
+              <label id="lbl_wall_ty_le_hf">Tỷ lệ cánh dưới (%)</label>
+              <div class="input-wrap"><input id="n28_ty_le_hf" type="number" step="1" min="30" max="70" value="50"><span class="unit">%</span></div>
+            </div>
+            <div class="field" id="fld_wall_goc_lat">
+              <label>Góc mở lật tối đa</label>
+              <div class="input-wrap"><input id="n29_goc_lat" type="number" step="5" min="70" max="110" value="100"><span class="unit">°</span></div>
+            </div>
+          </div>
+          <div class="hint" id="hint_tay_nang">Aventos HF tự chia 2 cánh gập đôi kèm 2 bản lề giữa. Piston 2 tầng tự thêm đợt ngăn giữa &amp; 2 cặp piston độc lập.</div>
+        </div>
+      </div>
+
+      <!-- Chi hien khi che do co Ngan keo (12, 3, 4, 7) -->
+      <div class="card hidden" id="card_nk">
+        <div class="card-hd"><span id="hd_card_nk">Chi tiết chiều cao từng tầng ngăn kéo</span><span class="sub" id="sub_card_nk">0 = Tự chia đều</span></div>
+        <div class="card-bd">
+          <div class="grid3">
+            <div class="field" id="fld_nk_t1">
+              <label id="lbl_nk_t1">Tầng 1 (dưới)</label>
+              <div class="input-wrap"><input id="n10_nk_t1" type="number" step="1" min="0"><span class="unit">mm</span></div>
+            </div>
+            <div class="field" id="fld_nk_t2">
+              <label>Tầng 2 (giữa)</label>
+              <div class="input-wrap"><input id="n11_nk_t2" type="number" step="1" min="0"><span class="unit">mm</span></div>
+            </div>
+            <div class="field" id="fld_nk_t3">
+              <label>Tầng 3 (trên)</label>
+              <div class="input-wrap"><input id="n12_nk_t3" type="number" step="1" min="0"><span class="unit">mm</span></div>
+            </div>
+          </div>
+          <div class="hint hidden" id="hint_nk_single">Ngăn kéo mở đơn: Nhập <b>0</b> để cánh kéo full chiều cao tủ; nhập <b>150–450mm</b> để tạo ngăn kéo dưới + tự thêm đợt ngăn trên (có thể chia thêm đợt ở Tab 1).</div>
+        </div>
+      </div>
+
+      <!-- Chi hien khi che do Phu kien (5, 6, 7) -->
+      <div class="card hidden" id="card_pk">
+        <div class="card-hd"><span>Hệ phụ kiện khoang tủ (NB CAD 2D)</span></div>
+        <div class="card-bd">
+          <div class="grid2">
+            <div class="field">
+              <label>Hãng phụ kiện</label>
+              <select id="n13_pk_hang">
+                <option value="1">Eurogold</option>
+                <option value="2">Higold</option>
+                <option value="3">Duraval</option>
+                <option value="4">Hafele</option>
+                <option value="5">Blum</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Dòng vật liệu</label>
+              <select id="n15_pk_dong">
+                <option value="1">Nan Inox 304</option>
+                <option value="2">Hộp nhôm cao cấp</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label>Loại phụ kiện trong khoang</label>
+            <select id="n14_pk_loai">
+              <option value="1" data-pk-sys="base">1. Giá xoong nồi + Bát đĩa (2 tầng)</option>
+              <option value="2" data-pk-sys="base">2. Xoong nồi + Bát đĩa + Khay thìa dĩa (3 tầng)</option>
+              <option value="3" data-pk-sys="base">3. Giá dao thớt / Gia vị chai lọ</option>
+              <option value="4" data-pk-sys="base">4. Thùng gạo âm tủ</option>
+              <option value="5" data-pk-sys="base">5. Thùng rác âm tủ</option>
+              <option value="6" data-pk-sys="base">6. Giá góc liên hoàn / Mâm xoay</option>
+              <option value="7" data-pk-sys="wall">7. Giá bát cố định (Tủ trên)</option>
+              <option value="8" data-pk-sys="wall">8. Giá bát nâng hạ (Tủ trên)</option>
+              <option value="9" data-pk-sys="wall">9. Giá gia vị nâng hạ (Tủ trên)</option>
+              <option value="10" data-pk-sys="tall">10. Tủ kho 6 tầng (Tủ đứng)</option>
+              <option value="11" data-pk-sys="tall">11. Khoang lò nướng / Lò vi sóng (Tủ đứng)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 4: PHAO TU (TACH RIENG PHAO NHOM 19x19 CHO CANH KINH) ==================== -->
+    <div id="t4" class="tab-pane">
+      <div id="phaoSysBanner" class="sys-banner">
+        ✓ Đang dùng <b>Hệ Cánh kính khung nhôm</b> → Áp dụng riêng <b>Phào nhôm kính hệ 19×19</b> cho phào thoát cánh, phào nóc &amp; phào chân.
+      </div>
+
+      <!-- 1. PHAO THOAT CANH (TRAI / PHAI - BANG MAT CANH) -->
+      <div class="card" id="card_ptc">
+        <div class="card-hd"><span id="hd_ptc">1. Phào thoát cánh (Nhôm kính 19×19)</span><span class="sub">Bằng mặt cánh</span></div>
+        <div class="card-bd">
+          <div class="field">
+            <label>Vị trí phào thoát cánh</label>
+            <div class="seg" id="seg_ptc">
+              <button type="button" data-val="0" onclick="setVal('s01_ptc_vi_tri',0)">Không</button>
+              <button type="button" data-val="1" onclick="setVal('s01_ptc_vi_tri',1)">Bên trái</button>
+              <button type="button" data-val="2" onclick="setVal('s01_ptc_vi_tri',2)">Bên phải</button>
+              <button type="button" data-val="3" onclick="setVal('s01_ptc_vi_tri',3)">Cả 2 bên</button>
+            </div>
+            <input type="hidden" id="s01_ptc_vi_tri" value="0">
+            <input type="hidden" id="s06_ptc_loai" value="2">
+          </div>
+          <div id="grp_ptc_trai" class="grid2" style="margin-top:8px;">
+            <div class="field">
+              <label>Rộng phào trái</label>
+              <div class="input-wrap"><input id="s02_ptc_rong_trai" type="number" step="1" min="0"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label>Cao phào trái (0=Bằng cánh)</label>
+              <div class="input-wrap"><input id="s03_ptc_cao_trai" type="number" step="1" min="0"><span class="unit">mm</span></div>
+            </div>
+          </div>
+          <div id="grp_ptc_phai" class="grid2" style="margin-top:8px;">
+            <div class="field">
+              <label>Rộng phào phải</label>
+              <div class="input-wrap"><input id="s04_ptc_rong_phai" type="number" step="1" min="0"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label>Cao phào phải (0=Bằng cánh)</label>
+              <div class="input-wrap"><input id="s05_ptc_cao_phai" type="number" step="1" min="0"><span class="unit">mm</span></div>
+            </div>
+          </div>
+          <div id="hint_ptc" class="hint">Mặt trước bằng mặt cánh. Nhập Cao = 0 để tự động khớp đúng chiều cao cánh.</div>
+        </div>
+      </div>
+
+      <!-- 2. PHAO NOC TU (PHIA TREN - BANG MAT CANH / LUI THUNG) -->
+      <div class="card" id="card_pnoc">
+        <div class="card-hd"><span id="hd_pnoc">2. Phào nóc tủ (Nhôm kính 19×19)</span><span class="sub">Bằng mặt cánh</span></div>
+        <div class="card-bd">
+          <div class="field">
+            <label>Kiểu phào nóc tủ</label>
+            <select id="r01_loai_pthoat">
+              <option value="0">Không lắp phào nóc</option>
+              <option value="2" id="opt_pnoc_2">Phào nóc nhôm kính 19×19 — Bằng mặt cánh</option>
+              <option value="1" id="opt_pnoc_1">Phào nóc nhôm kính 19×19 — Lùi sát thùng</option>
+              <option value="3" id="opt_pnoc_3">Phào nóc gỗ giật cấp / cổ điển (Bằng cánh)</option>
+            </select>
+          </div>
+          <div id="grp_pthoat" class="grid2">
+            <div class="field">
+              <label>Chiều cao phào nóc</label>
+              <div class="input-wrap"><input id="r02_cao_pthoat" type="number" step="1" min="10"><span class="unit">mm</span></div>
+            </div>
+            <div class="field" id="fld_lui_pnoc">
+              <label>Độ lùi (nếu lùi thùng)</label>
+              <div class="input-wrap"><input id="r03_lui_pthoat" type="number" step="1" min="0"><span class="unit">mm</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. PHAO CHAN (PHIA DUOI - CHINH CAO & DO GIAT VAO SO VOI THUNG) -->
+      <div class="card" id="card_pchan">
+        <div class="card-hd"><span id="hd_pchan">3. Phào chân tủ (Nhôm kính 19×19)</span><span class="sub">Chỉnh cao &amp; độ giật</span></div>
+        <div class="card-bd">
+          <div class="field">
+            <label>Loại phào chân</label>
+            <select id="q01_loai_pchan">
+              <option value="0">Không lắp phào (Lộ chân nhựa tăng chỉnh)</option>
+              <option value="1" id="opt_pchan_1">Phào chân nhôm kính hệ 19×19</option>
+              <option value="2" id="opt_pchan_2">Phào chân nhôm / Inox phẳng</option>
+              <option value="3" id="opt_pchan_3">Phào chân nhựa PVC</option>
+            </select>
+          </div>
+          <div id="grp_pchan">
+            <div class="grid2" style="margin-bottom:8px;">
+              <div class="field">
+                <label>Chiều cao phào (0=Bằng chân)</label>
+                <div class="input-wrap"><input id="q04_cao_pchan" type="number" step="1" min="0"><span class="unit">mm</span></div>
+              </div>
+              <div class="field">
+                <label>Giật vào so với thùng</label>
+                <div class="input-wrap"><input id="q02_lui_pchan" type="number" step="1" min="0"><span class="unit">mm</span></div>
+              </div>
+            </div>
+            <div class="field" id="fld_day_pchan">
+              <label>Độ dày phào chân</label>
+              <div class="input-wrap"><input id="q03_day_pchan" type="number" step="1" min="5"><span class="unit">mm</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. MAU KINH RIENG CHO PHAO NHOM HE 19x19 (CHI HIEN KHI O HE CANH KINH KHUNG NHOM) -->
+      <div class="card" id="card_phao_nk19">
+        <div class="card-hd"><span>4. Trừ kính &amp; Màu kính Phào 19×19</span><span class="sub">Chuẩn BOM kính</span></div>
+        <div class="card-bd">
+          <div class="field">
+            <label>Trừ kính tổng mỗi chiều cho Phào bản mỏng 19×19 (KT kính = KT phào − trừ)</label>
+            <div class="input-wrap"><input id="s08_tru_kinh_phao19" type="number" step="0.5" min="0" max="30" value="3"><span class="unit">mm</span></div>
+          </div>
+          <div class="field">
+            <label>Chế độ kính trên phào 19×19</label>
+            <select id="s07_phao_mau_kinh">
+              <option value="0">Đồng bộ màu &amp; kiểu kính của cánh</option>
+              <option value="1">Kính sơn màu kín riêng (Che tường / chân tủ)</option>
+              <option value="2">Kính trong màu khói riêng (45%)</option>
+            </select>
+          </div>
+          <div class="field hidden" id="fld_mau_kinh_phao">
+            <label>Màu kính riêng cho Phào 19×19</label>
+            <div class="swatch-row" data-target="c05_mau_kinh_phao">
+              <button type="button" class="swatch" style="background:#AF1C1C" title="Đỏ vang" onclick="pickColor('c05_mau_kinh_phao','#AF1C1C')"></button>
+              <button type="button" class="swatch" style="background:#EFECE4" title="Trắng kem" onclick="pickColor('c05_mau_kinh_phao','#EFECE4')"></button>
+              <button type="button" class="swatch" style="background:#8B929A" title="Ghi sáng" onclick="pickColor('c05_mau_kinh_phao','#8B929A')"></button>
+              <button type="button" class="swatch" style="background:#1C1F24" title="Đen bóng" onclick="pickColor('c05_mau_kinh_phao','#1C1F24')"></button>
+              <button type="button" class="swatch" style="background:#1E5B63" title="Xanh cổ vịt" onclick="pickColor('c05_mau_kinh_phao','#1E5B63')"></button>
+              <button type="button" class="swatch" style="background:#41555F" title="Xám khói" onclick="pickColor('c05_mau_kinh_phao','#41555F')"></button>
+              <button type="button" class="swatch" style="background:#6B4E37" title="Nâu trà" onclick="pickColor('c05_mau_kinh_phao','#6B4E37')"></button>
+              <input id="c05_mau_kinh_phao" class="color-pick" type="color" value="#AF1C1C">
+              <span class="hex-tag" id="hex_c05">#AF1C1C</span>
+            </div>
+          </div>
+          <div class="hint">Màu khung nhôm phào 19×19 chỉnh tại Tab 2 → mục <b>Màu sắc Hệ Nhôm &amp; Kính</b>.</div>
+        </div>
+      </div>
+
+      <!-- 5. OP HOI & OP LUNG TICH HOP VAO TU (OP KINH / KHUNG NHOM KINH BAN 53 / 20x20 / GO) -->
+      <div class="card" id="card_op_tich_hop">
+        <div class="card-hd"><span>5. Ốp hồi &amp; Ốp lưng tích hợp tủ</span><span class="sub">Kính / Nhôm 53</span></div>
+        <div class="card-bd">
+          <div class="field">
+            <label>Ốp hồi tủ (Áp sát hồi trái / hồi phải)</label>
+            <div class="seg" id="seg_op_hoi">
+              <button type="button" data-val="0" onclick="setVal('t01_op_hoi',0)">Không</button>
+              <button type="button" data-val="1" onclick="setVal('t01_op_hoi',1)">Hồi trái</button>
+              <button type="button" data-val="2" onclick="setVal('t01_op_hoi',2)">Hồi phải</button>
+              <button type="button" data-val="3" onclick="setVal('t01_op_hoi',3)">Cả 2 hồi</button>
+            </div>
+            <input type="hidden" id="t01_op_hoi" value="0">
+          </div>
+
+          <div class="field" style="margin-top:8px;">
+            <label>Ốp lưng / hậu tủ (VD: Đảo bếp hở lưng)</label>
+            <div class="seg" id="seg_op_lung">
+              <button type="button" data-val="0" onclick="setVal('t02_op_lung',0)">Không ốp lưng</button>
+              <button type="button" data-val="1" onclick="setVal('t02_op_lung',1)">Bật ốp lưng tủ</button>
+            </div>
+            <input type="hidden" id="t02_op_lung" value="0">
+          </div>
+
+          <div id="grp_op_tich_hop" class="hidden" style="margin-top:8px;">
+            <div class="field">
+              <label>Loại tấm ốp tích hợp</label>
+              <select id="t03_op_loai">
+                <option value="1">1. Ốp kính cường lực / kính sơn màu (Dán trực tiếp)</option>
+                <option value="2">2. Ốp khung nhôm kính bản 53mm (Tràn viền / Tùy chỉnh viền)</option>
+                <option value="3">3. Ốp khung nhôm kính bản 20×20mm (Bo viền)</option>
+                <option value="4">4. Ốp gỗ / ván đồng màu cánh</option>
+              </select>
+            </div>
+
+            <div class="grid2">
+              <div class="field" id="fld_op_phu_chan">
+                <label>Chiều cao phủ ốp</label>
+                <select id="t04_op_phu_chan">
+                  <option value="1">Phủ kịch sàn (Z = 0)</option>
+                  <option value="0">Bằng thân thùng (Từ đáy chân)</option>
+                </select>
+              </div>
+              <div class="field" id="fld_op_phu_canh">
+                <label>Chiều sâu phủ ốp hồi</label>
+                <select id="t05_op_phu_canh">
+                  <option value="1">Phủ bằng mặt cánh</option>
+                  <option value="0">Bằng mặt thùng</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid2" id="grp_op_kinh_dim" style="margin-top:8px;">
+              <div class="field">
+                <label>Độ dày kính ốp</label>
+                <div class="input-wrap"><input id="t06_op_day_kinh" type="number" step="1" min="3" max="19" value="5"><span class="unit">mm</span></div>
+              </div>
+              <div class="field" id="fld_op_vat_kinh">
+                <label>Vát cạnh kính (0=Vuông)</label>
+                <div class="input-wrap"><input id="t07_op_vat_kinh" type="number" step="0.5" min="0" max="5" value="2"><span class="unit">mm</span></div>
+              </div>
+              <div class="field hidden" id="fld_op_vien_53">
+                <label>Độ dày viền bo kính</label>
+                <div class="input-wrap"><input id="t08_op_vien_53" type="number" step="0.5" min="0" max="25" value="2"><span class="unit">mm</span></div>
+              </div>
+            </div>
+
+            <div id="grp_op_mau_wrap" style="margin-top:8px;">
+              <div class="field">
+                <label>Màu sắc tấm ốp kính / khung nhôm</label>
+                <select id="t09_op_dong_mau">
+                  <option value="1">Đồng bộ màu khung &amp; kính của cánh</option>
+                  <option value="0">Tùy chỉnh màu ốp riêng</option>
+                </select>
+              </div>
+              <div id="grp_op_mau_rieng" class="hidden" style="margin-top:6px;">
+                <div class="field">
+                  <label>Loại kính ốp riêng</label>
+                  <select id="t12_op_kieu_kinh">
+                    <option value="1">Kính sơn màu kín (100%)</option>
+                    <option value="2">Kính trong suốt (30%)</option>
+                    <option value="3">Kính khói / trà (48%)</option>
+                    <option value="4">Kính mờ phun cát (78%)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Màu kính ốp riêng</label>
+                  <div class="swatch-row" data-target="t10_op_mau_kinh">
+                    <button type="button" class="swatch" style="background:#AF1C1C" title="Đỏ vang" onclick="pickColor('t10_op_mau_kinh','#AF1C1C')"></button>
+                    <button type="button" class="swatch" style="background:#EFECE4" title="Trắng kem" onclick="pickColor('t10_op_mau_kinh','#EFECE4')"></button>
+                    <button type="button" class="swatch" style="background:#8B929A" title="Ghi sáng" onclick="pickColor('t10_op_mau_kinh','#8B929A')"></button>
+                    <button type="button" class="swatch" style="background:#1C1F24" title="Đen bóng" onclick="pickColor('t10_op_mau_kinh','#1C1F24')"></button>
+                    <button type="button" class="swatch" style="background:#1E5B63" title="Xanh cổ vịt" onclick="pickColor('t10_op_mau_kinh','#1E5B63')"></button>
+                    <button type="button" class="swatch" style="background:#41555F" title="Xám khói" onclick="pickColor('t10_op_mau_kinh','#41555F')"></button>
+                    <input id="t10_op_mau_kinh" class="color-pick" type="color" value="#AF1C1C">
+                    <span class="hex-tag" id="hex_t10">#AF1C1C</span>
+                  </div>
+                </div>
+                <div class="field" id="fld_op_mau_nhom_rieng">
+                  <label>Màu khung nhôm ốp riêng</label>
+                  <div class="swatch-row" data-target="t11_op_mau_nhom">
+                    <button type="button" class="swatch" style="background:#232528" title="Đen mờ" onclick="pickColor('t11_op_mau_nhom','#232528')"></button>
+                    <button type="button" class="swatch" style="background:#4B5056" title="Xám ghi" onclick="pickColor('t11_op_mau_nhom','#4B5056')"></button>
+                    <button type="button" class="swatch" style="background:#C8B08A" title="Champagne" onclick="pickColor('t11_op_mau_nhom','#C8B08A')"></button>
+                    <button type="button" class="swatch" style="background:#B8C0C8" title="Bạc Inox" onclick="pickColor('t11_op_mau_nhom','#B8C0C8')"></button>
+                    <button type="button" class="swatch" style="background:#EBECEE" title="Trắng sứ" onclick="pickColor('t11_op_mau_nhom','#EBECEE')"></button>
+                    <input id="t11_op_mau_nhom" class="color-pick" type="color" value="#232528">
+                    <span class="hex-tag" id="hex_t11">#232528</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="hint" id="lbl_op_tich_hop_info">Ốp kính 5mm vát 2mm 4 cạnh, áp sát mặt ngoài hồi tủ.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd"><span>Thông số tính toán nhanh (CNC)</span></div>
+        <div class="card-bd" id="quickSpec" style="font-size:11.5px; line-height:1.6; color:#cfd8e6;">
+          —
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIVE SUMMARY STRIP -->
+  <div class="spec-strip">
+    <span>Cánh: <b id="sum_door">398×663</b></span>
+    <span>Thùng sâu: <b id="sum_depth">577</b></span>
+    <span>Bản lề: <b id="sum_hinge">2/cánh</b></span>
+  </div>
+
+  <!-- BOTTOM ACTION BAR -->
+  <div class="footer">
+    <button class="btn-main" onclick="applyAll()">✓ Cập nhật</button>
+    <button class="btn-door" id="btnDoorToggle" onclick="toggleDoor()">Mở cửa 90°</button>
+  </div>
+</div>
+
+<!-- GITHUB AUTO-UPDATE MODAL -->
+<div id="updateModal" class="modal-bg hidden" onclick="if(event.target===this) closeUpdateModal()">
+  <div class="modal-box">
+    <div class="modal-hd">
+      <span>↻ Cập nhật Online từ GitHub</span>
+      <button type="button" class="modal-close" onclick="closeUpdateModal()">×</button>
+    </div>
+    <div class="modal-bd">
+      <div class="field">
+        <label>GitHub Repo (VD: <b>buivietnam2002-ctrl/nb-kitchen-sketchup</b>)</label>
+        <div class="input-wrap"><input id="upd_repo" class="no-unit" type="text" placeholder="buivietnam2002-ctrl/nb-kitchen-sketchup"></div>
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label>Nhánh (Branch)</label>
+          <div class="input-wrap"><input id="upd_branch" class="no-unit" type="text" value="main"></div>
+        </div>
+        <div class="field">
+          <label>Token (Nếu repo Private)</label>
+          <div class="input-wrap"><input id="upd_token" class="no-unit" type="password" placeholder="Để trống nếu Public"></div>
+        </div>
+      </div>
+      <label class="chk-row">
+        <input id="upd_auto" type="checkbox" checked>
+        <span>Tự kiểm tra bản mới mỗi khi mở SketchUp</span>
+      </label>
+
+      <div id="updStatusBox" class="upd-box">
+        Phiên bản hiện tại: <b id="updCurVer">V47.0</b><br>
+        Nhập địa chỉ GitHub Repo rồi bấm <b>Kiểm tra ngay</b>.
+      </div>
+
+      <div class="upd-actions">
+        <button type="button" class="btn-check" onclick="saveAndCheckUpdate()">🔍 Kiểm tra ngay</button>
+        <button type="button" class="btn-install" id="btnRunUpdate" onclick="runGithubUpdate()" disabled>⬇ Cập nhật ngay</button>
+      </div>
+      <div class="path-note" id="updPathNote">Thư mục lưu: —</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const KEYS = [
+    "a01_ten_module","a02_he_tu","lenx","leny","lenz","m01_cao_chan","m02_day_van",
+    "m03_ket_cau","m04_so_xa","m05_so_dot","m06_rong_xa","m07_huong_xa","m08_bo_day_treo","m09_huong_xa_day","m10_cao_xa_day","m11_lo_lien_ket",
+    "n01_loai_canh","n02_tay_nam","n03_chieu_tay","n04_mau_kinh","n05_day_kinh",
+    "n06_kieu_mo","n07_mo_cua","n08_bl_hien","n09_bl_mep","n10_nk_t1","n11_nk_t2",
+    "n12_nk_t3","n13_pk_hang","n14_pk_loai","n15_pk_dong","n16_cao_cj","n17_loai_tay_cnc",
+    "n18_tay_ck20","n19_kieu_tay_vuong_20","n20_kieu_kinh","n21_kinh_alpha","n22_vien_kinh","n23_rong_khung_bv","n24_day_khung_bv","n25_tru_kinh_20","n26_tay_nang","n27_blum_luc","n28_ty_le_hf","n29_goc_lat",
+    "c01_mau_nhom_khung","c02_mau_nhom_tay","c03_mau_nhom_phao",
+    "c04_mau_kinh_canh","c05_mau_kinh_phao","c06_mau_go_canh",
+    "c07_tay_dong_mau","c08_phao_dong_mau",
+    "w01_hang_go","w02_be_mat_go","w03_cot_van","w04_ma_mau_go","w05_bien_dang","w06_huong_soc","w07_tay_go",
+    "o01_khau_xa","o02_khau_hoi_cao","o03_khau_hoi_sau","o04_khau_nk_cao","o05_khau_nk_sau","o06_khe_nk_vat",
+    "p01_khe_tren","p02_khe_trai","p03_khe_phai","p04_khe_duoi","p05_khe_giua",
+    "q01_loai_pchan","q02_lui_pchan","q03_day_pchan","q04_cao_pchan",
+    "r01_loai_pthoat","r02_cao_pthoat","r03_lui_pthoat",
+    "s01_ptc_vi_tri","s02_ptc_rong_trai","s03_ptc_cao_trai","s04_ptc_rong_phai","s05_ptc_cao_phai","s06_ptc_loai","s07_phao_mau_kinh","s08_tru_kinh_phao19",
+    "t01_op_hoi","t02_op_lung","t03_op_loai","t04_op_phu_chan","t05_op_phu_canh","t06_op_day_kinh","t07_op_vat_kinh","t08_op_vien_53","t09_op_dong_mau","t10_op_mau_kinh","t11_op_mau_nhom","t12_op_kieu_kinh",
+    "k01_khoet_lo",
+    "u01_loai_mod","u02_goc_kieu","u03_goc_sau_x","u04_goc_sau_y","u05_goc_huong",
+    "u06_tb_kieu","u07_tb_cao_duoi","u08_tb_cao_1","u09_tb_cao_2","u10_tb_thoang_hau",
+    "u11_ruou_kieu","u12_ruou_cao_duoi","u13_ruou_cao_o","u14_ruou_so_dot","u15_ruou_led","u16_ruou_loai_dot",
+    "u17_goc_rong_canh","u18_goc_banle","u19_goc_phao","u20_goc_rong_phao","u21_goc_canh_pk",
+    "u22_tb_mo_duoi","u23_tb_tay_duoi","u24_tb_chieu_duoi","u25_tb_mo_tren","u26_tb_tay_tren","u27_tb_chieu_tren","u28_vat_so_canh","u29_vat_thu_canh","u30_treo_kieu","u31_treo_cach_noc","u32_treo_cach_hoi","u33_treo_rong","u34_treo_cao","u35_treo_hinh","u36_tb_tay_nang","u37_tb_blum_luc","u38_tb_ty_le_hf","u39_tb_goc_lat"
+  ];
+  const STR_KEYS = new Set([
+    "a01_ten_module",
+    "c01_mau_nhom_khung","c02_mau_nhom_tay","c03_mau_nhom_phao",
+    "c04_mau_kinh_canh","c05_mau_kinh_phao","c06_mau_go_canh",
+    "w01_hang_go","w02_be_mat_go","w03_cot_van","w04_ma_mau_go","w05_bien_dang","w07_tay_go",
+    "t10_op_mau_kinh","t11_op_mau_nhom","k01_khoet_lo"
+  ]);
+
+  // DU LIEU HE CANH GO CONG NGHIEP CHUAN TU CAD 2D NB (AN CUONG / LIVAS / ALD)
+  const WOOD_CATALOG = {
+    ancuong: {
+      name: "An Cường",
+      surfaces: [
+        {
+          id: "acrylic", name: "Acrylic No Line (Bóng / Mờ)",
+          cores: [["mdf_xanh","MDF lõi xanh chống ẩm"],["hdf","HDF chống ẩm"],["pvc","Nhựa PVC / Picomat"]],
+          codes: [
+            ["PARC 01","Trắng bóng","#F7F7F5"],["PARC 02","Trắng kem","#EFECE4"],["PARC 03","Kem sữa","#E6DEC8"],
+            ["PARC 08","Ghi sáng","#B8BDC2"],["PARC 09","Ghi đậm","#6E747A"],["PARC 11","Đen bóng","#1D2024"],
+            ["PARC 18","Cổ vịt","#1F5B63"],["PARC 26","Cashmere","#D5C9B8"],["EARC 01","Trắng mờ","#F3F2EE"]
+          ]
+        },
+        {
+          id: "laminate_lk", name: "Laminate Kingdom (LK)",
+          cores: [["mdf_xanh","MDF lõi xanh chống ẩm"],["hdf","HDF chống ẩm"],["plywood","Plywood"],["pvc","Nhựa PVC / Picomat"]],
+          codes: [
+            ["LK 4570 A","Sồi sáng","#D6BE9B"],["LK 1044 T","Óc chó trầm","#6A4B38"],["LK 3012 T","Vân gỗ ấm","#B88B63"],
+            ["LK 4401 A","Xi măng","#8D9194"],["LK 101 A","Trắng mịn","#F2F1ED"],["LK 204 A","Xám đá","#5D6268"]
+          ]
+        },
+        {
+          id: "laminate_ll", name: "Lacquered Laminate (LL — Chuyên 3D & LL 1D)",
+          cores: [["mdf_xanh","MDF lõi xanh chống ẩm"],["hdf","HDF chống ẩm"]],
+          codes: [
+            ["LL 01","Trắng mờ","#F1EFEA"],["LL 02","Cashmere","#DFD6C7"],["LL 03","Be cát","#D4C5B0"],
+            ["LL 05","Ghi sáng","#B4B8BC"],["LL 07","Xám chì","#5B6066"],["LL 08","Đen mờ","#25282C"],
+            ["LL 10","Xanh rêu","#4D5F54"],["LL 12","Cổ vịt mờ","#274F56"],["LL 14","Navy mờ","#2A394D"]
+          ]
+        },
+        {
+          id: "melamine", name: "Melamine An Cường (MS / MFC)",
+          cores: [["mdf_xanh","MDF lõi xanh chống ẩm"],["mfc_xanh","MFC lõi xanh"],["hdf","HDF chống ẩm"],["pvc","Nhựa PVC"]],
+          codes: [
+            ["MS 101 SH","Trắng sần","#F3F2EE"],["MS 104 SH","Trắng kem","#EAE5DA"],["MS 388 EV","Sồi vàng","#CFA97E"],
+            ["MS 442 EV","Óc chó","#74533D"],["MS 201 RL","Ghi sáng","#B5B9BD"],["MS 230 RL","Ghi đậm","#62676D"],
+            ["MS 416 EV","Tần bì","#D9C4A7"]
+          ]
+        }
+      ]
+    },
+    livas: {
+      name: "LIVAS",
+      surfaces: [
+        {
+          id: "acrylic", name: "Acrylic LIVAS (LV — No Line)",
+          cores: [["mdf_xanh","MDF lõi xanh chống ẩm"],["hdf","HDF chống ẩm"],["pvc","Nhựa PVC / Picomat"]],
+          codes: [
+            ["LV 01","Trắng tuyết","#F7F7F5"],["LV 02","Kem sữa","#ECE6D8"],["LV 12","Cashmere","#D8CDBE"],
+            ["LV 38","Ghi sáng","#B2B8BE"],["LV 69","Ghi đậm","#5E646B"],["LV 88","Đen bóng","#1E2125"],
+            ["LV 45","Xanh ngọc","#3B6E73"]
+          ]
+        },
+        {
+          id: "petg", name: "PET-G Super Matte (Siêu mờ chống vân tay)",
+          cores: [["mdf_xanh","MDF lõi xanh chống ẩm"],["hdf","HDF chống ẩm"],["pvc","Nhựa PVC"]],
+          codes: [
+            ["PET 01","Trắng mờ","#F2F0EC"],["PET 05","Cashmere","#DDD3C4"],["PET 11","Ghi nhạt","#AEB3B8"],
+            ["PET 16","Xám đậm","#4D5258"],["PET 20","Xanh rêu","#47594F"],["PET 22","Đen mờ","#22252A"]
+          ]
+        },
+        {
+          id: "laminate", name: "Laminate LIVAS",
+          cores: [["mdf_xanh","MDF lõi xanh chống ẩm"],["hdf","HDF chống ẩm"],["pvc","Nhựa PVC"]],
+          codes: [
+            ["LV-L01","Sồi TN","#D4BA96"],["LV-L12","Óc chó Mỹ","#694A37"],["LV-L25","Bê tông","#888C90"],
+            ["LV-L30","Trắng mờ","#EFECE6"]
+          ]
+        },
+        {
+          id: "melamine", name: "Melamine LIVAS",
+          cores: [["mdf_xanh","MDF lõi xanh chống ẩm"],["hdf","HDF chống ẩm"],["pvc","Nhựa PVC"]],
+          codes: [
+            ["LV-M01","Trắng mịn","#F2F1ED"],["LV-M18","Sồi sáng","#D6C0A2"],["LV-M45","Óc chó","#70513D"],
+            ["LV-M60","Ghi xám","#858B91"]
+          ]
+        }
+      ]
+    },
+    ald: {
+      name: "ALD",
+      surfaces: [
+        {
+          id: "acrylic", name: "Acrylic ALD (AC — No Line)",
+          cores: [["mdf_xanh","MDF lõi xanh chống ẩm"],["hdf","HDF chống ẩm"],["pvc","Nhựa PVC / Picomat"]],
+          codes: [
+            ["AC 01","Trắng bóng","#F7F7F5"],["AC 05","Trắng kem","#EEE8DA"],["AC 12","Cashmere","#D9CEBE"],
+            ["AC 18","Ghi sáng","#B6BBC0"],["AC 30","Ghi đậm","#61676E"],["AC 45","Đen bóng","#1D2024"],
+            ["AC 52","Cổ vịt","#225860"]
+          ]
+        },
+        {
+          id: "laminate", name: "Laminate ALD",
+          cores: [["mdf_xanh","MDF lõi xanh chống ẩm"],["hdf","HDF chống ẩm"],["pvc","Nhựa PVC"]],
+          codes: [
+            ["ALD-L01","Sồi vàng","#CFAF85"],["ALD-L10","Óc chó đậm","#634634"],["ALD-L22","Xám vải","#909498"],
+            ["ALD-L35","Trắng kem","#ECE7DD"]
+          ]
+        },
+        {
+          id: "melamine", name: "Melamine ALD",
+          cores: [["mdf_xanh","MDF lõi xanh chống ẩm"],["hdf","HDF chống ẩm"],["pvc","Nhựa PVC"]],
+          codes: [
+            ["ALD-M01","Trắng sần","#F3F2EE"],["ALD-M15","Sồi sáng","#D8C2A4"],["ALD-M32","Óc chó","#72533E"],
+            ["ALD-M48","Ghi trung","#80868C"]
+          ]
+        }
+      ]
+    }
+  };
+  const el = id => document.getElementById(id);
+  let hasSelection = false;
+
+  function openTab(tabId) {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tabId));
+    document.querySelectorAll(".tab-pane").forEach(p => p.classList.toggle("active", p.id === tabId));
+  }
+
+  function setStatus(txt, ok = true) {
+    el("statusTxt").textContent = txt;
+    el("statusDot").classList.toggle("off", !ok);
+  }
+
+  function setVal(id, val) {
+    el(id).value = val;
+    syncVisualControls();
+    applyAll();
+  }
+
+  function selectGlassSys(val) {
+    const prev = Number(el("n01_loai_canh").value);
+    el("n01_loai_canh").value = val;
+    if (prev !== val) {
+      if (val === 4) el("n22_vien_kinh").value = 2;
+      else if (val === 3) { el("n22_vien_kinh").value = 5; if (Number(el("n25_tru_kinh_20").value) <= 0) el("n25_tru_kinh_20").value = 6; }
+      else if (val === 8) { el("n22_vien_kinh").value = 10; }
+    }
+    syncVisualControls();
+    applyAll();
+  }
+
+  function setDoorSys(sys) {
+    const cur = Number(el("n01_loai_canh").value);
+    if (sys === "nk") {
+      if (cur !== 3 && cur !== 4 && cur !== 8) {
+        el("n01_loai_canh").value = 4;
+        el("n22_vien_kinh").value = 2;
+      }
+      if (Number(el("n02_tay_nam").value) === 2) el("n02_tay_nam").value = 3;
+    } else if (sys === "gcn") {
+      if (cur !== 1 && cur !== 2) el("n01_loai_canh").value = (el("w07_tay_go").value === "bevel_k") ? 2 : 1;
+      const tn = Number(el("n02_tay_nam").value);
+      if (tn === 3 || tn === 4 || tn === 6) el("n02_tay_nam").value = 2;
+    } else if (sys === "gtn") {
+      if (cur !== 5 && cur !== 6 && cur !== 7) el("n01_loai_canh").value = 5;
+      const tn = Number(el("n02_tay_nam").value);
+      if (tn === 3 || tn === 4 || tn === 6 || tn === 1) el("n02_tay_nam").value = 5;
+    } else {
+      el("n01_loai_canh").value = 0;
+    }
+    syncVisualControls();
+    applyAll();
+  }
+
+  function pickColor(id, hex) {
+    el(id).value = hex;
+    syncVisualControls();
+    applyAll();
+  }
+
+  function onKieuKinhChange() {
+    const kk = Number(el("n20_kieu_kinh").value) || 1;
+    const defaultAlpha = {1: 100, 2: 30, 3: 48, 4: 78};
+    el("n21_kinh_alpha").value = defaultAlpha[kk] || 100;
+    el("n04_mau_kinh").value = (kk === 1) ? 1 : 2;
+    if (kk === 2 && el("c04_mau_kinh_canh").value.toUpperCase() === "#AF1C1C") el("c04_mau_kinh_canh").value = "#A5D4D9";
+    if (kk === 3 && el("c04_mau_kinh_canh").value.toUpperCase() === "#AF1C1C") el("c04_mau_kinh_canh").value = "#41555F";
+    if (kk === 4 && el("c04_mau_kinh_canh").value.toUpperCase() === "#AF1C1C") el("c04_mau_kinh_canh").value = "#EFECE4";
+    syncVisualControls();
+    applyAll();
+  }
+
+  function renderWoodCatalogUI(keepValues = true) {
+    const brandId = WOOD_CATALOG[el("w01_hang_go").value] ? el("w01_hang_go").value : "ancuong";
+    el("w01_hang_go").value = brandId;
+    const brand = WOOD_CATALOG[brandId];
+
+    // 1. Populate surfaces for selected brand
+    const surfSel = el("w02_be_mat_go");
+    const prevSurf = keepValues ? surfSel.value : "";
+    surfSel.innerHTML = brand.surfaces.map(s => `<option value="${s.id}">${s.name}</option>`).join("");
+    const activeSurf = brand.surfaces.find(s => s.id === prevSurf) || brand.surfaces[0];
+    surfSel.value = activeSurf.id;
+
+    // 2. Populate cores for selected surface
+    const coreSel = el("w03_cot_van");
+    const prevCore = keepValues ? coreSel.value : "";
+    coreSel.innerHTML = activeSurf.cores.map(([cid, clbl]) => `<option value="${cid}">${clbl}</option>`).join("");
+    coreSel.value = activeSurf.cores.some(([cid]) => cid === prevCore) ? prevCore : activeSurf.cores[0][0];
+
+    // 3. Render color code chips for selected brand + surface
+    const curCode = (el("w04_ma_mau_go").value || "").trim().toUpperCase();
+    const box = el("box_wood_codes");
+    box.innerHTML = activeSurf.codes.map(([code, lbl, hex]) => {
+      const act = (code.toUpperCase() === curCode) ? " active" : "";
+      return `<button type="button" class="code-chip${act}" onclick="pickWoodCode('${code}','${hex}')" title="${code} — ${lbl}"><span class="code-dot" style="background:${hex}"></span>${code}</button>`;
+    }).join("");
+    el("sub_mau_go").textContent = brand.name + " • " + activeSurf.id.replace("_", " ").toUpperCase();
+  }
+
+  function setWoodBrand(brandId) {
+    el("w01_hang_go").value = brandId;
+    renderWoodCatalogUI(false);
+    const surf = WOOD_CATALOG[brandId].surfaces[0];
+    if (surf && surf.codes.length > 0) {
+      el("w04_ma_mau_go").value = surf.codes[0][0];
+      el("c06_mau_go_canh").value = surf.codes[0][2];
+    }
+    syncVisualControls();
+    applyAll();
+  }
+
+  function onWoodSurfaceChange() {
+    renderWoodCatalogUI(true);
+    const brand = WOOD_CATALOG[el("w01_hang_go").value] || WOOD_CATALOG.ancuong;
+    const surf = brand.surfaces.find(s => s.id === el("w02_be_mat_go").value) || brand.surfaces[0];
+    if (surf && surf.codes.length > 0) {
+      el("w04_ma_mau_go").value = surf.codes[0][0];
+      el("c06_mau_go_canh").value = surf.codes[0][2];
+    }
+    syncVisualControls();
+    applyAll();
+  }
+
+  function pickWoodCode(code, hex) {
+    el("w04_ma_mau_go").value = code;
+    el("c06_mau_go_canh").value = hex;
+    syncVisualControls();
+    applyAll();
+  }
+
+  function onWoodHandleChange() {
+    const wt = el("w07_tay_go").value;
+    el("n01_loai_canh").value = (wt === "bevel_k") ? 2 : 1;
+    syncVisualControls();
+    applyAll();
+  }
+
+  function pickWoodAluColor(hex) {
+    el("c07_tay_dong_mau").value = 0;
+    el("c02_mau_nhom_tay").value = hex;
+    syncVisualControls();
+    applyAll();
+  }
+
+  function switchToAnCuongLL() {
+    el("w01_hang_go").value = "ancuong";
+    renderWoodCatalogUI(false);
+    el("w02_be_mat_go").value = "laminate_ll";
+    onWoodSurfaceChange();
+  }
+
+  function setHeTu(ht) {
+    el("a02_he_tu").value = ht;
+    const lm = Number(el("u01_loai_mod").value) || 1;
+    const gk = Number(el("u02_goc_kieu").value) || 3;
+    if (ht === 1) {
+      el("leny").value = (lm === 2 && gk !== 3) ? 900 : 600;
+      el("m01_cao_chan").value = 100;
+      el("lenz").value = 840; // 740mm chua chan + 100mm chan
+      el("p01_khe_tren").value = 25;
+      if (lm === 3) el("u01_loai_mod").value = 2;
+    } else if (ht === 2) {
+      el("leny").value = (lm === 3 && gk !== 3) ? 650 : 350;
+      el("m01_cao_chan").value = 0;
+      el("lenz").value = 700; // Tu treo mac dinh 700mm
+      el("p01_khe_tren").value = 2;
+      if (lm === 2) el("u01_loai_mod").value = 3;
+      if (Number(el("u21_goc_canh_pk").value) > 2) el("u21_goc_canh_pk").value = 1;
+    } else {
+      el("leny").value = 600;
+      el("m01_cao_chan").value = 100;
+      el("lenz").value = 2160; // 2060mm chua chan + 100mm chan
+      el("p01_khe_tren").value = 2;
+      if (lm === 2 || lm === 3) el("u01_loai_mod").value = 1;
+    }
+    syncVisualControls();
+    applyAll();
+  }
+
+  function setLoaiMod(lm) {
+    el("u01_loai_mod").value = lm;
+    if (lm === 1) {
+      const ht = Number(el("a02_he_tu").value) || 1;
+      el("leny").value = (ht === 2) ? 350 : 600;
+      el("m05_so_dot").value = 0;
+    } else if (lm === 2) {
+      el("a02_he_tu").value = 1;
+      el("m01_cao_chan").value = 100;
+      el("p01_khe_tren").value = 25;
+      el("u03_goc_sau_x").value = 600;
+      el("u04_goc_sau_y").value = 600;
+      el("lenz").value = 840; // 740mm chua chan + 100mm chan
+      el("u02_goc_kieu").value = 3;
+      el("lenx").value = (Number(el("u19_goc_phao").value) > 0) ? 1050 : 1000;
+      el("leny").value = 600;
+      el("u17_goc_rong_canh").value = 400;
+      el("a01_ten_module").value = "Tu Goc Mu Duoi 01";
+    } else if (lm === 3) {
+      el("a02_he_tu").value = 2;
+      el("m01_cao_chan").value = 0;
+      el("p01_khe_tren").value = 2;
+      el("u03_goc_sau_x").value = 350;
+      el("u04_goc_sau_y").value = 350;
+      el("lenz").value = 700; // Tu treo mac dinh 700mm
+      el("u02_goc_kieu").value = 3;
+      el("lenx").value = (Number(el("u19_goc_phao").value) > 0) ? 800 : 750;
+      el("leny").value = 350;
+      el("u17_goc_rong_canh").value = 400;
+      if (Number(el("u21_goc_canh_pk").value) > 2) el("u21_goc_canh_pk").value = 1;
+      el("a01_ten_module").value = "Tu Goc Mu Treo 01";
+    } else if (lm === 4) {
+      onTbKieuChange(false);
+    } else if (lm === 5) {
+      el("a02_he_tu").value = 3;
+      el("lenx").value = 800;
+      el("leny").value = 600;
+      el("lenz").value = 2160; // 2060mm chua chan + 100mm chan
+      el("m01_cao_chan").value = 100;
+      el("p01_khe_tren").value = 2;
+      el("u12_ruou_cao_duoi").value = 740;
+      if (Number(el("n01_loai_canh").value) === 4 || Number(el("n01_loai_canh").value) === 3) {
+        if (Number(el("n20_kieu_kinh").value) === 1) {
+          el("n20_kieu_kinh").value = 3;
+          el("n21_kinh_alpha").value = 42;
+          el("c04_mau_kinh_canh").value = "#41555F";
+        }
+      }
+      el("a01_ten_module").value = "Tu Ruou 01";
+    }
+    syncVisualControls();
+    applyAll();
+  }
+
+  function onGocKieuChange() {
+    const lm = Number(el("u01_loai_mod").value) || 2;
+    const isWall = (lm === 3);
+    const gk = Number(el("u02_goc_kieu").value) || 3;
+    if (gk === 3) {
+      const hasPhao = Number(el("u19_goc_phao").value) > 0;
+      el("lenx").value = isWall ? (hasPhao ? 800 : 750) : (hasPhao ? 1050 : 1000);
+      el("leny").value = isWall ? 350 : 600;
+      el("lenz").value = isWall ? 700 : 840;
+      el("u17_goc_rong_canh").value = 400;
+      if (isWall && Number(el("u21_goc_canh_pk").value) > 2) el("u21_goc_canh_pk").value = 1;
+    } else {
+      el("lenx").value = isWall ? 650 : 900;
+      el("leny").value = isWall ? 650 : 900;
+      el("u03_goc_sau_x").value = isWall ? 350 : 600;
+      el("u04_goc_sau_y").value = isWall ? 350 : 600;
+    }
+    syncVisualControls();
+    applyAll();
+  }
+
+  function onGocPhaoChange() {
+    syncVisualControls();
+    applyAll();
+  }
+
+  function onTbKieuChange(triggerApply = true) {
+    const k = Number(el("u06_tb_kieu").value) || 2;
+    if (k === 4) {
+      el("a02_he_tu").value = 1;
+      el("lenx").value = 600; el("leny").value = 600; el("lenz").value = 840; // Bang cot tu duoi 740+100
+      el("m01_cao_chan").value = 0; el("p01_khe_tren").value = 25;
+      el("a01_ten_module").value = "Khoang May Rua Bat";
+    } else if (k === 3) {
+      el("a02_he_tu").value = 3;
+      el("lenx").value = 950; el("leny").value = 600; el("lenz").value = 2160; // Dong cot tu dung 2060+100
+      el("m01_cao_chan").value = 0; el("p01_khe_tren").value = 2;
+      el("u07_tb_cao_duoi").value = 1800;
+      el("a01_ten_module").value = "Tu Bao Tu Lanh";
+    } else if (k === 1) {
+      el("a02_he_tu").value = 3;
+      el("lenx").value = 600; el("leny").value = 600; el("lenz").value = 2160; // 2060 chua chan + 100 chan
+      el("m01_cao_chan").value = 100; el("p01_khe_tren").value = 2;
+      el("u07_tb_cao_duoi").value = 300; el("u08_tb_cao_1").value = 595; el("u09_tb_cao_2").value = 0;
+      el("a01_ten_module").value = "Tu Cot Lo Nuong";
+    } else {
+      el("a02_he_tu").value = 3;
+      el("lenx").value = 600; el("leny").value = 600; el("lenz").value = 2160; // 2060 chua chan + 100 chan
+      el("m01_cao_chan").value = 100; el("p01_khe_tren").value = 2;
+      el("u07_tb_cao_duoi").value = 300; el("u08_tb_cao_1").value = 595; el("u09_tb_cao_2").value = 385;
+      el("a01_ten_module").value = "Tu Cot Lo Nuong + Vi Song";
+    }
+    if (triggerApply) { syncVisualControls(); applyAll(); }
+  }
+
+  // ---- QUAN LY DANH SACH KHOET LO KY THUAT (GIONG CAD 2D NB) ----
+  function getCutouts() {
+    try {
+      const arr = JSON.parse(el("k01_khoet_lo").value || "[]");
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+
+  function setCutouts(arr, applyNow = true) {
+    el("k01_khoet_lo").value = JSON.stringify(arr);
+    renderCutoutsUI();
+    if (applyNow) applyAll();
+  }
+
+  function addQuickKhau(mode) {
+    const arr = getCutouts();
+    const w = Math.max(30, Number(el("qk_w").value) || 150);
+    const d = Math.max(30, Number(el("qk_d").value) || 150);
+    const dv = Number(el("m02_day_van").value) || 18;
+    const rx = Number(el("lenx").value) || 800;
+    const rz = Number(el("lenz").value) || 840;
+    const ht = Number(el("a02_he_tu").value) || 1;
+    const hc = (ht === 2) ? 0 : (Number(el("m01_cao_chan").value) || 0);
+    const kc = Number(el("m03_ket_cau").value) || 4;
+    const dtrum = (kc >= 4);
+    const wDay = dtrum ? w : Math.max(20, w - dv);
+    const wHau = (kc === 2 || kc === 5 || kc === 7) ? w : Math.max(20, w - dv);
+    const wFullDay = dtrum ? rx : Math.max(40, rx - 2 * dv);
+    const wFullHau = (kc === 2 || kc === 5 || kc === 7) ? rx : Math.max(40, rx - 2 * dv);
+    const hFull = Math.max(120, rz - hc);
+    const sid = "qk_" + mode + "_" + Date.now();
+    if (mode === "tl" || mode === "tr") {
+      const sideVt = (mode === "tl") ? "hoi_trai" : "hoi_phai";
+      arr.push({ vt:"day",  hinh:"notch", goc:mode, w:wDay, h:d, ten:"Khấu cột (Đáy)", sync_id:sid, infill:1 });
+      arr.push({ vt:"noc",  hinh:"notch", goc:mode, w:wDay, h:d, ten:"Khấu cột (Nóc)", sync_id:sid, infill:1 });
+      arr.push({ vt:"hau",  hinh:"notch", goc:mode, w:wHau, h:hFull, ten:"Khấu cột (Hậu)", sync_id:sid, infill:1 });
+      arr.push({ vt:sideVt, hinh:"notch", goc:"tr", w:d, h:hFull, ten:"Khấu cột (" + (mode==="tl"?"Hồi T":"Hồi P") + ")", sync_id:sid, infill:1 });
+    } else if (mode === "beam_full") {
+      arr.push({ vt:"noc",      hinh:"notch", goc:"tl", w:wFullDay, h:d, ten:"Dầm suốt (Nóc)", sync_id:sid, infill:1 });
+      arr.push({ vt:"hau",      hinh:"notch", goc:"tl", w:wFullHau, h:d, ten:"Dầm suốt (Hậu)", sync_id:sid, infill:1 });
+      arr.push({ vt:"hoi_trai", hinh:"notch", goc:"tr", w:d, h:d, ten:"Dầm suốt (Hồi T)", sync_id:sid, infill:1 });
+      arr.push({ vt:"hoi_phai", hinh:"notch", goc:"tr", w:d, h:d, ten:"Dầm suốt (Hồi P)", sync_id:sid, infill:1 });
+    } else if (mode === "bot_full") {
+      arr.push({ vt:"day",      hinh:"notch", goc:"tl", w:wFullDay, h:d, ten:"Gờ dưới suốt (Đáy)", sync_id:sid, infill:1 });
+      arr.push({ vt:"hau",      hinh:"notch", goc:"bl", w:wFullHau, h:d, ten:"Gờ dưới suốt (Hậu)", sync_id:sid, infill:1 });
+      arr.push({ vt:"hoi_trai", hinh:"notch", goc:"br", w:d, h:d, ten:"Gờ dưới suốt (Hồi T)", sync_id:sid, infill:1 });
+      arr.push({ vt:"hoi_phai", hinh:"notch", goc:"br", w:d, h:d, ten:"Gờ dưới suốt (Hồi P)", sync_id:sid, infill:1 });
+    } else {
+      arr.push({ vt:"noc",      hinh:"notch", goc:"tl", w:wDay, h:d, ten:"Khấu né dầm (Nóc)", sync_id:sid, infill:1 });
+      arr.push({ vt:"hau",      hinh:"notch", goc:"tl", w:wHau, h:d, ten:"Khấu né dầm (Hậu)", sync_id:sid, infill:1 });
+      arr.push({ vt:"hoi_trai", hinh:"notch", goc:"tr", w:d, h:d, ten:"Khấu né dầm (Hồi T)", sync_id:sid, infill:1 });
+    }
+    setCutouts(arr, true);
+  }
+
+  function addCutoutPreset(preset) {
+    const arr = getCutouts();
+    const rx = Number(el("lenx").value) || 800;
+    const ry = Number(el("leny").value) || 600;
+    const presets = {
+      hau_nuoc:  { vt:"hau",      hinh:"rect",   x: Math.round(rx/2 - 100), y: 180, w: 200, h: 200, d: 110, ten:"Cap thoat nuoc" },
+      hau_dien:  { vt:"hau",      hinh:"rect",   x: 120, y: 350, w: 100, h: 100, d: 80,  ten:"O dien" },
+      day_thoat: { vt:"day",      hinh:"circle", x: Math.round(rx/2), y: Math.round(ry * 0.62), w: 120, h: 120, d: 110, ten:"Ong thoat chau" },
+      noc_hut:   { vt:"noc",      hinh:"circle", x: Math.round(rx/2), y: Math.round(ry * 0.55), w: 160, h: 160, d: 150, ten:"Ong hut mui" },
+      hoi_trai:  { vt:"hoi_trai", hinh:"circle", x: Math.round(ry * 0.65), y: 200, w: 80, h: 80, d: 60, ten:"Ong cap trai" },
+      hoi_phai:  { vt:"hoi_phai", hinh:"circle", x: Math.round(ry * 0.65), y: 200, w: 80, h: 80, d: 60, ten:"Ong cap phai" }
+    };
+    arr.push(presets[preset] || presets.hau_nuoc);
+    setCutouts(arr, true);
+  }
+
+  function updateCutoutField(idx, field, val) {
+    const arr = getCutouts();
+    if (!arr[idx]) return;
+    arr[idx][field] = (field === "vt" || field === "hinh" || field === "ten") ? val : (Number(val) || 0);
+    el("k01_khoet_lo").value = JSON.stringify(arr);
+    if (field === "hinh" || field === "vt") renderCutoutsUI();
+    scheduleApply(field === "hinh" || field === "vt" ? 0 : 300);
+  }
+
+  function removeCutout(idx) {
+    const arr = getCutouts();
+    arr.splice(idx, 1);
+    setCutouts(arr, true);
+  }
+
+  function renderCutoutsUI() {
+    const arr = getCutouts();
+    const box = el("cutoutList");
+    if (!box) return;
+    el("lbl_hole_cnt").textContent = arr.length + " lỗ";
+    if (arr.length === 0) {
+      box.innerHTML = "";
+      return;
+    }
+    box.innerHTML = arr.map((h, i) => {
+      const isCirc = (h.hinh === "circle");
+      const xl = (h.vt === "hoi_trai" || h.vt === "hoi_phai") ? "Từ trước" : "Từ trái";
+      const yl = (h.vt === "day" || h.vt === "noc") ? "Từ trước" : "Từ đáy";
+      return `<div class="hole-row">
+        <div class="hole-top">
+          <select onchange="updateCutoutField(${i},'vt',this.value)">
+            <option value="hau" ${h.vt==="hau"?"selected":""}>Hậu tủ</option>
+            <option value="day" ${h.vt==="day"?"selected":""}>Đáy tủ</option>
+            <option value="hoi_trai" ${h.vt==="hoi_trai"?"selected":""}>Hồi trái</option>
+            <option value="hoi_phai" ${h.vt==="hoi_phai"?"selected":""}>Hồi phải</option>
+            <option value="noc" ${h.vt==="noc"?"selected":""}>Nóc tủ</option>
+          </select>
+          <select onchange="updateCutoutField(${i},'hinh',this.value)">
+            <option value="rect" ${h.hinh!=="circle"&&h.hinh!=="notch"?"selected":""}>Chữ nhật (W×H)</option>
+            <option value="circle" ${isCirc?"selected":""}>Tròn (ØD)</option>
+            <option value="notch" ${h.hinh==="notch"?"selected":""}>Khuyết góc (Hộp KT)</option>
+          </select>
+          <button type="button" class="hole-del" onclick="removeCutout(${i})" title="Xóa lỗ khoét">×</button>
+        </div>
+        <div class="hole-grid">
+          <div><label>${xl}</label><input type="number" step="5" value="${h.x||0}" oninput="updateCutoutField(${i},'x',this.value)"></div>
+          <div><label>${yl}</label><input type="number" step="5" value="${h.y||0}" oninput="updateCutoutField(${i},'y',this.value)"></div>
+          ${isCirc
+            ? `<div style="grid-column:span 2;"><label>Đường kính Ø (mm)</label><input type="number" step="5" min="15" value="${h.d||100}" oninput="updateCutoutField(${i},'d',this.value)"></div>`
+            : `<div><label>Rộng W</label><input type="number" step="5" min="15" value="${h.w||150}" oninput="updateCutoutField(${i},'w',this.value)"></div>
+               <div><label>Cao/Sâu H</label><input type="number" step="5" min="15" value="${h.h||150}" oninput="updateCutoutField(${i},'h',this.value)"></div>`}
+        </div>
+      </div>`;
+    }).join("");
+  }
+
+  function setMode(mode) {
+    const ht  = Number(el("a02_he_tu").value) || 1;
+    const cur = Number(el("n06_kieu_mo").value);
+    if (mode === "bl" && !(cur === 1 || cur === 2 || cur === 13)) el("n06_kieu_mo").value = 2;
+    if (mode === "nk" && ht !== 2 && !(cur === 12 || cur === 3 || cur === 4)) el("n06_kieu_mo").value = 12;
+    if (mode === "tn" && ht === 2 && !(cur === 8 || cur === 9 || cur === 14)) el("n06_kieu_mo").value = 9;
+    if (mode === "pk" && ![5, 6, 7, 10, 11].includes(cur)) {
+      el("n06_kieu_mo").value = (ht === 2) ? 10 : ((ht === 3) ? 6 : 7);
+      if (ht === 2 && Number(el("n14_pk_loai").value) < 7) el("n14_pk_loai").value = 8;
+      if (ht === 3 && Number(el("n14_pk_loai").value) < 10) el("n14_pk_loai").value = 10;
+      if (ht === 1 && Number(el("n14_pk_loai").value) > 6) el("n14_pk_loai").value = 1;
+    }
+    syncVisualControls();
+    applyAll();
+  }
+
+  function syncVisualControls() {
+    const ht = Number(el("a02_he_tu").value);
+    const lc = Number(el("n01_loai_canh").value);
+    const km = Number(el("n06_kieu_mo").value);
+    const mo = Number(el("n07_mo_cua").value);
+    const dk = Number(el("n05_day_kinh").value) || 5;
+    let tn   = Number(el("n02_tay_nam").value);
+    const rx = Number(el("lenx").value) || 800;
+    const ry = Number(el("leny").value) || 600;
+    const rz = Number(el("lenz").value) || 840;
+    const hc = (ht === 2) ? 0 : (Number(el("m01_cao_chan").value) || 0);
+    const pnocType = Number(el("r01_loai_pthoat").value) || 0;
+    const hp = (pnocType > 0) ? (Number(el("r02_cao_pthoat").value) || 0) : 0;
+
+    const isKinh = (lc === 3 || lc === 4 || lc === 8);
+    const isCk53 = (lc === 4);
+    const isGoCn = (lc === 1 || lc === 2);
+    const isGoTn = (lc === 5 || lc === 6 || lc === 7);
+    const isGo   = (isGoCn || isGoTn);
+    const doorSys = isKinh ? "nk" : (isGoCn ? "gcn" : (isGoTn ? "gtn" : "none"));
+
+    // Normalize legacy values
+    if (pnocType === 4) { el("r01_loai_pthoat").value = 2; }
+    if (Number(el("q01_loai_pchan").value) === 4) { el("q01_loai_pchan").value = 1; }
+    if (isKinh && Number(el("r01_loai_pthoat").value) === 3) { el("r01_loai_pthoat").value = 2; }
+    if (isKinh && Number(el("q01_loai_pchan").value) === 3) { el("q01_loai_pchan").value = 1; }
+
+    // Filter #n02_tay_nam options (no bolt-on protruding handles!)
+    document.querySelectorAll("#n02_tay_nam option").forEach(opt => {
+      const f = opt.dataset.for || "all";
+      const ok = (f === "all") || (f === "ck53" && isCk53) || (f === "wood" && isGoTn);
+      opt.hidden = !ok;
+      opt.disabled = !ok;
+    });
+    if (isCk53 && (tn === 2 || tn === 1)) { el("n02_tay_nam").value = 3; tn = 3; }
+    if (isGoTn && (tn === 3 || tn === 4 || tn === 6 || tn === 1)) { el("n02_tay_nam").value = (lc === 7 ? 2 : 5); tn = Number(el("n02_tay_nam").value); }
+
+    // Render Industrial Wood brand/surface/codes catalog
+    if (isGoCn) {
+      renderWoodCatalogUI(true);
+      document.querySelectorAll("#seg_hang_go button").forEach(b => b.classList.toggle("active", b.dataset.val === el("w01_hang_go").value));
+      document.querySelectorAll("#seg_huong_soc button").forEach(b => b.classList.toggle("active", Number(b.dataset.val) === (Number(el("w06_huong_soc").value) || 1)));
+    }
+
+    const wBrand = el("w01_hang_go").value || "ancuong";
+    const wSurf  = el("w02_be_mat_go").value || "acrylic";
+    const wCore  = el("w03_cot_van").value || "mdf_xanh";
+    const wBd    = el("w05_bien_dang").value || "solid";
+    const wTay   = el("w07_tay_go").value || "bevel_k";
+    const isLL1D = isGoCn && ["j_direct","u_direct","z_direct","uj_direct","uju_direct"].includes(wTay);
+    const isGoCJ = isGoCn && (wTay === "alu_c" || wTay === "alu_j");
+    const isGoBev = (isGoCn && wTay === "bevel_k") || (lc === 7);
+    const isFluted3D = isGoCn && ["3d_3d01","3d_3d02","3d_3d03","3d_3d04","3d_3d05","3d_3d08","3d_3d13"].includes(wBd);
+    const needsLLRec = isGoCn && (wBd.startsWith("3d_") || isLL1D) && !(wBrand === "ancuong" && wSurf === "laminate_ll");
+    const dCanhGo = isGoTn ? 20 : (isGoCn && wBd === "shaker_skd_o" ? 23 : (isLL1D ? 21 : 18));
+
+    // Active state for Level 1 & Level 2 door chips
+    document.querySelectorAll("#seg_he_tu button").forEach(b => b.classList.toggle("active", Number(b.dataset.val) === ht));
+    const lm = Number(el("u01_loai_mod").value) || 1;
+    document.querySelectorAll("#seg_loai_mod button").forEach(b => {
+      const v = Number(b.dataset.val);
+      const showPill = (v === 1) || (v === 2 && ht === 1) || (v === 3 && ht === 2) || (v === 4 && ht !== 2) || (v === 5 && ht === 3);
+      b.classList.toggle("hidden", !showPill);
+      b.classList.toggle("active", v === lm);
+    });
+    const sysTag = (ht === 2) ? "wall" : ((ht === 3) ? "tall" : "base");
+    const optKc6 = el("opt_kc_6");
+    if (optKc6) { optKc6.hidden = !(ht === 1 && lm === 1); optKc6.disabled = !(ht === 1 && lm === 1); }
+    if (!(ht === 1 && lm === 1) && Number(el("m03_ket_cau").value) === 6) el("m03_ket_cau").value = 4;
+
+    const m04Cur = Number(el("m04_so_xa").value);
+    el("card_xa_tren").classList.toggle("hidden", lm === 5 || (lm === 4 && Number(el("u06_tb_kieu").value) === 3));
+    el("grp_xa_dims").classList.toggle("hidden", m04Cur === 0 || m04Cur === 3);
+
+    el("card_mod_goc").classList.toggle("hidden", !(lm === 2 || lm === 3));
+    el("card_mod_tb").classList.toggle("hidden", lm !== 4);
+    el("card_mod_ruou").classList.toggle("hidden", lm !== 5);
+    const isWallCard = (ht === 2 || lm === 3);
+    el("card_treo_tu").classList.toggle("hidden", !isWallCard);
+    if (isWallCard) {
+      el("fld_bo_day_treo").classList.toggle("hidden", lm !== 1);
+      const bd = (lm === 1) ? (Number(el("m08_bo_day_treo").value) || 0) : 0;
+      el("grp_xa_day_treo").classList.toggle("hidden", !(bd === 1 || bd === 2));
+      const tk = Number(el("u30_treo_kieu").value) || 0;
+      el("grp_treo_dims").classList.toggle("hidden", tk === 0);
+      const isHoleCirc = (tk === 2 && Number(el("u35_treo_hinh").value) === 2);
+      el("fld_treo_hinh").classList.toggle("hidden", tk !== 2);
+      el("fld_treo_cao").classList.toggle("hidden", isHoleCirc);
+      el("lbl_treo_rong").textContent = isHoleCirc ? "Đường kính Ø" : "Rộng lỗ";
+    }
+    if (lm === 2 || lm === 3) {
+      const isWallG = (lm === 3);
+      const gk = Number(el("u02_goc_kieu").value) || 3;
+      el("hd_mod_goc").textContent = isWallG ? "Cấu hình Tủ góc treo (Cao 700 · Sâu 350)" : "Cấu hình Tủ góc dưới (Thùng 740 · Sâu 600)";
+      el("grp_goc_l_dims").classList.toggle("hidden", gk === 3);
+      el("grp_goc_mu").classList.toggle("hidden", gk !== 3);
+      el("grp_goc_vat").classList.toggle("hidden", gk !== 2);
+      if (gk === 3) {
+        const phMode = Number(el("u19_goc_phao").value);
+        el("fld_goc_rong_phao").classList.toggle("hidden", phMode === 0);
+        document.querySelectorAll('#u21_goc_canh_pk option[data-base-only="1"]').forEach(opt => {
+          opt.hidden = isWallG;
+          opt.disabled = isWallG;
+        });
+        if (isWallG && Number(el("u21_goc_canh_pk").value) > 2) el("u21_goc_canh_pk").value = 1;
+
+        const dvG   = Number(el("m02_day_van").value) || 18;
+        const rcG   = Math.max(180, Math.min(rx - 200, Number(el("u17_goc_rong_canh").value) || 400));
+        const blG   = Number(el("u18_goc_banle").value) || 1;
+        const blSub = (blG === 1) ? (2 * dvG) : (blG === 2 ? (1.5 * dvG) : dvG);
+        const lotL  = Math.max(120, Math.round(rcG - blSub));
+        const wBit  = Math.max(20, Math.round(rx - 3 * dvG - lotL));
+        const phTxt = (phMode === 0) ? "Không phào" : ((phMode === 2 ? "Phào góc L " : "Phào phẳng ") + (Number(el("u20_goc_rong_phao").value) || 50) + "mm");
+        const pkM   = Number(el("u21_goc_canh_pk").value) || 1;
+        const pkTxt = pkM === 1 ? "Cánh mở bắt Xà góc" : (pkM === 2 ? "Cánh mở bắt Hồi ngoài" : (pkM === 3 ? "Giá góc liên hoàn 4 rổ (Kéo cánh)" : "Giá chiếc lá / Mâm xoay 2 tầng"));
+        el("lbl_goc_info").textContent = `Góc mù: Bịt góc ${wBit}mm + Xà 74mm · Lọt lòng cửa ${lotL}mm · ${phTxt} · ${pkTxt}.`;
+      } else {
+        el("lbl_goc_sx").textContent = "Sâu nhánh trái / phải";
+        el("fld_goc_sy").classList.toggle("hidden", false);
+        el("lbl_goc_info").textContent = (gk === 1)
+          ? ("Góc L 90°: 2 cánh gập vuông góc, ăn khít dãy tủ sâu " + el("u03_goc_sau_x").value + " / " + el("u04_goc_sau_y").value + "mm.")
+          : "Góc vát chéo 45°: mặt cánh chéo nối liền 2 dãy tủ.";
+      }
+    }
+    if (lm === 4) {
+      document.querySelectorAll("#u06_tb_kieu option").forEach(opt => {
+        const ok = (opt.dataset.tbSys === sysTag);
+        opt.hidden = !ok; opt.disabled = !ok;
+      });
+      let tbk = Number(el("u06_tb_kieu").value) || 2;
+      if (ht === 1 && tbk !== 4) { el("u06_tb_kieu").value = 4; tbk = 4; }
+      if (ht === 3 && tbk === 4) { el("u06_tb_kieu").value = 2; tbk = 2; }
+      el("grp_tb_heights").classList.toggle("hidden", tbk === 4);
+      el("lbl_tb_duoi").textContent = (tbk === 3) ? "Cao hốc đặt Tủ lạnh" : "Cao khoang ngăn kéo dưới";
+      el("fld_tb_1").classList.toggle("hidden", tbk === 3 || tbk === 4);
+      el("fld_tb_2").classList.toggle("hidden", tbk !== 2);
+      el("fld_tb_thoang").classList.toggle("hidden", tbk === 4);
+
+      const showBotD = (tbk === 1 || tbk === 2);
+      const showTopD = (tbk === 1 || tbk === 2 || tbk === 3);
+      el("grp_tb_bot_door").classList.toggle("hidden", !showBotD);
+      el("grp_tb_top_door").classList.toggle("hidden", !showTopD);
+      if (showBotD) {
+        const mb = Number(el("u22_tb_mo_duoi").value) || 0;
+        const tbTayB = Number(el("u23_tb_tay_duoi").value) || 0;
+        el("fld_tb_tay_duoi").classList.toggle("hidden", mb === 0 || lc === 0);
+        el("fld_tb_chieu_duoi").classList.toggle("hidden", mb === 0 || mb === 4 || tbTayB === 1 || lc === 0);
+      }
+      if (showTopD) {
+        const mt = Number(el("u25_tb_mo_tren").value) || 0;
+        const tbTayT = Number(el("u26_tb_tay_tren").value) || 0;
+        const isTbBlum = (mt === 4 || mt === 5);
+        const isTbHF   = (mt === 5);
+        const tbTn     = Number(el("u36_tb_tay_nang").value) || 2;
+        el("fld_tb_tay_tren").classList.toggle("hidden", mt === 0 || lc === 0);
+        el("fld_tb_chieu_tren").classList.toggle("hidden", mt === 0 || isTbBlum || tbTayT === 1 || lc === 0);
+        el("grp_tb_blum").classList.toggle("hidden", !(isTbBlum && lc > 0));
+        el("fld_tb_tay_nang").classList.toggle("hidden", isTbHF);
+        el("fld_tb_blum_luc").classList.toggle("hidden", !isTbHF && tbTn === 6);
+        el("fld_tb_ty_le_hf").classList.toggle("hidden", !isTbHF);
+        el("fld_tb_goc_lat").classList.toggle("hidden", !isTbHF && tbTn === 3);
+      }
+    }
+    if (lm === 5) {
+      const rk = Number(el("u11_ruou_kieu").value) || 1;
+      el("fld_ruou_duoi").classList.toggle("hidden", rk === 2);
+      el("fld_ruou_o").classList.toggle("hidden", rk === 3);
+      const rLed = Number(el("u15_ruou_led").value);
+      document.querySelectorAll("#seg_ruou_led button").forEach(b => b.classList.toggle("active", Number(b.dataset.val) === rLed));
+    }
+    document.querySelectorAll("#chips_he_canh .chip").forEach(b => b.classList.toggle("active", b.dataset.sys === doorSys));
+    document.querySelectorAll(".sub-chip").forEach(b => b.classList.toggle("active", Number(b.dataset.val) === lc));
+    document.querySelectorAll("#seg_open button").forEach(b => b.classList.toggle("active", Number(b.dataset.val) === mo));
+
+    el("sub_sys_nk").classList.toggle("hidden", doorSys !== "nk");
+    el("sub_sys_gcn").classList.toggle("hidden", doorSys !== "gcn");
+    el("sub_sys_gtn").classList.toggle("hidden", doorSys !== "gtn");
+    el("fld_huong_soc_3d").classList.toggle("hidden", !isFluted3D);
+    el("lbl_door_sys").textContent = isKinh ? "Cánh kính khung nhôm" : (isGoCn ? ((WOOD_CATALOG[wBrand] ? WOOD_CATALOG[wBrand].name : "An Cường") + " • Gỗ CN") : (isGoTn ? "Gỗ tự nhiên" : "Khoang hở"));
+    el("hd_tay_nam").textContent = isKinh ? "2. Hệ tay nắm & Quy cách kính" : (isGoCn ? "2. Biên dạng tay âm & Tay C/J An Cường" : "2. Biên dạng tay nắm gỗ tự nhiên");
+
+    if (isGoCn) {
+      const bObj = WOOD_CATALOG[wBrand] || WOOD_CATALOG.ancuong;
+      const sObj = bObj.surfaces.find(s => s.id === wSurf) || bObj.surfaces[0];
+      const cObj = sObj.cores.find(([cid]) => cid === wCore) || sObj.cores[0];
+      el("lbl_gcn_spec").textContent = bObj.name + " • " + sObj.name + " • " + cObj[1] + " • Dày " + dCanhGo + "mm.";
+    }
+
+    document.querySelectorAll("#n06_kieu_mo option").forEach(opt => {
+      const ds = (opt.dataset.sys || "all").split(",");
+      const ok = ds.includes("all") || ds.includes(sysTag);
+      opt.hidden = !ok; opt.disabled = !ok;
+    });
+    let kmEff = km;
+    if (ht === 2 && [3, 4, 7, 12].includes(kmEff)) { el("n06_kieu_mo").value = 2; kmEff = 2; }
+    if (ht !== 2 && [8, 9, 10, 11, 14].includes(kmEff)) { el("n06_kieu_mo").value = 2; kmEff = 2; }
+    if (ht === 3 && kmEff === 7) { el("n06_kieu_mo").value = 6; kmEff = 6; }
+
+    document.querySelectorAll("#n14_pk_loai option").forEach(opt => {
+      const ok = (opt.dataset.pkSys === sysTag);
+      opt.hidden = !ok; opt.disabled = !ok;
+    });
+    const curPk = Number(el("n14_pk_loai").value) || 1;
+    if (ht === 1 && curPk > 6) el("n14_pk_loai").value = 1;
+    if (ht === 2 && (curPk < 7 || curPk > 9)) el("n14_pk_loai").value = 8;
+    if (ht === 3 && curPk < 10) el("n14_pk_loai").value = 10;
+
+    el("btn_mode_nk").classList.toggle("hidden", ht === 2);
+    el("btn_mode_tn").classList.toggle("hidden", ht !== 2);
+    el("lbl_mode_sys").textContent = (ht === 2) ? "Tủ treo" : ((ht === 3) ? "Tủ đứng" : "Tủ dưới");
+
+    const mode = [5, 6, 7, 10, 11].includes(kmEff) ? "pk" : ([8, 9, 14].includes(kmEff) ? "tn" : ([12, 3, 4].includes(kmEff) ? "nk" : "bl"));
+    document.querySelectorAll("#seg_mode button").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
+
+    const isStdMod      = (lm === 1);
+    const hasTN         = (lc > 0) && isStdMod && (ht === 2) && [8, 9, 10, 11, 14].includes(kmEff);
+    const isWallHF      = hasTN && (kmEff === 9 || kmEff === 10);
+    const isWallPiston2 = hasTN && (kmEff === 14);
+    const hasBL         = (lc > 0) && (isStdMod ? ([1, 2, 5, 6, 13].includes(kmEff) || hasTN) : (lm === 2 || lm === 3 || lm === 4 || lm === 5));
+    const hasNK         = (lc > 0) && isStdMod && (ht !== 2) && [12, 3, 4, 7].includes(kmEff);
+    const hasPK         = isStdMod && [5, 6, 7, 10, 11].includes(kmEff);
+    const pkNow         = Number(el("n14_pk_loai").value) || 1;
+    const isSingleNK    = hasNK && (kmEff === 12 || (kmEff === 7 && [3, 4, 5].includes(pkNow)));
+
+    el("seg_mode").classList.toggle("hidden", !isStdMod || lc === 0);
+    el("fld_kieu_mo_detail").classList.toggle("hidden", !isStdMod || lc === 0);
+    el("fld_open_angle").classList.toggle("hidden", lc === 0);
+    el("card_tay_nang").classList.toggle("hidden", !hasTN);
+    if (hasTN) {
+      const wTn = Number(el("n26_tay_nang").value) || 2;
+      el("fld_wall_tay_nang").classList.toggle("hidden", isWallHF || isWallPiston2);
+      el("fld_wall_blum_luc").classList.toggle("hidden", isWallPiston2 || (!isWallHF && wTn === 6));
+      el("fld_wall_ty_le_hf").classList.toggle("hidden", !(isWallHF || isWallPiston2));
+      el("fld_wall_goc_lat").classList.toggle("hidden", !isWallHF && !isWallPiston2 && wTn === 3);
+      if (el("pill_tay_nang")) el("pill_tay_nang").textContent = isWallPiston2 ? "Piston 2 tầng" : (isWallHF ? "Blum HF" : "Lật đơn");
+      if (el("lbl_wall_ty_le_hf")) el("lbl_wall_ty_le_hf").textContent = isWallPiston2 ? "Tỷ lệ tầng lật dưới (%)" : "Tỷ lệ cánh dưới HF (%)";
+    }
+
+    el("fld_cao_chan").classList.toggle("hidden", ht === 2);
+    el("card_tay_nam").classList.toggle("hidden", lc === 0);
+    el("card_mau_nhom_kinh").classList.toggle("hidden", !isKinh);
+    el("card_mau_go").classList.toggle("hidden", !isGo);
+    el("fld_ma_mau_gcn").classList.toggle("hidden", !isGoCn);
+    if (isGoTn) el("sub_mau_go").textContent = "Gỗ tự nhiên 20mm";
+    el("card_khe_ho").classList.toggle("hidden", lc === 0);
+    el("grp_kinh").classList.toggle("hidden", !isKinh);
+
+    const tayCk20 = Number(el("n18_tay_ck20").value);
+    const kieuVuong20 = Number(el("n19_kieu_tay_vuong_20").value) || 1;
+    el("fld_tay_nam_chung").classList.toggle("hidden", lc === 3 || lc === 8 || isGoCn);
+    el("fld_tay_go_cn").classList.toggle("hidden", !isGoCn);
+    el("fld_tay_ck20").classList.toggle("hidden", !(lc === 3 || lc === 8));
+    el("fld_kieu_tay_vuong_20").classList.toggle("hidden", !((lc === 3 || lc === 8) && tayCk20 === 1));
+    el("fld_bv_ext_dim").classList.toggle("hidden", lc !== 8);
+    el("fld_tru_kinh_20").classList.toggle("hidden", !(lc === 3 || lc === 8));
+    const isPushOpen = (!isGoCn && !isKinh && tn === 5) || (isGoCn && wTay === "standard") || ((lc === 3 || lc === 8) && tayCk20 === 0) || (isCk53 && tn === 5);
+    el("fld_chieu_tay").classList.toggle("hidden", !(isKinh || (isGoCn && wTay !== "standard")) || hasNK || hasTN || isPushOpen);
+    el("fld_cao_cj").classList.toggle("hidden", !((isCk53 && (tn === 3 || tn === 4)) || isGoCJ));
+    el("fld_mau_cj_go").classList.toggle("hidden", !isGoCJ);
+    el("box_ll_suggest").classList.toggle("hidden", !needsLLRec);
+    el("fld_loai_tay_cnc").classList.toggle("hidden", !(isCk53 && tn === 6));
+    el("card_khau_go").classList.toggle("hidden", !isGo);
+    el("grp_khau_nk").classList.toggle("hidden", !(isGo && hasNK));
+    el("fld_khe_nk_vat").classList.toggle("hidden", !((isGoBev || isLL1D) && hasNK && !isSingleNK));
+    el("card_banle").classList.toggle("hidden", !hasBL);
+    el("fld_bl_mep").classList.toggle("hidden", Number(el("n08_bl_hien").value) === 0);
+    el("card_nk").classList.toggle("hidden", !hasNK);
+    if (el("fld_nk_t2")) el("fld_nk_t2").classList.toggle("hidden", isSingleNK);
+    el("fld_nk_t3").classList.toggle("hidden", !(kmEff === 4 || (kmEff === 7 && pkNow === 2)));
+    if (el("lbl_nk_t1")) el("lbl_nk_t1").textContent = isSingleNK ? "Cao cánh kéo (0=Full)" : "Tầng 1 (dưới)";
+    if (el("sub_card_nk")) el("sub_card_nk").textContent = isSingleNK ? "0 = Full chiều cao" : "0 = Tự chia đều";
+    if (el("hint_nk_single")) el("hint_nk_single").classList.toggle("hidden", !isSingleNK);
+    el("card_pk").classList.toggle("hidden", !hasPK);
+
+    // Color picker & swatch highlights
+    el("fld_mau_tay_rieng").classList.toggle("hidden", Number(el("c07_tay_dong_mau").value) === 1);
+    el("fld_mau_phao_rieng").classList.toggle("hidden", Number(el("c08_phao_dong_mau").value) === 1);
+    const kieuKinh = Number(el("n20_kieu_kinh").value) || 1;
+    el("fld_kinh_alpha").classList.toggle("hidden", kieuKinh === 1);
+    el("lbl_kinh_alpha").textContent = (kieuKinh === 1 ? 100 : (Number(el("n21_kinh_alpha").value) || 48)) + "%";
+    [["c01_mau_nhom_khung","hex_c01"],["c02_mau_nhom_tay","hex_c02"],["c03_mau_nhom_phao","hex_c03"],
+     ["c04_mau_kinh_canh","hex_c04"],["c05_mau_kinh_phao","hex_c05"],["c06_mau_go_canh","hex_c06"],["t10_op_mau_kinh","hex_t10"],["t11_op_mau_nhom","hex_t11"]].forEach(([cid, hid]) => {
+      const hex = (el(cid).value || "").toUpperCase();
+      if (el(hid)) el(hid).textContent = hex;
+      const row = document.querySelector(`.swatch-row[data-target="${cid}"]`);
+      if (row) {
+        row.querySelectorAll(".swatch").forEach(sw => {
+          const m = (sw.getAttribute("onclick") || "").match(/#[0-9A-Fa-f]{6}/);
+          sw.classList.toggle("active", !!(m && m[0].toUpperCase() === hex));
+        });
+      }
+    });
+
+    // TAB 4: System-locked moldings (Aluminum-Glass 19x19 ONLY when isKinh!)
+    const banner = el("phaoSysBanner");
+    if (isKinh) {
+      banner.className = "sys-banner";
+      banner.innerHTML = "✓ Đang dùng <b>Hệ Cánh kính khung nhôm</b> → Áp dụng riêng <b>Phào nhôm kính hệ 19×19</b> cho phào thoát cánh, phào nóc &amp; phào chân.";
+      el("hd_ptc").textContent = "1. Phào thoát cánh (Nhôm kính 19×19)";
+      el("hd_pnoc").textContent = "2. Phào nóc tủ (Nhôm kính 19×19)";
+      el("hd_pchan").textContent = "3. Phào chân tủ (Nhôm kính 19×19)";
+      el("opt_pnoc_2").textContent = "Phào nóc nhôm kính 19×19 — Bằng mặt cánh";
+      el("opt_pnoc_1").textContent = "Phào nóc nhôm kính 19×19 — Lùi sát thùng";
+      el("opt_pnoc_3").hidden = true; el("opt_pnoc_3").disabled = true;
+      el("opt_pchan_1").textContent = "Phào chân nhôm kính hệ 19×19";
+      el("opt_pchan_3").hidden = true; el("opt_pchan_3").disabled = true;
+      el("s06_ptc_loai").value = 2;
+    } else {
+      banner.className = "sys-banner wood";
+      banner.innerHTML = "ℹ Đang dùng <b>" + (isGoTn ? "Cánh gỗ tự nhiên" : (isGoCn ? ("Cánh gỗ CN " + (WOOD_CATALOG[wBrand] ? WOOD_CATALOG[wBrand].name : "")) : "Khoang hở")) + "</b> → Áp dụng hệ Phào gỗ/ván (Phào nhôm 19×19 chỉ mở khi dùng hệ cánh kính).";
+      el("hd_ptc").textContent = "1. Phào thoát cánh (Gỗ / ván đồng màu)";
+      el("hd_pnoc").textContent = "2. Phào nóc tủ (Gỗ / Cổ điển)";
+      el("hd_pchan").textContent = "3. Phào chân tủ (Gỗ / Nhôm / PVC)";
+      el("opt_pnoc_2").textContent = "Phào nóc gỗ phẳng — Bằng mặt cánh";
+      el("opt_pnoc_1").textContent = "Phào nóc gỗ phẳng — Lùi sát thùng";
+      el("opt_pnoc_3").hidden = false; el("opt_pnoc_3").disabled = false;
+      el("opt_pchan_1").textContent = "Phào chân gỗ / ván đồng màu";
+      el("opt_pchan_3").hidden = false; el("opt_pchan_3").disabled = false;
+      el("s06_ptc_loai").value = 1;
+    }
+
+    const ptcVt     = Number(el("s01_ptc_vi_tri").value) || 0;
+    const pnocCur   = Number(el("r01_loai_pthoat").value) || 0;
+    const pchanType = Number(el("q01_loai_pchan").value) || 0;
+    const pmkMode   = Number(el("s07_phao_mau_kinh").value) || 0;
+    document.querySelectorAll("#seg_ptc button").forEach(b => b.classList.toggle("active", Number(b.dataset.val) === ptcVt));
+    el("grp_ptc_trai").classList.toggle("hidden", !(ptcVt === 1 || ptcVt === 3));
+    el("grp_ptc_phai").classList.toggle("hidden", !(ptcVt === 2 || ptcVt === 3));
+    el("hint_ptc").classList.toggle("hidden", ptcVt === 0);
+    el("card_ptc").classList.toggle("hidden", lc === 0);
+    el("card_pnoc").classList.toggle("hidden", ht === 1);
+    el("card_pchan").classList.toggle("hidden", ht === 2);
+    el("grp_pchan").classList.toggle("hidden", pchanType === 0 || ht === 2);
+    el("fld_day_pchan").classList.toggle("hidden", isKinh && pchanType === 1);
+    el("grp_pthoat").classList.toggle("hidden", pnocCur === 0 || ht === 1);
+    el("fld_lui_pnoc").classList.toggle("hidden", pnocCur !== 1);
+    const anyPhaoActive = ((lc > 0 && ptcVt > 0) || (ht !== 1 && pnocCur > 0) || (ht !== 2 && pchanType > 0));
+    el("card_phao_nk19").classList.toggle("hidden", !(isKinh && anyPhaoActive));
+    el("fld_mau_kinh_phao").classList.toggle("hidden", !(isKinh && pmkMode > 0));
+
+    // Card 5 Tab 4: Op hoi & Op lung tich hop vao tu (Op kinh / Khung nhom 53 / 20x20 / Go)
+    const opHoi   = Number(el("t01_op_hoi").value) || 0;
+    const opLung  = Number(el("t02_op_lung").value) || 0;
+    const opOn    = (opHoi > 0 || opLung === 1);
+    const opLoai  = Number(el("t03_op_loai").value) || 1;
+    const opDongM = Number(el("t09_op_dong_mau").value);
+    document.querySelectorAll("#seg_op_hoi button").forEach(b => b.classList.toggle("active", Number(b.dataset.val) === opHoi));
+    document.querySelectorAll("#seg_op_lung button").forEach(b => b.classList.toggle("active", Number(b.dataset.val) === opLung));
+    el("grp_op_tich_hop").classList.toggle("hidden", !opOn);
+    el("fld_op_phu_chan").classList.toggle("hidden", ht === 2);
+    el("fld_op_phu_canh").classList.toggle("hidden", lc === 0);
+    el("grp_op_kinh_dim").classList.toggle("hidden", opLoai === 4);
+    el("fld_op_vat_kinh").classList.toggle("hidden", opLoai !== 1);
+    el("fld_op_vien_53").classList.toggle("hidden", !(opLoai === 2 || opLoai === 3));
+    el("grp_op_mau_wrap").classList.toggle("hidden", opLoai === 4);
+    el("grp_op_mau_rieng").classList.toggle("hidden", opDongM === 1);
+    el("fld_op_mau_nhom_rieng").classList.toggle("hidden", opLoai === 1);
+    if (opOn) {
+      const opDk = Number(el("t06_op_day_kinh").value) || 5;
+      const opV53 = Number(el("t08_op_vien_53").value) || 0;
+      const opDesc = opLoai === 1
+        ? ("Ốp kính " + opDk + "mm (vát " + (Number(el("t07_op_vat_kinh").value)||0) + "mm), áp sát mặt ngoài tủ.")
+        : (opLoai === 2
+            ? ("Ốp khung nhôm kính bản 53mm (viền " + opV53 + "mm, kính " + opDk + "mm → tổng dày " + (18 + Math.max(opDk - 2, 0)) + "mm).")
+            : (opLoai === 3 ? ("Ốp khung nhôm kính 20×20mm (viền " + (opV53 > 0 ? opV53 : 5) + "mm, dày 20mm).") : "Ốp gỗ / ván đồng màu cánh tủ."));
+      el("lbl_op_tich_hop_info").textContent = opDesc;
+    }
+
+    // Door toggle button label
+    const btnD = el("btnDoorToggle");
+    btnD.classList.toggle("hidden", lc === 0);
+    if (mo > 0) { btnD.textContent = "Đóng cửa (0°)"; btnD.classList.add("open"); }
+    else        { btnD.textContent = "Mở cửa 90°";    btnD.classList.remove("open"); }
+
+    // Live computed specs
+    const proKinh = isCk53 ? Math.max(dk - 2, 0) : 0;
+    const proCJ   = ((isCk53 && tn === 3) || (isGoCn && wTay === "alu_c")) ? 2 : 0;
+    const yCanh   = isCk53 ? Math.max(proKinh, proCJ) : proCJ;
+    const dBvExt  = Math.max(16, Math.min(28, Number(el("n24_day_khung_bv").value) || 20));
+    const yThung  = (lc === 0) ? 0 : (lc === 3 ? 22 : (lc === 8 ? (dBvExt + 2) : (isGo ? (yCanh + dCanhGo + 2) : (yCanh + 20))));
+    const sauThung = Math.round(ry - yThung);
+    const kt = Number(el("p01_khe_tren").value) || 0;
+    const kb = Number(el("p04_khe_duoi").value) || 0;
+    const kl = Number(el("p02_khe_trai").value) || 0;
+    const kr = Number(el("p03_khe_phai").value) || 0;
+    const kgRaw = Number(el("p05_khe_giua").value) || 0;
+    const kgNkVat = Number(el("o06_khe_nk_vat").value) || 0;
+    const kg = ((isGoBev || isLL1D) && hasNK && !isSingleNK) ? kgNkVat : kgRaw;
+    const hCanh = Math.round((rz - hp) - hc - kt - kb);
+    const nkT1In = Number(el("n10_nk_t1").value) || 0;
+    const hNk1 = (hasNK && hCanh > 0)
+      ? (isSingleNK
+          ? ((nkT1In > 20 && nkT1In < hCanh - 80) ? Math.round(nkT1In) : hCanh)
+          : Math.round(((kmEff === 4 || (kmEff === 7 && pkNow === 2)) ? ((hCanh - 2 * kg) / 3) : ((hCanh - kg) / 2))))
+      : hCanh;
+    const isDoubleD = (kmEff === 2 || kmEff === 6);
+    const wCanh = isDoubleD ? ((rx - kl - kr - kg) / 2).toFixed(1) : (rx - kl - kr).toFixed(1);
+    const legs  = (ht === 2 || hc <= 0) ? "0 chân (Treo)" : (rx >= 1000 ? "6 chân nhựa" : "4 chân nhựa");
+    const blCnt = (hCanh >= 900) ? 3 : 2;
+
+    el("lbl_legs").textContent = legs;
+    el("lbl_carcass_depth").innerHTML = "Sâu thùng thực tế: <b>" + sauThung + " mm</b> • Cao thùng (chưa chân): <b>" + Math.round(rz - hp - hc) + " mm</b>";
+    const caoCJ = (isCk53 || isGoCJ) ? Math.max(10, Math.min(120, Number(el("n16_cao_cj").value) || 22)) : 22;
+    const cncMap = {1:210, 2:250, 3:300, 4:350, 5:400, 6:400, 7:400, 8:600};
+    const cncCode = Number(el("n17_loai_tay_cnc").value) || 0;
+    const chieuT = Number(el("n03_chieu_tay").value) || 0;
+    const isVertCnc = (!hasNK) && (chieuT === 3 || chieuT === 4 || chieuT === 5 || (chieuT === 0 && ht === 3));
+    const edgeCnc = isVertCnc ? hCanh : Number(wCanh);
+    let cncLen = cncMap[cncCode] || (edgeCnc <= 370 ? 210 : (edgeCnc <= 470 ? 250 : (edgeCnc <= 570 ? 300 : (edgeCnc <= 670 ? 350 : (edgeCnc <= 1050 ? 400 : 600)))));
+    cncLen = Math.max(80, Math.min(cncLen, Math.max(80, Math.round(edgeCnc - 16))));
+    let extraTxt = ".";
+    if (isCk53) {
+      if (tn === 3 || tn === 4) extraTxt = " • Tay " + (tn === 3 ? "C" : "J") + " cao " + caoCJ + "mm (khung thụt " + caoCJ + "mm).";
+      else if (tn === 6) extraTxt = " • Tay dương CNC dài " + cncLen + "mm (chia giữa cạnh " + Math.round(edgeCnc) + "mm).";
+    } else if (lc === 3 || lc === 8) {
+      if (tayCk20 === 1) {
+        if (edgeCnc > 1000 && kieuVuong20 === 1) extraTxt = " • Tay vuông lệch " + Math.min(1100, Math.max(200, Math.round(edgeCnc - 100))) + "mm (cách đáy 100mm).";
+        else extraTxt = " • Tay vuông 200mm (chia giữa cạnh " + Math.round(edgeCnc) + "mm).";
+      } else if (tayCk20 === 2) {
+        if (edgeCnc > 1000) extraTxt = " • Tay vát lệch " + Math.min(1100, Math.max(250, Math.round(edgeCnc - 100))) + "mm (cách đáy 100mm).";
+        else extraTxt = " • Tay vát 250mm (chia giữa cạnh " + Math.round(edgeCnc) + "mm).";
+      } else {
+        extraTxt = " • Không tay nắm (Nhấn mở).";
+      }
+    }
+    const rimK = Math.max(0, Number(el("n22_vien_kinh").value) || 0);
+    const tru20In = Math.max(0, Number(el("n25_tru_kinh_20").value) || 0);
+    const tru20Auto = (rimK >= 5) ? (2 * (Math.max(rimK - 3, 2) + 1)) : (2 * (Math.max(rimK * 0.45, 1) + (rimK - Math.max(rimK * 0.45, 1)) * 0.35));
+    const truKinhEff = isCk53 ? (2 * rimK) : (tru20In > 0.01 ? tru20In : tru20Auto);
+    const wKinhCat = Math.max(0, Number(wCanh) - truKinhEff).toFixed(1);
+    const hKinhCat = Math.max(0, (hasNK ? hNk1 : hCanh) - truKinhEff).toFixed(1);
+    el("lbl_rim_hint").textContent = isCk53
+      ? ("Hệ 53 tràn viền: viền " + rimK + "mm (trừ " + truKinhEff.toFixed(1) + "mm) → Kính cắt: " + wKinhCat + " × " + hKinhCat + " mm.")
+      : ((lc === 8 ? "Bo viền mở rộng" : "Bản 20×20") + ": viền " + rimK + "mm • trừ kính " + truKinhEff.toFixed(1) + "mm (" + (truKinhEff/2).toFixed(1) + "mm/bên) → Kính cắt: " + wKinhCat + " × " + hKinhCat + " mm.");
+    const baseGInfo = isCk53
+      ? ("CK53 • Viền " + rimK + "mm • Kính " + dk + "mm • Cắt " + wKinhCat + "×" + hKinhCat)
+      : ((lc === 8 ? "Bo viền MR" : "CK20") + " • Trừ kính " + truKinhEff.toFixed(1) + "mm • Cắt " + wKinhCat + "×" + hKinhCat);
+    el("lbl_glass_info").textContent = baseGInfo + extraTxt;
+    const tlLift = Math.max(30, Math.min(70, Number(el("n28_ty_le_hf").value) || 50));
+    const hLiftBot = Math.round((hCanh - kgRaw) * (tlLift / 100));
+    el("sum_door").textContent  = (lc === 0) ? "Không cánh" : (hasNK ? (wCanh + "×" + hNk1 + (isSingleNK ? " (NK đơn)" : " (NK)")) : ((isWallHF || isWallPiston2) ? (wCanh + "×" + hLiftBot + "/" + (hCanh - kgRaw - hLiftBot)) : (wCanh + "×" + hCanh)));
+    el("sum_depth").textContent = sauThung + "mm";
+    el("sum_hinge").textContent = hasTN ? (isWallPiston2 ? "Piston 2T" : (isWallHF ? "Blum HF" : "Lật đơn")) : (hasBL ? (blCnt + "/cánh") : (hasNK ? (isSingleNK ? "1 bộ ray" : "Ray trượt") : "—"));
+
+    const phaoTag = isKinh ? "[NK 19×19] " : "[Gỗ] ";
+    const gcnInfo = isGoCn ? (" (" + (WOOD_CATALOG[wBrand] ? WOOD_CATALOG[wBrand].name : "") + " " + wSurf.toUpperCase() + " " + (el("w04_ma_mau_go").value || "") + " • " + wBd + " • " + dCanhGo + "mm)") : "";
+    const doorModeLbl = isSingleNK ? " (NK 1 tầng mở đơn)" : (isWallPiston2 ? " (Lật đôi Piston 2 tầng)" : (isWallHF ? " (Blum HF gập đôi)" : (hasTN ? " (Lật mở đơn)" : (isDoubleD ? " (×2 cánh mở đôi)" : (kmEff === 13 ? " (1 cánh mở phải)" : "")))));
+    el("quickSpec").innerHTML =
+      "• <b>Phủ bì (R×S×C):</b> " + rx + " × " + ry + " × " + rz + " mm<br>" +
+      "• <b>Thùng thực tế:</b> Rộng " + rx + " × Sâu " + sauThung + " × Cao " + Math.round(rz - hp - hc) + " mm<br>" +
+      "• <b>Chân tủ:</b> " + legs + (hc > 0 ? (" (Cao " + hc + "mm)") : "") + "<br>" +
+      "• <b>Kích thước cánh:</b> " + (lc === 0 ? "Không lắp cánh" : (wCanh + " × " + (hasNK ? hNk1 : hCanh) + " mm" + doorModeLbl + gcnInfo)) + "<br>" +
+      (isKinh ? ("• <b>KT cắt kính (BOM):</b> " + wKinhCat + " × " + hKinhCat + " mm (Trừ " + truKinhEff.toFixed(1) + "mm • Phào 19 trừ " + (Number(el("s08_tru_kinh_phao19").value)||0) + "mm)<br>") : "") +
+      "• <b>Phào thoát cánh:</b> " + (ptcVt === 0 ? "Không" : (phaoTag + (ptcVt === 1 || ptcVt === 3 ? ("Trái " + el("s02_ptc_rong_trai").value + "×" + (Number(el("s03_ptc_cao_trai").value) > 0 ? el("s03_ptc_cao_trai").value : hCanh)) : "") + (ptcVt === 3 ? " • " : "") + (ptcVt === 2 || ptcVt === 3 ? ("Phải " + el("s04_ptc_rong_phai").value + "×" + (Number(el("s05_ptc_cao_phai").value) > 0 ? el("s05_ptc_cao_phai").value : hCanh)) : "") + " mm")) + "<br>" +
+      "• <b>Phào nóc:</b> " + (pnocCur === 0 ? "Không" : (phaoTag + "Cao " + el("r02_cao_pthoat").value + "mm (" + (pnocCur === 1 ? "Lùi thùng" : "Bằng cánh") + ")")) + " • <b>Phào chân:</b> " + (pchanType === 0 ? "Không" : ((isKinh && pchanType === 1 ? "[NK 19×19] " : "") + "Cao " + (Number(el("q04_cao_pchan").value) > 0 ? el("q04_cao_pchan").value : hc) + "mm, giật " + el("q02_lui_pchan").value + "mm"));
+  }
+
+  function loadData(data) {
+    const area = el("scrollArea");
+    const savedScroll = area.scrollTop;
+    hasSelection = !!data;
+    el("emptyBanner").classList.toggle("hidden", hasSelection);
+    if (!data) {
+      setStatus("Chưa chọn tủ NB", false);
+      return;
+    }
+    if (data.w01_hang_go && el("w01_hang_go")) el("w01_hang_go").value = data.w01_hang_go;
+    renderWoodCatalogUI(false);
+    if (data.w02_be_mat_go && el("w02_be_mat_go")) {
+      el("w02_be_mat_go").value = data.w02_be_mat_go;
+      renderWoodCatalogUI(true);
+    }
+    KEYS.forEach(k => {
+      if (data[k] !== undefined && el(k)) el(k).value = data[k];
+    });
+    renderCutoutsUI();
+    syncVisualControls();
+    area.scrollTop = savedScroll;
+    setStatus(data.a01_ten_module || "Tủ Bếp NB V47.0", true);
+  }
+
+  function collectData() {
+    const obj = {};
+    KEYS.forEach(k => {
+      const inp = el(k);
+      if (!inp) return;
+      obj[k] = STR_KEYS.has(k) ? inp.value : Number(inp.value);
+    });
+    return obj;
+  }
+
+  function applyAll() {
+    const area = el("scrollArea");
+    const savedScroll = area.scrollTop;
+    syncVisualControls();
+    if (!hasSelection) { setStatus("Hãy chọn 1 tủ NB trước!", false); return; }
+    sketchup.apply_data(JSON.stringify(collectData()));
+    area.scrollTop = savedScroll;
+  }
+
+  function toggleDoor() {
+    const cur = Number(el("n07_mo_cua").value);
+    el("n07_mo_cua").value = (cur > 0) ? 0 : 100;
+    syncVisualControls();
+    applyAll();
+  }
+
+  let applyTimer = null;
+  function scheduleApply(delayMs = 0) {
+    if (applyTimer) clearTimeout(applyTimer);
+    if (delayMs <= 0) { applyAll(); }
+    else { applyTimer = setTimeout(() => { applyTimer = null; applyAll(); }, delayMs); }
+  }
+
+  // -------- GITHUB AUTO-UPDATE UI HANDLERS --------
+  let updateReady = false;
+
+  function openUpdateModal(autoCheckNow = false) {
+    el("updateModal").classList.remove("hidden");
+    sketchup.get_update_cfg();
+    if (autoCheckNow) {
+      setTimeout(() => { if (el("upd_repo").value.trim()) saveAndCheckUpdate(); }, 180);
+    }
+  }
+
+  function closeUpdateModal() {
+    el("updateModal").classList.add("hidden");
+  }
+
+  function loadUpdateConfig(cfg) {
+    if (!cfg) return;
+    el("upd_repo").value   = cfg.repo || "buivietnam2002-ctrl/nb-kitchen-sketchup";
+    el("upd_branch").value = cfg.branch || "main";
+    el("upd_token").value  = cfg.token || "";
+    el("upd_auto").checked = !!cfg.auto_check;
+    el("updCurVer").textContent = "V" + (cfg.version || "47.0");
+    el("verBadge").textContent  = "V" + (cfg.version || "47.0");
+    const pNote = cfg.persistent
+      ? ("✓ Đang lưu cố định tại Plugins: " + cfg.install_dir)
+      : ("⚠ Đang chạy bản lẻ tạm (" + cfg.install_dir + "). Hãy cài gói .zip/.rbz vào Plugins để bản cập nhật lưu vĩnh viễn.");
+    el("updPathNote").textContent = pNote;
+  }
+
+  function saveAndCheckUpdate() {
+    const payload = {
+      repo: el("upd_repo").value.trim(),
+      branch: el("upd_branch").value.trim() || "main",
+      token: el("upd_token").value.trim(),
+      auto_check: el("upd_auto").checked
+    };
+    el("btnRunUpdate").disabled = true;
+    sketchup.save_and_check_update(JSON.stringify(payload));
+  }
+
+  function runGithubUpdate() {
+    el("btnRunUpdate").disabled = true;
+    sketchup.run_github_update("1");
+  }
+
+  function onUpdateState(st) {
+    const box = el("updStatusBox");
+    const btn = el("btnRunUpdate");
+    const pill = el("btnUpdateBadge");
+    box.className = "upd-box";
+
+    if (st.state === "checking" || st.state === "downloading") {
+      box.innerHTML = "⏳ " + st.message;
+      btn.disabled = true;
+    } else if (st.state === "available") {
+      box.classList.add("ok");
+      box.innerHTML = "<b>↑ Có bản mới V" + st.remote + "</b> (Hiện tại: V" + st.current + ")<br>" +
+                      (st.notes ? ("<i>" + st.notes + "</i><br>") : "") +
+                      "Gồm " + (st.count || 2) + " tệp — bấm <b>Cập nhật ngay</b> để tự đồng bộ.";
+      btn.textContent = "⬇ Cập nhật V" + st.remote;
+      btn.disabled = false;
+      pill.classList.add("has-new");
+      pill.textContent = "↑ V" + st.remote;
+    } else if (st.state === "up_to_date") {
+      box.classList.add("ok");
+      box.innerHTML = "<b>✓ Đang ở bản mới nhất (V" + st.current + ")</b><br>" +
+                      (st.notes ? ("<i>" + st.notes + "</i><br>") : "") +
+                      "Nếu bạn vừa sửa code/dữ liệu mà chưa đổi số phiên bản, vẫn có thể bấm ép đồng bộ lại.";
+      btn.textContent = "↻ Ép đồng bộ lại";
+      btn.disabled = false;
+      pill.classList.remove("has-new");
+      pill.textContent = "↻ GitHub";
+    } else if (st.state === "done") {
+      box.classList.add("ok");
+      box.innerHTML = "<b>✓ " + st.message + "</b>";
+      btn.disabled = true;
+      pill.classList.remove("has-new");
+      pill.textContent = "↻ GitHub";
+    } else if (st.state === "need_config") {
+      box.classList.add("warn");
+      box.innerHTML = "⚠ " + st.message;
+      btn.disabled = true;
+    } else {
+      box.classList.add("err");
+      box.innerHTML = "✕ " + (st.message || "Lỗi không xác định.");
+      btn.disabled = true;
+    }
+  }
+
+  document.addEventListener("input", e => {
+    if (e.target.closest("#updateModal") || e.target.closest("#cutoutList")) return;
+    if (e.target.tagName === "INPUT") {
+      syncVisualControls();
+      scheduleApply(280);
+    }
+  });
+  document.addEventListener("change", e => {
+    if (e.target.closest("#updateModal") || e.target.closest("#cutoutList")) return;
+    if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") {
+      syncVisualControls();
+      scheduleApply(0);
+    }
+  });
+  document.addEventListener("keydown", e => {
+    if (e.target.closest("#updateModal")) {
+      if (e.key === "Enter") { e.preventDefault(); saveAndCheckUpdate(); }
+      if (e.key === "Escape") { closeUpdateModal(); }
+      return;
+    }
+    if (e.key === "Enter") { e.preventDefault(); scheduleApply(0); }
+  });
+  window.addEventListener("DOMContentLoaded", () => {
+    syncVisualControls();
+    sketchup.sync_selected();
+    sketchup.get_update_cfg();
+  });
+</script>
+</body>
+</html>
