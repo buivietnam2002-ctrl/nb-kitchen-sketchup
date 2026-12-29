@@ -332,16 +332,41 @@ module NB_TuBep_Pro
 
       body_str = res.body.to_s.force_encoding("UTF-8")
       unless code >= 200 && code < 300
-        return { "ok" => false, "reason" => "http_error", "status" => code, "message" => "Máy chủ Google Sheet trả về mã HTTP #{code}." }
+        return { "ok" => false, "reason" => "http_error", "status" => code, "message" => "Máy chủ Google Sheet trả về mã HTTP #{code}. Kiểm tra lại quyền triển khai Apps Script Web App = 'Mọi người' (Anyone)." }
       end
       begin
         return JSON.parse(body_str)
       rescue => je
-        return { "ok" => false, "reason" => "parse_error", "message" => "Google Apps Script không trả về JSON hợp lệ (hãy kiểm tra quyền triển khai Web App = Anyone): #{je.message}" }
+        if body_str.include?("accounts.google.com") || body_str.include?("ServiceLogin") || body_str.include?("Sign in")
+          return { "ok" => false, "reason" => "auth_required", "message" => "Apps Script đang chặn quyền truy cập! Hãy vào Apps Script → Triển khai → Quản lý triển khai → chỉnh 'Ai có quyền truy cập' = 'Mọi người' (Anyone)." }
+        end
+        return { "ok" => false, "reason" => "parse_error", "message" => "Google Apps Script không trả về JSON hợp lệ (hãy kiểm tra đúng URL .../exec và quyền Web App = Anyone): #{je.message}" }
       end
     end
+  rescue OpenSSL::SSL::SSLError => e
+    { "ok" => false, "reason" => "ssl_error", "message" => "Lỗi chứng chỉ SSL trên Ruby SketchUp (#{e.message}). Đang tự chuyển sang chế độ kết nối trình duyệt Chromium tích hợp..." }
   rescue => e
     { "ok" => false, "reason" => "network_error", "message" => "Không thể kết nối Google Sheet: #{e.message}" }
+  end
+
+  def validate_auth_sync_url(raw_url)
+    u = raw_url.to_s.strip
+    if u.empty?
+      return [false, "no_url", "Chưa nhập Link Web App Google Apps Script (.../exec). Mở mục Cấu hình Google Sheet để dán link."]
+    end
+    if u =~ %r{docs\.google\.com/spreadsheets}i
+      return [false, "wrong_url_sheet", "Bạn đang dán nhầm link Google Sheet! Hãy mở Sheet → Tiện ích mở rộng → Apps Script → Triển khai → Sao chép URL Web App có dạng: https://script.google.com/macros/s/.../exec"]
+    end
+    if u =~ %r{drive\.google\.com}i
+      return [false, "wrong_url_drive", "Đây là link Google Drive, không phải URL Web App Apps Script (https://script.google.com/macros/s/.../exec)."]
+    end
+    if u =~ %r{script\.google\.com/macros/s/.+/dev(\?|$)}i
+      return [false, "dev_url", "Link /dev chỉ chạy cho chủ tài khoản khi đang mở trình duyệt. Hãy đổi sang URL triển khai chính thức kết thúc bằng /exec!"]
+    end
+    unless u.start_with?("https://")
+      return [false, "invalid_scheme", "Link đồng bộ phải bắt đầu bằng https:// (dạng https://script.google.com/macros/s/.../exec)."]
+    end
+    [true, "", u]
   end
 
   def build_sync_query_url(base_url, params)
@@ -354,7 +379,8 @@ module NB_TuBep_Pro
   # ---------------- 5. CAC HAM NGHIEP VU DONG BO 2 CHIEU GOOGLE SHEET ----------------
   def auth_ping_sheet(url = nil)
     target = (url && !url.to_s.strip.empty?) ? url.to_s.strip : auth_sync_url
-    return { "ok" => false, "reason" => "no_url", "message" => "Chưa nhập Link Web App Google Apps Script (.../exec)." } if target.empty?
+    ok, reason, msg = validate_auth_sync_url(target)
+    return { "ok" => false, "reason" => reason, "message" => msg } unless ok
     res = auth_http_json("GET", build_sync_query_url(target, { action: "ping", t: Time.now.to_i }))
     if res["ok"] && res["lvMatrix"]
       save_auth_lv_matrix(res["lvMatrix"])

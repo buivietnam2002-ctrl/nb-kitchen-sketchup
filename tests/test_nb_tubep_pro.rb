@@ -920,7 +920,7 @@ class TestNBTuBepPro < Minitest::Test
     w1_spec = specs.find { |sp| sp[:name] == "W1_Blum_HF" }
     assert_equal %w[Canh_BlumHF_Duoi Canh_BlumHF_Tren], w1_spec[:geom_local][:doors].map { |d| d[:name] }.sort, "Blum HF must detect only its 2 real doors, never hardware boxes"
     payload = NB_TuBep_Pro.drawing_studio_payload({ "scope" => "all" })
-    assert_equal "48.0", payload[:version]
+    assert_equal "48.1", payload[:version]
     assert_equal 5, payload[:all_count]
     refute_empty payload[:preview_svg]
 
@@ -967,8 +967,8 @@ class TestNBTuBepPro < Minitest::Test
     assert_includes csv, "CK53"
     assert_includes csv, "Piston thủy lực cánh lật"
 
-    # 6. Verify V48.0 version & default GitHub Auto-Updater config
-    assert_equal "48.0", NB_TuBep_Pro::VERSION
+    # 6. Verify V48.1 version & default GitHub Auto-Updater config
+    assert_equal "48.1", NB_TuBep_Pro::VERSION
     assert_equal "buivietnam2002-ctrl/nb-kitchen-sketchup", NB_TuBep_Pro.updater_config["repo"]
   end
 
@@ -1029,6 +1029,14 @@ class TestNBTuBepPro < Minitest::Test
     assert_equal "0912345678", NB_TuBep_Pro.normalize_auth_account("84912345678")
     assert_equal "0912345678", NB_TuBep_Pro.normalize_auth_account("912345678")
     assert_equal "user@example.com", NB_TuBep_Pro.normalize_auth_account("  User@Example.COM ")
+
+    # 1b. Smart URL validator catches wrong Google Sheet / Drive / /dev URLs
+    ok_s, r_s, _ = NB_TuBep_Pro.validate_auth_sync_url("https://docs.google.com/spreadsheets/d/1_7tfTEOThnG470iIqdlSTFLBmNgmuZV3_y9UubCKasU/edit")
+    refute ok_s; assert_equal "wrong_url_sheet", r_s
+    ok_d, r_d, _ = NB_TuBep_Pro.validate_auth_sync_url("https://script.google.com/macros/s/ABC123/dev")
+    refute ok_d; assert_equal "dev_url", r_d
+    ok_g, _, _ = NB_TuBep_Pro.validate_auth_sync_url("https://script.google.com/macros/s/ABC123/exec")
+    assert ok_g
 
     # 2. Mock Google Apps Script v174 backend (TaiKhoan + MaTran_PhanQuyen)
     requests_log = []

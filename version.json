@@ -1,6 +1,6 @@
 {
-  "version": "48.0",
-  "notes": "NB Tu Bep Pro V48.0: (1) Nang cap Xuat Ban Ve Ky Thuat 2D chieu TRUC TIEP hinh hoc 3D that tu SketchUp (khong ve lai thung hay canh — giu nguyen 100% ket cau thung, goc L/vat 45/goc mu, canh Shaker/3D/LL1D/CK53/CK20/Bo vien, tay nam, phao/op, vet khau CNC, chen ban le, hop ngan keo, Blum/Piston, chan) kem che do Chup anh Camera SketchUp truc tiep (Parallel Projection PNG); (2) Tu dong chong NET DUT CHIEU MO CANH (> < ^ v) len dung vi tri tung canh that o Mat dung, Phoi canh 3D va AutoCAD DXF (layer DOOR_SWING net DASHED); (3) Bo sung Giao dien Dang nhap & Dong bo 2 chieu voi Google Sheet Ban quyen (tab TaiKhoan & MaTran_PhanQuyen LV1-LV4, chong dang nhap 2 thiet bi, kiem tra het han/khoa va tab Admin quan ly tai khoan & ma tran quyen truc tiep tu SketchUp).",
+  "version": "48.1",
+  "notes": "NB Tu Bep Pro V48.1: Sua triet de loi ket noi Google Sheet tren SketchUp Windows/macOS: (1) Tu dong chuyen sang fetch() cua Chromium tich hop san trong SketchUp (dung chung chung chi SSL he dieu hanh, khong bao gio loi OpenSSL VERIFY_PEER); (2) Phat hien thong minh khi dan nham link Google Sheet (docs.google.com/spreadsheets) hoac link /dev thay vi URL Web App .../exec; (3) Them nut Mo Sheet & huong dan 3 buoc lay link Apps Script Web App trong khung Dang nhap.",
   "files": [
     {
       "remote": "nb_tu_bep_pro/main.rb",

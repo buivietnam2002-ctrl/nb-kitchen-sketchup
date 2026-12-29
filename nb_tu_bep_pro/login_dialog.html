@@ -162,11 +162,14 @@
             <div class="input-row">
               <input type="url" id="inpSyncUrl" spellcheck="false" placeholder="https://script.google.com/macros/s/.../exec">
               <button type="button" class="btn btn-sky btn-sm" onclick="pingSheet()">Kiểm tra &amp; Lưu</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="openSheetInBrowser()">Mở Sheet</button>
             </div>
           </div>
           <div class="hint">
-            • Plugin dùng chung trực tiếp bảng tính <b>CAD 2D NB — Quản lý Tài khoản &amp; Bản quyền</b> (tab <code>TaiKhoan</code> và <code>MaTran_PhanQuyen</code>).<br>
-            • Chỉ cần dán đúng đường dẫn Web App <code>https://script.google.com/macros/s/.../exec</code> đã triển khai từ Apps Script (v174+) một lần duy nhất — SketchUp sẽ tự lưu cho mọi lần mở sau.
+            <b>Cách lấy đúng link kết nối (3 bước, chỉ làm 1 lần):</b><br>
+            1. Bấm <b>Mở Sheet</b> (hoặc mở bảng tính <b>CAD 2D NB — Quản lý Tài khoản &amp; Bản quyền</b>).<br>
+            2. Chọn <b>Tiện ích mở rộng → Apps Script → Triển khai → Quản lý triển khai</b> (quyền truy cập: <b>Mọi người / Anyone</b>).<br>
+            3. Sao chép <b>URL Ứng dụng web</b> kết thúc bằng <code>/exec</code> (<i>không dán link <code>docs.google.com/spreadsheets</code> hay link <code>/dev</code></i>) rồi dán vào ô trên và bấm <b>Kiểm tra &amp; Lưu</b>.
           </div>
         </div>
       </details>
@@ -521,6 +524,46 @@
     }
     showBanner("noticeBanner", (res && res.message) || (ok ? "✓ Thành công!" : "Thao tác thất bại."), ok ? "ok" : "err");
     if (ok && kind === "login") $("inpPassword").value = "";
+  }
+
+  function openSheetInBrowser() {
+    if (window.sketchup && sketchup.open_sheet_url) sketchup.open_sheet_url();
+  }
+
+  async function browserFallbackFetch(kind, method, url, payload, meta) {
+    showBanner("noticeBanner", "⏳ Đang kết nối Google Sheet qua trình duyệt Chromium tích hợp...", "warn");
+    try {
+      const opts = { method: method || "GET", redirect: "follow", cache: "no-store" };
+      if (method === "POST" && payload != null) {
+        opts.headers = { "Content-Type": "text/plain;charset=utf-8" };
+        opts.body = typeof payload === "string" ? payload : JSON.stringify(payload);
+      }
+      const resp = await fetch(url, opts);
+      const txt = await resp.text();
+      let parsed = null;
+      try {
+        parsed = JSON.parse(txt);
+      } catch (e) {
+        const blocked = /accounts\.google\.com|ServiceLogin|Sign in/i.test(txt);
+        parsed = {
+          ok: false,
+          reason: blocked ? "auth_required" : "parse_error",
+          message: blocked
+            ? "Apps Script đang yêu cầu đăng nhập! Hãy mở Apps Script → Triển khai → Quản lý triển khai → chỉnh 'Ai có quyền truy cập' = 'Mọi người' (Anyone)."
+            : "Phản hồi từ Apps Script không phải JSON hợp lệ. Kiểm tra đúng URL kết thúc bằng /exec."
+        };
+      }
+      if (window.sketchup && sketchup.browser_fetch_done) {
+        sketchup.browser_fetch_done(JSON.stringify({ kind: kind, res: parsed, meta: meta || {} }));
+      }
+    } catch (err) {
+      const fail = { ok: false, reason: "network_error", message: "Không thể kết nối Google Sheet (Chromium fetch): " + (err && err.message ? err.message : String(err)) };
+      if (window.sketchup && sketchup.browser_fetch_done) {
+        sketchup.browser_fetch_done(JSON.stringify({ kind: kind, res: fail, meta: meta || {} }));
+      } else {
+        onAuthActionResult(kind, fail);
+      }
+    }
   }
 
   window.addEventListener("DOMContentLoaded", () => {
