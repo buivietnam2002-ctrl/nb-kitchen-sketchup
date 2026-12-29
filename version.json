@@ -1,6 +1,6 @@
 {
-  "version": "48.2",
-  "notes": "NB Tu Bep Pro V48.2: Sua triet de loi in tran HTML 3.5MB tu JSON::ParserError khi Google Apps Script tra ve trang Web HTML cu thay vi JSON; bao loi ngan gon & huong dan cap nhat 'Phien ban moi' tren Apps Script Web App.",
+  "version": "49.0",
+  "notes": "NB Tu Bep Pro V49.0: Xuat 2 loai ban ve chuan CAD 2D NB: (1) Ban ket cau thung tu lap rap (Shop Drawing 4 o khong canh + CT de chan 4xØ3mm + Phan ra Hoi CNC + BOM), (2) Ban ve ky thuat (Mat bang tu bep toan trang + Mat dung tu bep co canh & net dut chieu mo canh + BVKT chi tiet). Tuy chon xuat rieng tung loai hoac ca 2 bo.",
   "files": [
     {
       "remote": "nb_tu_bep_pro/main.rb",

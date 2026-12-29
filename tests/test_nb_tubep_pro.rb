@@ -920,7 +920,7 @@ class TestNBTuBepPro < Minitest::Test
     w1_spec = specs.find { |sp| sp[:name] == "W1_Blum_HF" }
     assert_equal %w[Canh_BlumHF_Duoi Canh_BlumHF_Tren], w1_spec[:geom_local][:doors].map { |d| d[:name] }.sort, "Blum HF must detect only its 2 real doors, never hardware boxes"
     payload = NB_TuBep_Pro.drawing_studio_payload({ "scope" => "all" })
-    assert_equal "48.2", payload[:version]
+    assert_equal "49.0", payload[:version]
     assert_equal 5, payload[:all_count]
     refute_empty payload[:preview_svg]
 
@@ -928,9 +928,11 @@ class TestNBTuBepPro < Minitest::Test
     %w[classic_bottom cad_right_iso modern_banner workshop_spec].each do |tpl|
       html = NB_TuBep_Pro.generate_drawing_html(specs, { "template_style" => tpl, "paper" => "A3", "project_name" => "Bếp Nhà Chú Nam & Cô Lan <Test>" })
       assert_includes html, "BẢNG BÓC TÁCH VÁN THÙNG"
-      assert_includes html, "MẶT BẰNG &amp; MẶT ĐỨNG TỔNG THỂ"
+      assert_includes html, "MẶT BẰNG TỦ BẾP (DƯỚI &amp; ĐỨNG)"
+      assert_includes html, "MẶT ĐỨNG TỦ BẾP (CÓ CÁNH)"
+      assert_includes html, "SHOP DRAWING"
       svgs = html.scan(%r{<svg\b.*?</svg>}m)
-      assert_equal 1 + 2 * 5, svgs.size, "Expected 1 overview + 5*2 cabinet sheets = 11 SVGs for template #{tpl}"
+      assert_equal 2 + 3 * 5, svgs.size, "Expected 2 full-page tech sheets + 5*3 cabinet sheets = 17 SVGs for template #{tpl}"
       svgs.each_with_index do |svg_str, si|
         doc = REXML::Document.new(svg_str)
         assert_equal "svg", doc.root.name, "Template #{tpl} SVG ##{si + 1} invalid XML root"
@@ -968,7 +970,7 @@ class TestNBTuBepPro < Minitest::Test
     assert_includes csv, "Piston thủy lực cánh lật"
 
     # 6. Verify V48.1 version & default GitHub Auto-Updater config
-    assert_equal "48.2", NB_TuBep_Pro::VERSION
+    assert_equal "49.0", NB_TuBep_Pro::VERSION
     assert_equal "buivietnam2002-ctrl/nb-kitchen-sketchup", NB_TuBep_Pro.updater_config["repo"]
   end
 
@@ -1004,7 +1006,7 @@ class TestNBTuBepPro < Minitest::Test
     # Even when capture_mode == "sketchup_snapshot" in headless mode, must gracefully render real 3D vector SVG
     html_snap = NB_TuBep_Pro.generate_drawing_html(specs, { "capture_mode" => "sketchup_snapshot", "show_door_swing" => true, "show_shaded" => false })
     svgs = html_snap.scan(%r{<svg\b.*?</svg>}m)
-    assert_equal 1 + 2 * 4, svgs.size
+    assert_equal 2 + 3 * 4, svgs.size
     svgs.each do |svg_str|
       doc = REXML::Document.new(svg_str)
       assert_equal "svg", doc.root.name
@@ -1188,5 +1190,79 @@ class TestNBTuBepPro < Minitest::Test
       NB_TuBep_Pro.auth_http_transport = nil
       NB_TuBep_Pro.auth_clear_session!
     end
+  end
+
+  # ---------------- V49.0 TWO DRAWING TYPES: ASSEMBLY (NO DOORS) & TECHNICAL (WITH DOORS) ----------------
+  def test_v49_two_drawing_types_assembly_and_technical
+    model = Sketchup.active_model
+    model.active_entities.to_a.each { |e| e.erase! if e.respond_to?(:erase!) }
+    model.active_entities.instance_variable_get(:@list)&.clear
+    model.selection.clear
+
+    d1 = model.definitions.add("V49_B1")
+    b1 = model.active_entities.add_instance(d1, Geom::Transformation.translation([0, 0, 0]))
+    NB_TuBep_Pro.rebuild_cabinet(b1, NB_TuBep_Pro::DEFAULTS.merge(
+      "a01_ten_module" => "B1_DoubleDoor", "a02_he_tu" => 1, "lenx" => 800, "leny" => 600, "lenz" => 840, "n06_kieu_mo" => 2
+    ))
+    d2 = model.definitions.add("V49_B2")
+    b2 = model.active_entities.add_instance(d2, Geom::Transformation.translation([800.0.mm, 0, 0]))
+    NB_TuBep_Pro.rebuild_cabinet(b2, NB_TuBep_Pro::DEFAULTS.merge(
+      "a01_ten_module" => "B2_Drawer", "a02_he_tu" => 1, "lenx" => 800, "leny" => 600, "lenz" => 840, "n06_kieu_mo" => 12
+    ))
+    assert b1 && b2
+
+    specs = NB_TuBep_Pro.collect_drawing_cabinets("all")
+    assert_equal 2, specs.size
+
+    # Type 1: assembly (Shop Drawing without doors + Gable CNC + BOM)
+    html_asm = NB_TuBep_Pro.generate_drawing_html(specs, { "drawing_type" => "assembly", "template_style" => "classic_bottom" })
+    assert_includes html_asm, "SHOP DRAWING"
+    assert_includes html_asm, "MẶT ĐÁY"
+    assert_includes html_asm, "CT ĐẾ CHÂN"
+    assert_includes html_asm, "ĐƠN VỊ THIẾT KẾ"
+    assert_includes html_asm, "CHỦ ĐẦU TƯ &amp; HẠNG MỤC"
+    assert_includes html_asm, "PHỤ TRÁCH"
+    assert_includes html_asm, "ĐỊA CHỈ &amp; NGÀY XUẤT"
+    refute_includes html_asm, "door-swing-overlays", "Type 1 assembly drawing must NOT include door-swing overlays"
+    refute_includes html_asm, "MẶT BẰNG TỦ BẾP (DƯỚI &amp; ĐỨNG)", "Type 1 assembly drawing must NOT include Type 2 plan sheet"
+
+    dxf_asm = NB_TuBep_Pro.generate_dxf_2d(specs, { "drawing_type" => "assembly" })
+    refute_includes dxf_asm, "\r\n8\r\nDOOR_SWING\r\n", "Type 1 assembly DXF must NOT emit DOOR_SWING entities"
+
+    # Type 2: technical (Full-page Plan + Full-page Elevation WITH real doors & dashed swings + BVKT + BOM)
+    html_tech = NB_TuBep_Pro.generate_drawing_html(specs, { "drawing_type" => "technical", "template_style" => "classic_bottom" })
+    assert_includes html_tech, "MẶT BẰNG TỦ BẾP (DƯỚI &amp; ĐỨNG)"
+    assert_includes html_tech, "MẶT ĐỨNG TỦ BẾP (CÓ CÁNH)"
+    assert_includes html_tech, "door-swing-overlays", "Type 2 technical drawing MUST include door-swing overlays"
+    refute_includes html_tech, "SHOP DRAWING", "Type 2 technical drawing must NOT include Type 1 Shop Drawing"
+
+    dxf_tech = NB_TuBep_Pro.generate_dxf_2d(specs, { "drawing_type" => "technical" })
+    assert_includes dxf_tech, "\r\n8\r\nDOOR_SWING\r\n", "Type 2 technical DXF MUST emit DOOR_SWING entities"
+
+    # Both: includes ALL sheets
+    html_both = NB_TuBep_Pro.generate_drawing_html(specs, { "drawing_type" => "both", "template_style" => "classic_bottom" })
+    assert_includes html_both, "SHOP DRAWING"
+    assert_includes html_both, "MẶT BẰNG TỦ BẾP (DƯỚI &amp; ĐỨNG)"
+    assert_includes html_both, "MẶT ĐỨNG TỦ BẾP (CÓ CÁNH)"
+    assert_includes html_both, "CT ĐẾ CHÂN"
+    assert_includes html_both, "door-swing-overlays"
+
+    # Every SVG sheet in both outputs must parse as valid XML
+    require "rexml/document"
+    svgs = html_both.scan(%r{<svg\b.*?</svg>}m)
+    assert svgs.size >= 8, "Expected at least 8 SVG sheets in combined 2-cabinet package, got #{svgs.size}"
+    svgs.each_with_index do |svg, i|
+      doc = REXML::Document.new(svg)
+      assert_equal "svg", doc.root.name, "Sheet SVG ##{i + 1} invalid XML"
+    end
+
+    # Live preview switches between assembly and technical
+    prev_asm = NB_TuBep_Pro.drawing_studio_payload({ "drawing_type" => "assembly", "scope" => "all" })
+    assert_includes prev_asm[:preview_svg], "SHOP DRAWING"
+    refute_includes prev_asm[:preview_svg], "door-swing-overlays"
+
+    prev_tech = NB_TuBep_Pro.drawing_studio_payload({ "drawing_type" => "technical", "scope" => "all" })
+    assert_includes prev_tech[:preview_svg], "MẶT ĐỨNG TỦ BẾP (CÓ CÁNH)"
+    assert_includes prev_tech[:preview_svg], "door-swing-overlays"
   end
 end

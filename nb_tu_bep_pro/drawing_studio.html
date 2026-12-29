@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
-<title>NB CAD 2D Studio — Chiếu &amp; Xuất Bản Vẽ Kỹ Thuật V48.0</title>
+<title>NB CAD 2D Studio — Kết Cấu Lắp Ráp &amp; Bản Vẽ Kỹ Thuật V49.0</title>
 <style>
   :root {
     color-scheme: dark;
@@ -42,6 +42,12 @@
   .chk { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #dbe5f2; cursor: pointer; }
   .chk input { width: 14px; height: 14px; margin: 0; cursor: pointer; }
   .hint-box { font-size: 10.5px; line-height: 1.4; color: #93c5fd; background: rgba(56,189,248,0.08); border: 1px solid rgba(56,189,248,0.28); border-radius: 6px; padding: 6px 8px; }
+  .type-pills { display: grid; grid-template-columns: 1fr; gap: 5px; }
+  .type-pill { display: flex; align-items: center; gap: 7px; padding: 7px 9px; border-radius: 6px; border: 1px solid #354258; background: #121722; color: #dbe5f2; font-size: 11px; font-weight: 700; cursor: pointer; text-align: left; }
+  .type-pill input { accent-color: var(--accent); margin: 0; cursor: pointer; }
+  .type-pill:has(input:checked) { border-color: var(--accent); background: rgba(16,185,129,0.14); color: #6ee7b7; }
+  .type-pill small { display: block; font-size: 9.8px; font-weight: 500; color: var(--muted); }
+  .type-pill:has(input:checked) small { color: #a7f3d0; }
   .export-stack { display: flex; flex-direction: column; gap: 6px; }
   .btn { border: none; border-radius: 7px; padding: 9px 12px; font-size: 12px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 7px; transition: filter .12s; }
   .btn:hover { filter: brightness(1.08); }
@@ -77,7 +83,7 @@
   <header class="topbar">
     <div class="brand">
       <span>📐 NB CAD 2D — CHIẾU THẬT 3D SKETCHUP &amp; BOM</span>
-      <span class="badge" id="verTag">V48.0</span>
+      <span class="badge" id="verTag">V49.0</span>
     </div>
     <div style="display:flex;align-items:center;gap:8px;">
       <button type="button" class="auth-chip" id="btnAuthChip" onclick="openLogin()">🔐 Tài khoản</button>
@@ -89,17 +95,28 @@
   <div class="main">
     <aside class="sidebar">
       <section class="card">
-        <div class="card-hd"><span>1. Chế độ Chiếu 3D &amp; Khung tên</span></div>
+        <div class="card-hd"><span>1. Loại bản vẽ xuất ra (2 bộ chuẩn)</span></div>
         <div class="card-bd">
+          <div class="type-pills" role="radiogroup" aria-label="Loại bản vẽ xuất ra">
+            <label class="type-pill">
+              <input type="radio" name="drawing_type" value="assembly" onchange="refreshPreview()">
+              <div>1. Kết cấu thùng tủ lắp ráp (Không cánh)<small>Shop Drawing 4 ô + Phân rã Hồi CNC + BOM</small></div>
+            </label>
+            <label class="type-pill">
+              <input type="radio" name="drawing_type" value="technical" onchange="refreshPreview()">
+              <div>2. Bản vẽ kỹ thuật (Có cánh)<small>Mặt bằng + Mặt đứng (nét đứt chiều mở) + BVKT</small></div>
+            </label>
+            <label class="type-pill">
+              <input type="radio" name="drawing_type" value="both" checked onchange="refreshPreview()">
+              <div>Cả 2 bộ đầy đủ (Khuyên dùng)<small>Xuất trọn bộ Kết cấu lắp ráp + Bản vẽ kỹ thuật</small></div>
+            </label>
+          </div>
           <div class="field">
             <label for="capture_mode">Phương thức lấy hình từ SketchUp</label>
             <select id="capture_mode" onchange="refreshPreview()">
               <option value="vector_3d">Chiếu Vector 3D→2D trực tiếp từ SketchUp (Sắc nét PDF/DXF)</option>
               <option value="sketchup_snapshot">Chụp trực tiếp Camera SketchUp (Parallel PNG + Nét đứt cánh)</option>
             </select>
-          </div>
-          <div class="hint-box">
-            Giữ nguyên 100% kết cấu thùng, hốc khấu, cánh Shaker/3D/Kính, tay nắm từ mô hình SketchUp và tự động chồng <b>nét đứt chiều mở cánh (&gt; &lt; ^ v)</b>.
           </div>
           <div class="grid2">
             <div class="field">
@@ -120,8 +137,8 @@
           <div class="field">
             <label for="template_style">Mẫu khung tên (4 mẫu chuẩn CAD 2D NB)</label>
             <select id="template_style" onchange="refreshPreview()">
+              <option value="classic_bottom" selected>1. Cổ điển (Khung tên dưới 4 ô — Chuẩn mẫu)</option>
               <option value="workshop_spec">4. Xưởng sản xuất (Kèm ghi chú CNC)</option>
-              <option value="classic_bottom">1. Cổ điển (Khung tên dưới 4 ô)</option>
               <option value="cad_right_iso">2. AutoCAD ISO (Khung tên cột phải)</option>
               <option value="modern_banner">3. Hiện đại (Tiêu đề trên + Chân trang)</option>
             </select>
@@ -236,7 +253,9 @@
   const $ = id => document.getElementById(id);
 
   function collectOptions() {
+    const dtEl = document.querySelector('input[name="drawing_type"]:checked');
     return {
+      drawing_type: dtEl ? dtEl.value : "both",
       capture_mode: $("capture_mode").value,
       show_door_swing: $("show_door_swing").checked,
       show_shaded: $("show_shaded").checked,
@@ -290,7 +309,7 @@
 
   function loadDrawingData(data) {
     if (!data) return;
-    $("verTag").textContent = "V" + (data.version || "48.0");
+    $("verTag").textContent = "V" + (data.version || "49.0");
     if (data.auth && data.auth.label) {
       $("btnAuthChip").textContent = "🔐 " + data.auth.label;
     }
