@@ -1,10 +1,18 @@
 {
-  "version": "49.0",
-  "notes": "NB Tu Bep Pro V49.0: Xuat 2 loai ban ve chuan CAD 2D NB: (1) Ban ket cau thung tu lap rap (Shop Drawing 4 o khong canh + CT de chan 4xØ3mm + Phan ra Hoi CNC + BOM), (2) Ban ve ky thuat (Mat bang tu bep toan trang + Mat dung tu bep co canh & net dut chieu mo canh + BVKT chi tiet). Tuy chon xuat rieng tung loai hoac ca 2 bo.",
+  "version": "50.0",
+  "notes": "NB Tu Bep Pro V50.0: (1) Bo Dung Mat Bang & Mat Dung -> Tu dong dung Model 3D (Hatch gach/be tong/thach cao/san + 12 loai Cua di/Cua so/Cot/M&E + Tu chia khoang); (2) He Ngan keo Ray Bi / Ray Am (thut day 13mm + khau hau 33x15 + cam khoa) / Ray Hop kim loai kem lo khoan CNC 32mm; (3) Trinh Tao moi Phu kien & Bo Ray tuy chinh (Ten goi + Ket cau + Dinh vi lo CNC).",
   "files": [
     {
       "remote": "nb_tu_bep_pro/main.rb",
       "local": "main.rb"
+    },
+    {
+      "remote": "nb_tu_bep_pro/hardware_drawer_cnc.rb",
+      "local": "hardware_drawer_cnc.rb"
+    },
+    {
+      "remote": "nb_tu_bep_pro/plan_builder_3d.rb",
+      "local": "plan_builder_3d.rb"
     },
     {
       "remote": "nb_tu_bep_pro/drawing_2d_nb.rb",
@@ -17,6 +25,10 @@
     {
       "remote": "nb_tu_bep_pro/panel.html",
       "local": "panel.html"
+    },
+    {
+      "remote": "nb_tu_bep_pro/plan_builder_studio.html",
+      "local": "plan_builder_studio.html"
     },
     {
       "remote": "nb_tu_bep_pro/cutout_studio.html",

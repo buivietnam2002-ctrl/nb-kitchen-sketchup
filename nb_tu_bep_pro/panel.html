@@ -177,14 +177,14 @@
   <!-- TOP HEADER -->
   <div class="header">
     <div class="brand-row">
-      <div class="brand">NB Tủ Bếp Pro <span class="badge" id="verBadge">V48.0</span><button type="button" class="upd-pill" id="btnAuthBadge" onclick="sketchup.open_login()" title="Đăng nhập & đồng bộ phân quyền Google Sheet" style="color:#fcd34d;border-color:rgba(245,158,11,0.45);">🔐 TK</button><button type="button" class="upd-pill" id="btnUpdateBadge" onclick="openUpdateModal(false)" title="Kiểm tra & cập nhật trực tuyến từ GitHub">↻ GitHub</button></div>
+      <div class="brand">NB Tủ Bếp Pro <span class="badge" id="verBadge">V50.0</span><button type="button" class="upd-pill" id="btnAuthBadge" onclick="sketchup.open_login()" title="Đăng nhập & đồng bộ phân quyền Google Sheet" style="color:#fcd34d;border-color:rgba(245,158,11,0.45);">🔐 TK</button><button type="button" class="upd-pill" id="btnUpdateBadge" onclick="openUpdateModal(false)" title="Kiểm tra & cập nhật trực tuyến từ GitHub">↻ GitHub</button></div>
       <div class="status-text" id="statusWrap"><span class="status-dot" id="statusDot"></span><span id="statusTxt">Sẵn sàng</span></div>
     </div>
 
     <div class="mod-row">
       <input id="a01_ten_module" type="text" placeholder="Tên module (VD: Tủ Bếp Dưới 01)">
-      <button class="btn-icon" onclick="sketchup.sync_selected()" title="Đọc lại kích thước sau khi Scale (S)">↻ Scale</button>
-      <button class="btn-icon" style="border-color:#10b981;color:#6ee7b7;" onclick="sketchup.open_drawing_studio()" title="Xuất Bản vẽ kỹ thuật 2D chuẩn CAD 2D NB (PDF/DXF/CSV)">📐 BV 2D</button>
+      <button class="btn-icon" style="border-color:#38bdf8;color:#7dd3fc;" onclick="sketchup.open_plan_builder()" title="Dựng Mặt Bằng & Mặt Đứng -> Tự động dựng Model 3D">🏗 MB→3D</button>
+      <button class="btn-icon" style="border-color:#10b981;color:#6ee7b7;" onclick="sketchup.open_drawing_studio()" title="Xuất Bản vẽ 2 loại (Kết cấu lắp ráp + Bản vẽ kỹ thuật)">📐 BV 2D</button>
       <button class="btn-icon primary" onclick="sketchup.spawn_cabinet()" title="Tạo thêm 1 khoang tủ mới kế bên">+ Tạo tủ</button>
     </div>
 
@@ -1237,8 +1237,42 @@
 
       <!-- Chi hien khi che do co Ngan keo (12, 3, 4, 7) -->
       <div class="card hidden" id="card_nk">
-        <div class="card-hd"><span id="hd_card_nk">Chi tiết chiều cao từng tầng ngăn kéo</span><span class="sub" id="sub_card_nk">0 = Tự chia đều</span></div>
+        <div class="card-hd"><span id="hd_card_nk">Chi tiết Ngăn kéo · Loại Ray &amp; Kết cấu hộp (V50)</span><span class="sub" id="sub_card_nk">0 = Tự động</span></div>
         <div class="card-bd">
+          <div class="grid2" style="margin-bottom:6px;">
+            <div class="field">
+              <label>Loại Ray ngăn kéo</label>
+              <select id="n30_nk_ray_loai">
+                <option value="1">1. Ray Bi 3 tầng (Hông 12.7mm/bên)</option>
+                <option value="2">2. Ray Âm giảm chấn (Thụt đáy 13mm + Khấu hậu)</option>
+                <option value="3">3. Ray Hộp thành kim loại (Tandembox/Legrabox)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Kết cấu đáy hộp NK</label>
+              <select id="n32_nk_ket_cau_day">
+                <option value="0">Tự động theo loại Ray</option>
+                <option value="1">Đáy âm rãnh 9mm (cách 10mm)</option>
+                <option value="2">Đáy thụt 13mm + Khấu hậu 33×15 (Ray âm)</option>
+                <option value="3">Đáy lọt lòng ván 16/18mm</option>
+                <option value="4">Đáy trùm phủ dưới 9mm</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid3" style="margin-bottom:6px;">
+            <div class="field">
+              <label>Khe ray/bên (0=Chuẩn)</label>
+              <div class="input-wrap"><input id="n31_nk_khe_ray" type="number" step="0.5" min="0" value="0"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label>Dài ray (0=Auto)</label>
+              <div class="input-wrap"><input id="n33_nk_dai_ray" type="number" step="50" min="0" max="600" value="0"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label>Dày thành (0=Auto)</label>
+              <div class="input-wrap"><input id="n34_nk_day_thanh" type="number" step="1" min="0" max="22" value="0"><span class="unit">mm</span></div>
+            </div>
+          </div>
           <div class="grid3">
             <div class="field" id="fld_nk_t1">
               <label id="lbl_nk_t1">Tầng 1 (dưới)</label>
@@ -1253,13 +1287,17 @@
               <div class="input-wrap"><input id="n12_nk_t3" type="number" step="1" min="0"><span class="unit">mm</span></div>
             </div>
           </div>
-          <div class="hint hidden" id="hint_nk_single">Ngăn kéo mở đơn: Nhập <b>0</b> để cánh kéo full chiều cao tủ; nhập <b>150–450mm</b> để tạo ngăn kéo dưới + tự thêm đợt ngăn trên (có thể chia thêm đợt ở Tab 1).</div>
+          <div class="hint" id="hint_nk_slide">Tự động dựng kết cấu hộp theo loại Ray (Ray âm tự thụt đáy 13mm + khấu góc hậu 33×15 + khóa cam; Ray hộp tự bỏ 2 thành gỗ) &amp; khoan hàng lỗ vít Ø5mm chuẩn 32mm trên 2 hồi.</div>
+          <div class="hint hidden" id="hint_nk_single">Ngăn kéo mở đơn: Nhập <b>0</b> để cánh kéo full chiều cao tủ; nhập <b>150–450mm</b> để tạo ngăn kéo dưới + tự thêm đợt ngăn trên.</div>
+          <div style="margin-top:7px;">
+            <button type="button" class="btn-icon" style="width:100%;border-color:#38bdf8;color:#7dd3fc;padding:6px;" onclick="openCustomHwModal('drawer_slide')">＋ Tạo mới Bộ Ray / Kết cấu Ngăn kéo &amp; Định vị lỗ CNC</button>
+          </div>
         </div>
       </div>
 
-      <!-- Chi hien khi che do Phu kien (5, 6, 7) -->
+      <!-- Chi hien khi che do Phu kien (5, 6, 7, 10, 11) -->
       <div class="card hidden" id="card_pk">
-        <div class="card-hd"><span>Hệ phụ kiện khoang tủ (NB CAD 2D)</span></div>
+        <div class="card-hd"><span>Hệ phụ kiện khoang tủ &amp; Thư viện Tự tạo (V50)</span></div>
         <div class="card-bd">
           <div class="grid2">
             <div class="field">
@@ -1285,16 +1323,29 @@
             <select id="n14_pk_loai">
               <option value="1" data-pk-sys="base">1. Giá xoong nồi + Bát đĩa (2 tầng)</option>
               <option value="2" data-pk-sys="base">2. Xoong nồi + Bát đĩa + Khay thìa dĩa (3 tầng)</option>
-              <option value="3" data-pk-sys="base">3. Giá dao thớt / Gia vị chai lọ</option>
+              <option value="3" data-pk-sys="base">3. Giá dao thớt đa năng</option>
+              <option value="12" data-pk-sys="base">12. Giá gia vị chai lọ (150–400mm)</option>
               <option value="4" data-pk-sys="base">4. Thùng gạo âm tủ</option>
-              <option value="5" data-pk-sys="base">5. Thùng rác âm tủ</option>
+              <option value="5" data-pk-sys="base">5. Thùng rác âm tủ (Đơn/Đôi)</option>
               <option value="6" data-pk-sys="base">6. Giá góc liên hoàn / Mâm xoay</option>
+              <option value="13" data-pk-sys="base">13. Kệ chai lọ tẩy rửa dưới chậu rửa</option>
               <option value="7" data-pk-sys="wall">7. Giá bát cố định (Tủ trên)</option>
-              <option value="8" data-pk-sys="wall">8. Giá bát nâng hạ (Tủ trên)</option>
+              <option value="8" data-pk-sys="wall">8. Giá bát nâng hạ di động (Tủ trên)</option>
               <option value="9" data-pk-sys="wall">9. Giá gia vị nâng hạ (Tủ trên)</option>
               <option value="10" data-pk-sys="tall">10. Tủ kho 6 tầng (Tủ đứng)</option>
               <option value="11" data-pk-sys="tall">11. Khoang lò nướng / Lò vi sóng (Tủ đứng)</option>
+              <option value="99" data-pk-sys="all">✨ 99. Phụ kiện Tùy chỉnh (Từ thư viện tự tạo)</option>
             </select>
+          </div>
+          <div class="field" style="margin-top:6px;">
+            <label>Chọn mẫu Phụ kiện / Ray Tự tạo (kèm lỗ định vị CNC)</label>
+            <select id="n35_pk_custom_id" onchange="onCustomHwSelectChange()">
+              <option value="">-- Dùng chuẩn mặc định theo danh mục trên --</option>
+            </select>
+            <input type="hidden" id="n36_pk_custom_json" value="">
+          </div>
+          <div style="margin-top:7px;">
+            <button type="button" class="btn-icon" style="width:100%;border-color:#10b981;color:#6ee7b7;padding:6px;" onclick="openCustomHwModal('accessory')">＋ Tạo mới Phụ kiện (Tên gọi · Kết cấu · Định vị lỗ CNC)</button>
           </div>
         </div>
       </div>
@@ -1618,6 +1669,104 @@
   </div>
 </div>
 
+<!-- MODAL TAO MOI PHU KIEN & BO RAY NGAN KEO + DINH VI LO CNC (V50.0) -->
+<div class="modal-bg" id="customHwModal" onclick="if(event.target===this)closeCustomHwModal()">
+  <div class="modal" style="max-width:380px;max-height:90vh;overflow-y:auto;">
+    <div class="modal-hd">
+      <span>⚙ Tạo mới Phụ kiện / Bộ Ray &amp; Định vị lỗ CNC</span>
+      <button type="button" class="modal-x" onclick="closeCustomHwModal()">✕</button>
+    </div>
+    <div class="modal-bd" style="display:flex;flex-direction:column;gap:7px;">
+      <input type="hidden" id="chw_id" value="">
+      <div class="field">
+        <label>Tên gọi Phụ kiện / Bộ Ray</label>
+        <input id="chw_name" type="text" placeholder="VD: Giá dao thớt Garis GD02 / Ray âm Blum 450">
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label>Phân loại</label>
+          <select id="chw_kind" onchange="toggleChwKindUI()">
+            <option value="accessory">Phụ kiện khoang tủ (Giá/Rổ/Kệ)</option>
+            <option value="drawer_slide">Bộ Ray &amp; Kết cấu Ngăn kéo</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Hãng / Hệ tủ</label>
+          <input id="chw_brand" type="text" value="Tùy chỉnh NB" placeholder="Blum / Eurogold / Garis">
+        </div>
+      </div>
+
+      <!-- Thong so rieng cho PHU KIEN -->
+      <div id="chw_acc_box" class="grid3">
+        <div class="field"><label>Số tầng</label><input id="chw_tiers" type="number" min="1" max="6" value="2"></div>
+        <div class="field"><label>Sâu (mm)</label><input id="chw_depth" type="number" min="180" max="600" value="475"></div>
+        <div class="field"><label>Cao (mm)</label><input id="chw_height" type="number" min="60" max="1600" value="480"></div>
+      </div>
+
+      <!-- Thong so rieng cho KET CAU NGAN KEO (RAY BI / RAY AM / RAY HOP) -->
+      <div id="chw_slide_box" class="hidden" style="display:flex;flex-direction:column;gap:6px;background:#141a24;border:1px solid #2b384e;border-radius:6px;padding:7px;">
+        <div style="font-size:10.5px;font-weight:700;color:#7dd3fc;">Kết cấu Ngăn kéo &amp; Thông số Ray</div>
+        <div class="grid2">
+          <div class="field">
+            <label>Loại Ray</label>
+            <select id="chw_slide_type">
+              <option value="1">Ray Bi 3 tầng</option>
+              <option value="2">Ray Âm giảm chấn</option>
+              <option value="3">Ray Hộp kim loại</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Kiểu Đáy hộp</label>
+            <select id="chw_bot_mode">
+              <option value="1">Đáy âm rãnh 9mm</option>
+              <option value="2">Đáy thụt 13mm (Ray âm)</option>
+              <option value="3">Đáy lọt 16/18mm</option>
+              <option value="4">Đáy trùm dưới 9mm</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid3">
+          <div class="field"><label>Khe/bên</label><input id="chw_side_gap" type="number" step="0.5" value="12.7"></div>
+          <div class="field"><label>Dày thành</label><input id="chw_box_thk" type="number" step="1" value="18"></div>
+          <div class="field"><label>Dài ray</label><input id="chw_slide_len" type="number" step="50" value="450"></div>
+        </div>
+      </div>
+
+      <!-- Dinh vi lo khoan CNC tren tu -->
+      <div style="border-top:1px dashed var(--border);padding-top:6px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+          <b style="font-size:11px;color:#fcd34d;">Định vị lỗ khoan CNC trên tủ</b>
+          <button type="button" class="btn-icon" style="padding:2px 7px;font-size:10.5px;" onclick="addChwHole()">+ Thêm lỗ</button>
+        </div>
+        <div class="field" style="margin-bottom:5px;">
+          <label>Nạp nhanh mẫu lỗ chuẩn xưởng</label>
+          <select id="chw_preset_sel" onchange="applyChwPreset(this.value)">
+            <option value="">-- Chọn mẫu chuẩn để nạp nhanh --</option>
+            <option value="ray_bi_450">Ray Bi 3 tầng 450mm (Ø5: 37, 133, 229, 325, 421)</option>
+            <option value="ray_am_blum_450">Ray Âm Blum Tandem 450mm (Ø5: 37, 165, 261, 357, 453)</option>
+            <option value="ray_hop_tandembox">Ray Hộp Tandembox 450mm (+ Bas cánh)</option>
+            <option value="pk_gia_dao_thot">Giá dao thớt / Gia vị (Ray dưới + Dẫn hướng trên)</option>
+            <option value="pk_gia_xoong_noi">Giá xoong nồi 2 tầng (Hàng vít 2 tầng)</option>
+            <option value="pk_gia_bat_nang_ha">Giá bát nâng hạ tủ trên (Hộp trợ lực 2 bên)</option>
+            <option value="pk_thung_rac_day">Thùng rác / Thùng gạo bắt Đáy tủ</option>
+          </select>
+        </div>
+        <div id="chwHolesList" style="max-height:160px;overflow-y:auto;"></div>
+      </div>
+
+      <div style="display:flex;gap:6px;margin-top:4px;">
+        <button type="button" class="btn-icon primary" style="flex:1;padding:7px;" onclick="saveCustomHwItem(true)">✓ Lưu &amp; Áp dụng cho tủ</button>
+        <button type="button" class="btn-icon" style="padding:7px;" onclick="saveCustomHwItem(false)">Lưu thư viện</button>
+      </div>
+
+      <div style="border-top:1px solid var(--border);padding-top:6px;margin-top:4px;">
+        <div style="font-size:10.5px;font-weight:700;color:#93c5fd;margin-bottom:4px;">Thư viện đã lưu (<span id="chwCount">0</span>)</div>
+        <div id="chwSavedList" style="max-height:120px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
   const KEYS = [
     "a01_ten_module","a02_he_tu","lenx","leny","lenz","m01_cao_chan","m02_day_van",
@@ -1626,6 +1775,7 @@
     "n06_kieu_mo","n07_mo_cua","n08_bl_hien","n09_bl_mep","n10_nk_t1","n11_nk_t2",
     "n12_nk_t3","n13_pk_hang","n14_pk_loai","n15_pk_dong","n16_cao_cj","n17_loai_tay_cnc",
     "n18_tay_ck20","n19_kieu_tay_vuong_20","n20_kieu_kinh","n21_kinh_alpha","n22_vien_kinh","n23_rong_khung_bv","n24_day_khung_bv","n25_tru_kinh_20","n26_tay_nang","n27_blum_luc","n28_ty_le_hf","n29_goc_lat",
+    "n30_nk_ray_loai","n31_nk_khe_ray","n32_nk_ket_cau_day","n33_nk_dai_ray","n34_nk_day_thanh","n35_pk_custom_id","n36_pk_custom_json",
     "c01_mau_nhom_khung","c02_mau_nhom_tay","c03_mau_nhom_phao",
     "c04_mau_kinh_canh","c05_mau_kinh_phao","c06_mau_go_canh",
     "c07_tay_dong_mau","c08_phao_dong_mau",
@@ -1648,7 +1798,8 @@
     "c01_mau_nhom_khung","c02_mau_nhom_tay","c03_mau_nhom_phao",
     "c04_mau_kinh_canh","c05_mau_kinh_phao","c06_mau_go_canh",
     "w01_hang_go","w02_be_mat_go","w03_cot_van","w04_ma_mau_go","w05_bien_dang","w07_tay_go",
-    "t10_op_mau_kinh","t11_op_mau_nhom","k01_khoet_lo"
+    "t10_op_mau_kinh","t11_op_mau_nhom","k01_khoet_lo",
+    "n35_pk_custom_id","n36_pk_custom_json"
   ]);
 
   // DU LIEU HE CANH GO CONG NGHIEP CHUAN TU CAD 2D NB (AN CUONG / LIVAS / ALD)
@@ -2798,14 +2949,14 @@
   }
 
   document.addEventListener("input", e => {
-    if (e.target.closest("#updateModal") || e.target.closest("#cutoutList")) return;
+    if (e.target.closest("#updateModal") || e.target.closest("#customHwModal") || e.target.closest("#cutoutList")) return;
     if (e.target.tagName === "INPUT") {
       syncVisualControls();
       scheduleApply(280);
     }
   });
   document.addEventListener("change", e => {
-    if (e.target.closest("#updateModal") || e.target.closest("#cutoutList")) return;
+    if (e.target.closest("#updateModal") || e.target.closest("#customHwModal") || e.target.closest("#cutoutList")) return;
     if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") {
       syncVisualControls();
       scheduleApply(0);
@@ -2817,8 +2968,208 @@
       if (e.key === "Escape") { closeUpdateModal(); }
       return;
     }
+    if (e.target.closest("#customHwModal")) {
+      if (e.key === "Escape") { closeCustomHwModal(); }
+      return;
+    }
     if (e.key === "Enter") { e.preventDefault(); scheduleApply(0); }
   });
+
+  // === V50.0: THU VIEN PHU KIEN & BO RAY NGAN KEO TUY CHINH + DINH VI LO CNC ===
+  let customHwLibrary = [];
+  let customHwPresets = {};
+  let chwEditingHoles = [];
+  let chwPendingApply = false;
+
+  function openCustomHwModal(defaultKind) {
+    el("chw_id").value = "";
+    el("chw_name").value = "";
+    el("chw_kind").value = defaultKind || "accessory";
+    el("chw_brand").value = "Tùy chỉnh NB";
+    el("chw_tiers").value = 2;
+    el("chw_depth").value = 475;
+    el("chw_height").value = 480;
+    el("chw_slide_type").value = Number(el("n30_nk_ray_loai").value) || 2;
+    el("chw_bot_mode").value = (Number(el("n30_nk_ray_loai").value) === 2) ? 2 : 1;
+    el("chw_side_gap").value = (Number(el("n30_nk_ray_loai").value) === 2) ? 5.0 : 12.7;
+    el("chw_box_thk").value = (Number(el("n30_nk_ray_loai").value) === 2) ? 16 : 18;
+    el("chw_slide_len").value = 450;
+    el("chw_preset_sel").value = "";
+    chwEditingHoles = (defaultKind === "drawer_slide")
+      ? [{ panel:"both_sides", y:37, z:37, d:5, depth:12, note:"Vít ray đầu" }, { panel:"both_sides", y:165, z:37, d:5, depth:12, note:"Vít ray giữa" }, { panel:"both_sides", y:357, z:37, d:5, depth:12, note:"Vít ray sau" }]
+      : [{ panel:"both_sides", y:37, z:45, d:5, depth:12, note:"Ray dưới trước" }, { panel:"both_sides", y:261, z:45, d:5, depth:12, note:"Ray dưới giữa" }];
+    toggleChwKindUI();
+    renderChwHoles();
+    renderChwSavedList();
+    el("customHwModal").classList.add("show");
+    if (window.sketchup && sketchup.get_custom_hw_lib) sketchup.get_custom_hw_lib();
+  }
+
+  function closeCustomHwModal() {
+    el("customHwModal").classList.remove("show");
+  }
+
+  function toggleChwKindUI() {
+    const isSlide = (el("chw_kind").value === "drawer_slide");
+    el("chw_acc_box").classList.toggle("hidden", isSlide);
+    el("chw_slide_box").classList.toggle("hidden", !isSlide);
+  }
+
+  function applyChwPreset(key) {
+    if (!key || !customHwPresets[key]) return;
+    const p = customHwPresets[key];
+    if (!el("chw_name").value.trim()) el("chw_name").value = p.name || "";
+    if (p.kind) el("chw_kind").value = p.kind;
+    if (p.brand) el("chw_brand").value = p.brand;
+    if (p.tiers) el("chw_tiers").value = p.tiers;
+    if (p.depth) el("chw_depth").value = p.depth;
+    if (p.height) el("chw_height").value = p.height;
+    if (p.slide_type) el("chw_slide_type").value = p.slide_type;
+    if (p.bot_mode) el("chw_bot_mode").value = p.bot_mode;
+    if (p.side_gap !== undefined) el("chw_side_gap").value = p.side_gap;
+    if (p.box_thk) el("chw_box_thk").value = p.box_thk;
+    if (p.slide_len) el("chw_slide_len").value = p.slide_len;
+    chwEditingHoles = JSON.parse(JSON.stringify(p.holes || []));
+    toggleChwKindUI();
+    renderChwHoles();
+  }
+
+  function renderChwHoles() {
+    const box = el("chwHolesList");
+    if (!chwEditingHoles.length) {
+      box.innerHTML = '<div style="font-size:10.5px;color:#94a3b8;text-align:center;padding:6px;">Chưa có lỗ định vị nào. Bấm "+ Thêm lỗ" hoặc chọn mẫu chuẩn phía trên.</div>';
+      return;
+    }
+    box.innerHTML = chwEditingHoles.map((h, i) => `
+      <div class="hole-row">
+        <div class="hole-top">
+          <select onchange="chwEditingHoles[${i}].panel=this.value">
+            <option value="both_sides" ${h.panel==="both_sides"?"selected":""}>Cả 2 Hồi (Trái &amp; Phải)</option>
+            <option value="left" ${h.panel==="left"?"selected":""}>Hồi trái</option>
+            <option value="right" ${h.panel==="right"?"selected":""}>Hồi phải</option>
+            <option value="bottom" ${h.panel==="bottom"?"selected":""}>Mặt Đáy tủ</option>
+            <option value="door_back" ${h.panel==="door_back"?"selected":""}>Mặt sau Cánh</option>
+          </select>
+          <button type="button" class="hole-del" onclick="chwEditingHoles.splice(${i},1);renderChwHoles()">✕</button>
+        </div>
+        <div class="hole-grid">
+          <div><label>Lùi mép Y</label><input type="number" step="1" value="${h.y||37}" onchange="chwEditingHoles[${i}].y=Number(this.value)"></div>
+          <div><label>Cao Z / X</label><input type="number" step="1" value="${h.panel==="bottom"?(h.x_off||45):(h.z||37)}" onchange="if(chwEditingHoles[${i}].panel==='bottom'){chwEditingHoles[${i}].x_off=Number(this.value)}else{chwEditingHoles[${i}].z=Number(this.value)}"></div>
+          <div><label>ĐK Ø (mm)</label><input type="number" step="0.5" value="${h.d||5}" onchange="chwEditingHoles[${i}].d=Number(this.value)"></div>
+          <div><label>Sâu (mm)</label><input type="number" step="1" value="${h.depth||12}" onchange="chwEditingHoles[${i}].depth=Number(this.value)"></div>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  function addChwHole() {
+    chwEditingHoles.push({ panel: "both_sides", y: 37, z: 37, d: 5, depth: 12, note: "Lỗ vít CNC" });
+    renderChwHoles();
+  }
+
+  function saveCustomHwItem(applyNow) {
+    const name = el("chw_name").value.trim();
+    if (!name) { alert("Hãy nhập Tên gọi cho phụ kiện / bộ ray!"); return; }
+    chwPendingApply = !!applyNow;
+    const item = {
+      id: el("chw_id").value.trim(),
+      name: name,
+      kind: el("chw_kind").value,
+      brand: el("chw_brand").value.trim() || "Tùy chỉnh NB",
+      sys: Number(el("a02_he_tu").value) === 2 ? "wall" : (Number(el("a02_he_tu").value) === 3 ? "tall" : "base"),
+      tiers: Number(el("chw_tiers").value) || 1,
+      depth: Number(el("chw_depth").value) || 475,
+      height: Number(el("chw_height").value) || 480,
+      slide_type: Number(el("chw_slide_type").value) || 1,
+      bot_mode: Number(el("chw_bot_mode").value) || 1,
+      side_gap: Number(el("chw_side_gap").value) || 0,
+      box_thk: Number(el("chw_box_thk").value) || 18,
+      slide_len: Number(el("chw_slide_len").value) || 450,
+      holes: chwEditingHoles
+    };
+    if (window.sketchup && sketchup.save_custom_hw_item) {
+      sketchup.save_custom_hw_item(JSON.stringify(item));
+    }
+  }
+
+  function loadCustomHwLibrary(payload) {
+    if (!payload) return;
+    customHwLibrary = payload.library || [];
+    customHwPresets = payload.presets || customHwPresets;
+    const sel = el("n35_pk_custom_id");
+    if (sel) {
+      const curVal = sel.value;
+      sel.innerHTML = '<option value="">-- Dùng chuẩn mặc định theo danh mục trên --</option>' +
+        customHwLibrary.map(it => `<option value="${it.id}">${it.kind==="drawer_slide"?"🗄":"★"} ${it.name} (${(it.holes||[]).length} lỗ CNC)</option>`).join("");
+      if (curVal) sel.value = curVal;
+    }
+    renderChwSavedList();
+  }
+
+  function renderChwSavedList() {
+    const cnt = el("chwCount");
+    const listEl = el("chwSavedList");
+    if (cnt) cnt.textContent = customHwLibrary.length;
+    if (!listEl) return;
+    if (!customHwLibrary.length) {
+      listEl.innerHTML = '<div style="font-size:10.5px;color:#94a3b8;text-align:center;">Chưa có mẫu tự tạo nào.</div>';
+      return;
+    }
+    listEl.innerHTML = customHwLibrary.map(it => `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:5px;background:#141a24;border:1px solid #2a3447;border-radius:5px;padding:4px 6px;">
+        <span style="font-size:10.5px;color:#e2e8f0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${it.kind==="drawer_slide"?"🗄":"★"} ${it.name} (${(it.holes||[]).length} lỗ)</span>
+        <div style="display:flex;gap:3px;flex-shrink:0;">
+          <button type="button" class="btn-icon" style="padding:2px 6px;font-size:10px;color:#6ee7b7;" onclick="applyCustomHwItemById('${it.id}')">Dùng</button>
+          <button type="button" class="hole-del" style="padding:2px 5px;font-size:10px;" onclick="deleteCustomHwItem('${it.id}')">✕</button>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  function applyCustomHwItemById(id) {
+    const it = customHwLibrary.find(x => x.id === id);
+    if (!it) return;
+    el("n35_pk_custom_id").value = it.id;
+    el("n36_pk_custom_json").value = JSON.stringify(it);
+    if (it.kind === "drawer_slide") {
+      el("n30_nk_ray_loai").value = it.slide_type || 1;
+      el("n31_nk_khe_ray").value = it.side_gap || 0;
+      el("n32_nk_ket_cau_day").value = it.bot_mode || 0;
+      el("n33_nk_dai_ray").value = it.slide_len || 0;
+      el("n34_nk_day_thanh").value = it.box_thk || 0;
+    } else {
+      el("n14_pk_loai").value = 99;
+    }
+    closeCustomHwModal();
+    syncVisualControls();
+    scheduleApply(0);
+  }
+
+  function onCustomHwSelectChange() {
+    const id = el("n35_pk_custom_id").value;
+    const it = customHwLibrary.find(x => x.id === id);
+    el("n36_pk_custom_json").value = it ? JSON.stringify(it) : "";
+    if (it && it.kind === "accessory") el("n14_pk_loai").value = 99;
+    syncVisualControls();
+    scheduleApply(0);
+  }
+
+  function onCustomHwSaved(res) {
+    if (!res || !res.ok) { alert((res && res.message) || "Không thể lưu mẫu tùy chỉnh."); return; }
+    loadCustomHwLibrary({ library: res.library, presets: customHwPresets });
+    if (chwPendingApply && res.item) {
+      applyCustomHwItemById(res.item.id);
+    }
+  }
+
+  function deleteCustomHwItem(id) {
+    if (window.sketchup && sketchup.delete_custom_hw_item) sketchup.delete_custom_hw_item(id);
+  }
+
+  function onCustomHwDeleted(res) {
+    if (res && res.ok) loadCustomHwLibrary({ library: res.library, presets: customHwPresets });
+  }
+
   function onAuthBadgeUpdate(badge) {
     const btn = document.getElementById("btnAuthBadge");
     if (!btn || !badge) return;
@@ -2840,6 +3191,7 @@
     sketchup.sync_selected();
     sketchup.get_update_cfg();
     if (sketchup.get_auth_badge) sketchup.get_auth_badge();
+    if (sketchup.get_custom_hw_lib) sketchup.get_custom_hw_lib();
   });
 </script>
 </body>

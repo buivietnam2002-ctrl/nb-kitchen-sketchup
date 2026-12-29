@@ -536,6 +536,13 @@ module Sketchup
       @selection = Selection.new
       @tools = Tools.new
       @path = ""
+      @attrs = {}
+    end
+    def get_attribute(dict, key, default = nil)
+      (@attrs[dict] && @attrs[dict].key?(key)) ? @attrs[dict][key] : default
+    end
+    def set_attribute(dict, key, val)
+      (@attrs[dict] ||= {})[key] = val
     end
     def start_operation(*_args); true; end
     def commit_operation; true; end
@@ -920,7 +927,7 @@ class TestNBTuBepPro < Minitest::Test
     w1_spec = specs.find { |sp| sp[:name] == "W1_Blum_HF" }
     assert_equal %w[Canh_BlumHF_Duoi Canh_BlumHF_Tren], w1_spec[:geom_local][:doors].map { |d| d[:name] }.sort, "Blum HF must detect only its 2 real doors, never hardware boxes"
     payload = NB_TuBep_Pro.drawing_studio_payload({ "scope" => "all" })
-    assert_equal "49.0", payload[:version]
+    assert_equal "50.0", payload[:version]
     assert_equal 5, payload[:all_count]
     refute_empty payload[:preview_svg]
 
@@ -970,7 +977,7 @@ class TestNBTuBepPro < Minitest::Test
     assert_includes csv, "Piston thủy lực cánh lật"
 
     # 6. Verify V48.1 version & default GitHub Auto-Updater config
-    assert_equal "49.0", NB_TuBep_Pro::VERSION
+    assert_equal "50.0", NB_TuBep_Pro::VERSION
     assert_equal "buivietnam2002-ctrl/nb-kitchen-sketchup", NB_TuBep_Pro.updater_config["repo"]
   end
 
@@ -1264,5 +1271,133 @@ class TestNBTuBepPro < Minitest::Test
     prev_tech = NB_TuBep_Pro.drawing_studio_payload({ "drawing_type" => "technical", "scope" => "all" })
     assert_includes prev_tech[:preview_svg], "MẶT ĐỨNG TỦ BẾP (CÓ CÁNH)"
     assert_includes prev_tech[:preview_svg], "door-swing-overlays"
+  end
+
+  # ---------------- V50.0 DRAWER SLIDES (BI / AM / HOP), CUSTOM HARDWARE CNC & PLAN -> 3D BUILDER ----------------
+  def test_v50_drawer_slides_custom_hardware_and_plan_to_3d_builder
+    require "rexml/document"
+    model = Sketchup.active_model
+    begin
+      # 1. Test 3 Drawer Slide Types: Ray Bi (1), Ray Am (2), Ray Hop Metal Box (3) + CNC hole drilling
+      d_bi = model.definitions.add("V50_RayBi")
+      c_bi = model.active_entities.add_instance(d_bi, Geom::Transformation.translation([0, 0, 0]))
+      NB_TuBep_Pro.rebuild_cabinet(c_bi, NB_TuBep_Pro::DEFAULTS.merge(
+        "a01_ten_module" => "NK_RayBi", "n06_kieu_mo" => 3, "n30_nk_ray_loai" => 1, "n08_bl_hien" => 1
+      ))
+      bi_names = c_bi.definition.entities.grep(Sketchup::Group).map(&:name)
+      assert_includes bi_names, "Hop_NK1"
+      assert_includes bi_names, "Lo_CNC_Hop_NK1", "Ray Bi must drill CNC mounting holes group"
+
+      d_am = model.definitions.add("V50_RayAm")
+      c_am = model.active_entities.add_instance(d_am, Geom::Transformation.translation([800.0.mm, 0, 0]))
+      NB_TuBep_Pro.rebuild_cabinet(c_am, NB_TuBep_Pro::DEFAULTS.merge(
+        "a01_ten_module" => "NK_RayAm", "n06_kieu_mo" => 3, "n30_nk_ray_loai" => 2, "n08_bl_hien" => 1
+      ))
+      am_hop = c_am.definition.entities.grep(Sketchup::Group).find { |g| g.name == "Hop_NK1" }
+      assert am_hop
+      am_parts = am_hop.entities.grep(Sketchup::Group).map(&:name)
+      assert_includes am_parts, "Day_NK_RayAm_Thut13", "Ray Am must recess bottom 13mm"
+      assert_includes am_parts, "Thanh_Sau_Giua_Khau", "Ray Am must notch rear panel for concealed slide"
+      assert_includes am_parts, "Khoa_Cam_RayAm_T", "Ray Am must include front locking cam"
+      assert_includes c_am.definition.entities.grep(Sketchup::Group).map(&:name), "Lo_CNC_Hop_NK1"
+
+      d_hop = model.definitions.add("V50_RayHop")
+      c_hop = model.active_entities.add_instance(d_hop, Geom::Transformation.translation([1600.0.mm, 0, 0]))
+      NB_TuBep_Pro.rebuild_cabinet(c_hop, NB_TuBep_Pro::DEFAULTS.merge(
+        "a01_ten_module" => "NK_RayHop", "n06_kieu_mo" => 12, "n30_nk_ray_loai" => 3, "n08_bl_hien" => 1
+      ))
+      hop_grp = c_hop.definition.entities.grep(Sketchup::Group).find { |g| g.name == "Hop_NK1" }
+      hop_parts = hop_grp.entities.grep(Sketchup::Group).map(&:name)
+      assert_includes hop_parts, "ThanhKimLoai_Trai", "Ray Hop must build metal sides"
+      assert_includes hop_parts, "Day_NK_RayHop"
+      refute_includes hop_parts, "Thanh_Trai", "Ray Hop must NOT build wooden side panels"
+
+      sp_hop = NB_TuBep_Pro.extract_cabinet_spec(c_hop, 1)
+      hop_bom_parts = sp_hop[:bom][:panels].map { |p| p[:part] }
+      assert hop_bom_parts.any? { |n| n.include?("Ray hộp") }, "Ray Hop BOM must specify metal-box bottom/back cuts"
+      refute hop_bom_parts.any? { |n| n.include?("Trái/Phải") }, "Ray Hop BOM must omit wooden left/right drawer sides"
+
+      # 2. Test Custom Hardware Creation (Name + Drawer/Accessory Structure + Custom CNC Mounting Holes)
+      saved_res = NB_TuBep_Pro.upsert_custom_hardware_item({
+        "name" => "Giá Dao Thớt Garis GD02.35", "kind" => "accessory", "brand" => "Garis",
+        "sys" => "base", "tiers" => 2, "depth" => 475, "height" => 480,
+        "holes" => [
+          { "panel" => "both_sides", "y" => 37, "z" => 48, "d" => 5, "depth" => 12, "note" => "Vít Garis trước" },
+          { "panel" => "both_sides", "y" => 261, "z" => 48, "d" => 5, "depth" => 12, "note" => "Vít Garis giữa" },
+          { "panel" => "both_sides", "y" => 421, "z" => 360, "d" => 5, "depth" => 12, "note" => "Dẫn hướng trên" }
+        ]
+      })
+      assert saved_res["ok"]
+      chw = saved_res["item"]
+      assert_equal "Giá Dao Thớt Garis GD02.35", chw["name"]
+
+      d_pk = model.definitions.add("V50_CustomPK")
+      c_pk = model.active_entities.add_instance(d_pk, Geom::Transformation.translation([2400.0.mm, 0, 0]))
+      NB_TuBep_Pro.rebuild_cabinet(c_pk, NB_TuBep_Pro::DEFAULTS.merge(
+        "a01_ten_module" => "Khoang_Garis_Custom", "lenx" => 350, "n06_kieu_mo" => 7,
+        "n14_pk_loai" => 99, "n35_pk_custom_id" => chw["id"], "n36_pk_custom_json" => JSON.generate(chw), "n08_bl_hien" => 1
+      ))
+      pk_names = c_pk.definition.entities.grep(Sketchup::Group).map(&:name)
+      assert_includes pk_names, "PK_Custom_T1"
+      assert_includes pk_names, "PK_Custom_T2"
+      assert_includes pk_names, "Lo_CNC_PK_Custom", "Custom accessory must drill 3D CNC mounting holes"
+      sp_pk = NB_TuBep_Pro.extract_cabinet_spec(c_pk, 1)
+      assert sp_pk[:bom][:hardware].any? { |h| h[:item].include?("Giá Dao Thớt Garis GD02.35") }
+      gable_svg = NB_TuBep_Pro.render_gable_cnc_sheet(sp_pk, NB_TuBep_Pro::DRAWING_DEFAULTS, 1, 1)
+      assert_includes gable_svg, "3 lỗ CNC Ray/PK", "Gable CNC sheet must render custom CNC mounting holes"
+      NB_TuBep_Pro.delete_custom_hardware_item(chw["id"])
+
+      # 3. Test Plan & Elevation -> Auto 3D Model Builder (Hatches + Doors/Windows/Columns + Smart Layout + 3D Generation)
+      plan_cfg = NB_TuBep_Pro.default_plan_config.merge(
+        "layout" => "L_left", "wall_a" => 3600.0, "wall_b" => 2400.0,
+        "wall_hatch" => "brick", "floor_hatch" => "tile_600", "replace_old" => true
+      )
+      plan_cfg["modules"] = NB_TuBep_Pro.auto_generate_plan_modules(plan_cfg)
+      assert plan_cfg["modules"].size >= 6, "Auto-layout must generate complete base + wall + top kitchen modules"
+
+      plan_svg = NB_TuBep_Pro.render_plan_builder_plan_svg(plan_cfg)
+      assert_includes plan_svg, "pb_h_brick", "Plan SVG must contain brick wall hatch"
+      assert_includes plan_svg, "pb_f_tile600", "Plan SVG must contain 600x600 floor tile hatch"
+      assert_includes plan_svg, "pb_h_concrete", "Plan SVG must contain concrete hatch for technical column"
+      assert_includes plan_svg, "<path d=\"M ", "Plan SVG must draw 90-degree door swing arc"
+      assert_equal "svg", REXML::Document.new(plan_svg).root.name
+
+      elev_svg = NB_TuBep_Pro.render_plan_builder_elev_svg(plan_cfg, "A")
+      assert_includes elev_svg, "MẶT ĐỨNG TỦ BẾP — TƯỜNG A"
+      assert_includes elev_svg, "Ray Âm"
+      assert_equal "svg", REXML::Document.new(elev_svg).root.name
+
+      # Execute One-Click 3D Model Builder!
+      res3d = NB_TuBep_Pro.build_kitchen_3d_from_plan(plan_cfg)
+      assert res3d["ok"], "build_kitchen_3d_from_plan failed: #{res3d['message']}"
+      assert res3d["cabinets_count"] >= 6
+
+      arch_grp = model.active_entities.grep(Sketchup::Group).find { |g| g.name == "NB_KienTruc_Bep" }
+      assert arch_grp, "3D model must contain NB_KienTruc_Bep architecture group"
+      arch_children = arch_grp.entities.grep(Sketchup::Group).map(&:name)
+      assert_includes arch_children, "San_Bep"
+      assert_includes arch_children, "Tuong_A"
+      assert_includes arch_children, "Tuong_B"
+      assert_includes arch_children, "Mat_Da_Bep_A"
+      assert_includes arch_children, "Kinh_Op_Bep_A"
+
+      # Verify pierced window & door 3D entities exist inside Tuong_A and Tuong_B
+      wall_a_grp = arch_grp.entities.grep(Sketchup::Group).find { |g| g.name == "Tuong_A" }
+      wall_a_parts = wall_a_grp.entities.grep(Sketchup::Group).map(&:name)
+      assert wall_a_parts.any? { |n| n.include?("Glass_") }, "Wall A must build real 3D window glass"
+      assert wall_a_parts.any? { |n| n.include?("Column_") }, "Wall A must build real 3D column box"
+      wall_b_grp = arch_grp.entities.grep(Sketchup::Group).find { |g| g.name == "Tuong_B" }
+      assert wall_b_grp.entities.grep(Sketchup::Group).map(&:name).any? { |n| n.include?("DoorLeaf_") }, "Wall B must build real 3D door leaf"
+
+      # Verify Type 2 Technical Drawing automatically embeds Architectural Floor Plan with Hatches & Doors!
+      specs_3d = NB_TuBep_Pro.collect_drawing_cabinets("all")
+      html_t2 = NB_TuBep_Pro.generate_drawing_html(specs_3d.first(2), { "drawing_type" => "technical" })
+      assert_includes html_t2, "MẶT BẰNG KIẾN TRÚC &amp; BỐ TRÍ TỦ BẾP"
+      assert_includes html_t2, "NB Plan Builder"
+      assert_includes html_t2, "pb_h_brick"
+    ensure
+      model.set_attribute(NB_TuBep_Pro::DICT_PLAN, "plan_json", "")
+      File.delete(NB_TuBep_Pro.custom_hw_store_path) if File.exist?(NB_TuBep_Pro.custom_hw_store_path)
+    end
   end
 end

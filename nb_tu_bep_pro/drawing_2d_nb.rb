@@ -92,15 +92,18 @@ module NB_TuBep_Pro
   PK_LOAI_LABELS = {
     1  => "Giá xoong nồi + Bát đĩa (2 tầng)",
     2  => "Xoong nồi + Bát đĩa + Khay thìa dĩa (3 tầng)",
-    3  => "Giá dao thớt / Gia vị chai lọ",
+    3  => "Giá dao thớt đa năng",
     4  => "Thùng gạo âm tủ",
-    5  => "Thùng rác âm tủ",
+    5  => "Thùng rác âm tủ (Đơn/Đôi)",
     6  => "Giá góc liên hoàn / Mâm xoay",
     7  => "Giá bát cố định",
     8  => "Giá bát nâng hạ",
     9  => "Giá gia vị nâng hạ",
     10 => "Tủ kho 6 tầng",
-    11 => "Khoang lò nướng / Vi sóng"
+    11 => "Khoang lò nướng / Vi sóng",
+    12 => "Giá gia vị chai lọ (150–400mm)",
+    13 => "Kệ chai lọ tẩy rửa dưới chậu",
+    99 => "Phụ kiện tùy chỉnh (Tự tạo)"
   }.freeze
 
   PK_HANG_LABELS = {
@@ -1114,13 +1117,26 @@ module NB_TuBep_Pro
     end
 
     if s[:nk_cnt] >= 1 && !s[:has_pk]
-      d_nk = [st - 60.0 - dv, 120.0].max
-      w_nk_in = [rw - 2.0 * dv - 26.0, 80.0].max
+      chw_nk = respond_to?(:resolve_custom_hw_for_cabinet) ? resolve_custom_hw_for_cabinet(cfg) : nil
+      dspec  = respond_to?(:resolve_drawer_slide_spec) ? resolve_drawer_slide_spec(cfg, st, dv, chw_nk) : nil
+      st_t   = dspec ? dspec[:slide_type] : 1
+      w_lot  = [rw - 2.0 * dv, 80.0].max
+      d_nk   = dspec ? dspec[:d_box] : [st - 60.0 - dv, 120.0].max
+      dv_nk  = dspec ? dspec[:box_thk] : dv
+      db_nk  = dspec ? dspec[:bot_thk] : 9.0
       s[:nk_heights].each_with_index do |ht, idx|
         bh = (s[:nk_cnt] == 1 && ht > 360.0) ? [[ht * 0.36, 160.0].max, 220.0].min : (ht > 180.0 ? 140.0 : [ht - 35.0, 45.0].max)
-        panels << { part: "Thành hộp NK#{idx + 1} (Trái/Phải)", w: d_nk, h: bh, t: dv, qty: 2, mat: "Ván thùng #{fmt_mm(dv)}mm", note: "Hộp ngăn kéo" }
-        panels << { part: "Thành hộp NK#{idx + 1} (Trước/Sau)", w: [w_nk_in - 2.0 * dv, 40.0].max, h: bh, t: dv, qty: 2, mat: "Ván thùng #{fmt_mm(dv)}mm", note: "Hộp ngăn kéo" }
-        panels << { part: "Đáy hộp NK#{idx + 1} (9mm)", w: [w_nk_in - 2.0 * dv, 40.0].max, h: [d_nk - 2.0 * dv, 40.0].max, t: 9.0, qty: 1, mat: "Ván hậu 9mm", note: "Đáy ngăn kéo" }
+        if st_t == 3
+          panels << { part: "Đáy hộp NK#{idx + 1} (Ray hộp #{fmt_mm(db_nk)}mm)", w: [w_lot - 75.0, 60.0].max, h: [d_nk - 10.0, 80.0].max, t: db_nk, qty: 1, mat: "Ván thùng #{fmt_mm(db_nk)}mm", note: "Cắt lọt lòng Ray hộp (W−75)" }
+          panels << { part: "Thành sau NK#{idx + 1} (Ray hộp)", w: [w_lot - 87.0, 50.0].max, h: [bh - db_nk, 40.0].max, t: dv_nk, qty: 1, mat: "Ván thùng #{fmt_mm(dv_nk)}mm", note: "Thành sau Ray hộp (W−87)" }
+        else
+          gap_s   = dspec ? dspec[:side_gap] : 12.7
+          w_nk_in = [w_lot - 2.0 * gap_s, 80.0].max
+          nk_note = (st_t == 2) ? "Ray âm: Thụt đáy 13mm + Khấu hậu 33×15" : "Ray bi 3 tầng (Khe #{fmt_mm(gap_s)}mm/bên)"
+          panels << { part: "Thành hộp NK#{idx + 1} (Trái/Phải)", w: d_nk, h: bh, t: dv_nk, qty: 2, mat: "Ván thùng #{fmt_mm(dv_nk)}mm", note: nk_note }
+          panels << { part: "Thành hộp NK#{idx + 1} (Trước/Sau)", w: [w_nk_in - 2.0 * dv_nk, 40.0].max, h: bh, t: dv_nk, qty: 2, mat: "Ván thùng #{fmt_mm(dv_nk)}mm", note: (st_t == 2 ? "Hậu khấu góc 33×15 + Ø6" : "Hộp ngăn kéo") }
+          panels << { part: "Đáy hộp NK#{idx + 1} (#{fmt_mm(db_nk)}mm)", w: [w_nk_in - 2.0 * dv_nk, 40.0].max, h: [d_nk - 2.0 * dv_nk, 40.0].max, t: db_nk, qty: 1, mat: "Ván đáy #{fmt_mm(db_nk)}mm", note: (st_t == 2 ? "Thụt lên 13mm chứa ray âm" : "Đáy ngăn kéo") }
+        end
       end
     end
 
@@ -1217,10 +1233,19 @@ module NB_TuBep_Pro
       hardware << { item: "Bản lề bật nóc (Lật đơn)", qty: bl_top, unit: "Chiếc", note: "Đế bắt nóc" } if [2, 5, 6].include?(s[:tn_type])
     end
     if s[:nk_cnt] >= 1 && !s[:has_pk]
-      hardware << { item: "Bộ ray trượt giảm chấn (#{fmt_mm([st - 60.0 - dv, 300.0].max)}mm)", qty: s[:nk_cnt], unit: "Bộ", note: (s[:nk_cnt] == 1 ? "Ngăn kéo mở đơn" : "#{s[:nk_cnt]} tầng") }
+      chw_nk = respond_to?(:resolve_custom_hw_for_cabinet) ? resolve_custom_hw_for_cabinet(cfg) : nil
+      dspec  = respond_to?(:resolve_drawer_slide_spec) ? resolve_drawer_slide_spec(cfg, st, dv, chw_nk) : nil
+      ray_nm = dspec ? dspec[:slide_label] : "Bộ ray trượt giảm chấn"
+      ray_ln = dspec ? fmt_mm(dspec[:slide_len]) : fmt_mm([st - 60.0 - dv, 300.0].max)
+      hardware << { item: "#{ray_nm} (L=#{ray_ln}mm)", qty: s[:nk_cnt], unit: "Bộ", note: (s[:nk_cnt] == 1 ? "Ngăn kéo mở đơn • #{(dspec && dspec[:holes] ? dspec[:holes].size : 0)} lỗ CNC/bên" : "#{s[:nk_cnt]} tầng • CNC 32mm") }
     end
     if s[:has_pk]
-      hardware << { item: "#{PK_HANG_LABELS[s[:pk_hang]] || 'Eurogold'} — #{PK_LOAI_LABELS[s[:pk_loai]] || 'Phụ kiện khoang'}", qty: 1, unit: "Bộ", note: (cfg["n15_pk_dong"].to_i == 1 ? "Inox 304" : "Hộp nhôm") }
+      chw_pk = respond_to?(:resolve_custom_hw_for_cabinet) ? resolve_custom_hw_for_cabinet(cfg) : nil
+      if s[:pk_loai] == 99 && chw_pk
+        hardware << { item: "#{chw_pk['brand']} — #{chw_pk['name']} (Tự tạo)", qty: 1, unit: "Bộ", note: "#{chw_pk['tiers']} tầng • #{(chw_pk['holes'] || []).size} lỗ CNC" }
+      else
+        hardware << { item: "#{PK_HANG_LABELS[s[:pk_hang]] || 'Eurogold'} — #{PK_LOAI_LABELS[s[:pk_loai]] || 'Phụ kiện khoang'}", qty: 1, unit: "Bộ", note: (cfg["n15_pk_dong"].to_i == 1 ? "Inox 304" : "Hộp nhôm") }
+      end
     end
     if s[:legs].any?
       hardware << { item: "Chân nhựa tăng chỉnh H=#{fmt_mm(s[:cao_chan])}mm", qty: s[:legs].size, unit: "Chiếc", note: "4 lỗ vít Ø3mm/chân" }
@@ -2050,6 +2075,15 @@ module NB_TuBep_Pro
           end
         end
 
+        # Overlay lo dinh vi CNC Ray ngan keo (Bi / Am / Hop) & Phu kien (Tieu chuan + Tu tao)
+        cnc_slide_holes = (opts["show_cnc"] && respond_to?(:collect_drawer_and_hw_cnc_holes)) ? collect_drawer_and_hw_cnc_holes(s) : []
+        side_key = (vt_key == "hoi_trai") ? "left" : "right"
+        side_cnc = cnc_slide_holes.select { |h| h[:panel] == "both_sides" || h[:panel] == side_key }
+        side_cnc.each do |ch_h|
+          hp = res_g[:to_px].call(res_g[:umin] + ch_h[:y], ch_h[:z])
+          out << %(<circle cx="#{format('%.1f', hp[0])}" cy="#{format('%.1f', hp[1])}" r="2.6" fill="#f97316" fill-opacity="0.30" stroke="#ea580c" stroke-width="1.2"/>)
+        end
+
         if has_conn && opts["show_cnc"]
           [[80.0, 80.0], [w_mm - 80.0, 80.0], [80.0, h_mm - 80.0], [w_mm - 80.0, h_mm - 80.0]].each do |du, dv|
             cp = res_g[:to_px].call(res_g[:umin] + du, res_g[:vmin] + dv)
@@ -2060,6 +2094,7 @@ module NB_TuBep_Pro
         # Chu thich chan trang cot
         notes = []
         notes << "Đế BL 37/32mm" if s[:hien_bl] && has_hinge_side && opts["show_cnc"]
+        notes << "#{side_cnc.size} lỗ CNC Ray/PK" if side_cnc.any?
         notes << "4×Ø5.5mm liên kết" if has_conn && opts["show_cnc"]
         h_cnt = s[:holes].count { |h| h["vt"] == vt_key }
         notes << "#{h_cnt} lỗ khoét/khấu" if h_cnt > 0
@@ -2101,6 +2136,16 @@ module NB_TuBep_Pro
     end)
   end
 
+  def render_arch_plan_cad_sheet(plan_cfg, opts, sheet_no, total_sheets)
+    title = "MẶT BẰNG KIẾN TRÚC BẾP (HATCH VẬT LIỆU & CỬA ĐI / CỬA SỔ)"
+    sub   = "Dựng từ NB Plan Builder V#{VERSION} — Tường #{plan_cfg['wall_hatch']} • Sàn #{plan_cfg['floor_hatch']} • #{(plan_cfg['openings'] || []).size} chi tiết cửa/cột"
+    wrap_cad_sheet(opts, sheet_no, total_sheets, title, sub, lambda do |cx, cy, cw, ch|
+      inner_svg = render_plan_builder_plan_svg(plan_cfg, cw, ch)
+      # Nhung truc tiep <svg> con vao vung ve cua khung ten CAD 2D NB
+      inner_svg.sub(%r{<svg\b}, %(<svg x="#{format('%.1f', cx)}" y="#{format('%.1f', cy)}" width="#{format('%.1f', cw)}" height="#{format('%.1f', ch)}"))
+    end)
+  end
+
   # ==============================================================================
   # 9. XUAT HTML + VECTOR SVG (IN PDF A3/A4 NGANG)
   # ==============================================================================
@@ -2109,6 +2154,15 @@ module NB_TuBep_Pro
     dtype = cfg["drawing_type"].to_s
     dtype = "both" unless %w[assembly technical both].include?(dtype)
     sheets_html = []
+
+    saved_plan = nil
+    if defined?(Sketchup) && Sketchup.active_model && Sketchup.active_model.respond_to?(:get_attribute) && defined?(DICT_PLAN)
+      raw_p = Sketchup.active_model.get_attribute(DICT_PLAN, "plan_json", "").to_s
+      if !raw_p.empty?
+        parsed_p = JSON.parse(raw_p) rescue nil
+        saved_plan = parsed_p if parsed_p.is_a?(Hash) && respond_to?(:render_plan_builder_plan_svg)
+      end
+    end
 
     sheet_jobs = []
     if dtype == "assembly"
@@ -2119,6 +2173,7 @@ module NB_TuBep_Pro
       sheet_jobs << [:bom, nil] if cfg["include_bom"]
     elsif dtype == "technical"
       if cfg["include_overview"]
+        sheet_jobs << [:arch_plan, saved_plan] if saved_plan
         sheet_jobs << [:tech_plan, nil]
         sheet_jobs << [:tech_elev, nil]
       end
@@ -2128,6 +2183,7 @@ module NB_TuBep_Pro
       sheet_jobs << [:bom, nil] if cfg["include_bom"]
     else
       if cfg["include_overview"]
+        sheet_jobs << [:arch_plan, saved_plan] if saved_plan
         sheet_jobs << [:tech_plan, nil]
         sheet_jobs << [:tech_elev, nil]
       end
@@ -2143,6 +2199,8 @@ module NB_TuBep_Pro
     sheet_jobs.each_with_index do |(kind, s), idx|
       sno = idx + 1
       case kind
+      when :arch_plan
+        sheets_html << %(<section class="print-page" data-sheet="#{sno}">#{render_arch_plan_cad_sheet(s, cfg, sno, total)}</section>)
       when :tech_plan
         sheets_html << %(<section class="print-page" data-sheet="#{sno}">#{render_tech_plan_sheet(specs, cfg, sno, total)}</section>)
       when :tech_elev
