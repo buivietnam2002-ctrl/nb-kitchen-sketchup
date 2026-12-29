@@ -336,11 +336,14 @@ module NB_TuBep_Pro
       end
       begin
         return JSON.parse(body_str)
-      rescue => je
+      rescue JSON::ParserError
         if body_str.include?("accounts.google.com") || body_str.include?("ServiceLogin") || body_str.include?("Sign in")
           return { "ok" => false, "reason" => "auth_required", "message" => "Apps Script đang chặn quyền truy cập! Hãy vào Apps Script → Triển khai → Quản lý triển khai → chỉnh 'Ai có quyền truy cập' = 'Mọi người' (Anyone)." }
         end
-        return { "ok" => false, "reason" => "parse_error", "message" => "Google Apps Script không trả về JSON hợp lệ (hãy kiểm tra đúng URL .../exec và quyền Web App = Anyone): #{je.message}" }
+        if body_str =~ /<!DOCTYPE\s+html|<html\b|script\.googleusercontent\.com|NB CAD 2D KITCHEN|renderAdminLvMatrix/i
+          return { "ok" => false, "reason" => "html_instead_of_json", "message" => "Kết nối được Apps Script nhưng bản triển khai đang trả về giao diện Web HTML thay vì JSON! Hãy mở Apps Script → dán mã v174 mới nhất (có doGet action=ping) → bấm Triển khai → Quản lý triển khai → biểu tượng bút chì ✎ → chọn 'Phiên bản mới' → Triển khai." }
+        end
+        return { "ok" => false, "reason" => "parse_error", "message" => "Google Apps Script không trả về JSON hợp lệ. Kiểm tra đúng URL kết thúc bằng /exec và đã triển khai Phiên bản mới." }
       end
     end
   rescue OpenSSL::SSL::SSLError => e

@@ -920,7 +920,7 @@ class TestNBTuBepPro < Minitest::Test
     w1_spec = specs.find { |sp| sp[:name] == "W1_Blum_HF" }
     assert_equal %w[Canh_BlumHF_Duoi Canh_BlumHF_Tren], w1_spec[:geom_local][:doors].map { |d| d[:name] }.sort, "Blum HF must detect only its 2 real doors, never hardware boxes"
     payload = NB_TuBep_Pro.drawing_studio_payload({ "scope" => "all" })
-    assert_equal "48.1", payload[:version]
+    assert_equal "48.2", payload[:version]
     assert_equal 5, payload[:all_count]
     refute_empty payload[:preview_svg]
 
@@ -968,7 +968,7 @@ class TestNBTuBepPro < Minitest::Test
     assert_includes csv, "Piston thủy lực cánh lật"
 
     # 6. Verify V48.1 version & default GitHub Auto-Updater config
-    assert_equal "48.1", NB_TuBep_Pro::VERSION
+    assert_equal "48.2", NB_TuBep_Pro::VERSION
     assert_equal "buivietnam2002-ctrl/nb-kitchen-sketchup", NB_TuBep_Pro.updater_config["repo"]
   end
 

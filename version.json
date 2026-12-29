@@ -1,6 +1,6 @@
 {
-  "version": "48.1",
-  "notes": "NB Tu Bep Pro V48.1: Sua triet de loi ket noi Google Sheet tren SketchUp Windows/macOS: (1) Tu dong chuyen sang fetch() cua Chromium tich hop san trong SketchUp (dung chung chung chi SSL he dieu hanh, khong bao gio loi OpenSSL VERIFY_PEER); (2) Phat hien thong minh khi dan nham link Google Sheet (docs.google.com/spreadsheets) hoac link /dev thay vi URL Web App .../exec; (3) Them nut Mo Sheet & huong dan 3 buoc lay link Apps Script Web App trong khung Dang nhap.",
+  "version": "48.2",
+  "notes": "NB Tu Bep Pro V48.2: Sua triet de loi in tran HTML 3.5MB tu JSON::ParserError khi Google Apps Script tra ve trang Web HTML cu thay vi JSON; bao loi ngan gon & huong dan cap nhat 'Phien ban moi' tren Apps Script Web App.",
   "files": [
     {
       "remote": "nb_tu_bep_pro/main.rb",

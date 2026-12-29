@@ -545,12 +545,15 @@
         parsed = JSON.parse(txt);
       } catch (e) {
         const blocked = /accounts\.google\.com|ServiceLogin|Sign in/i.test(txt);
+        const isHtmlApp = /<!DOCTYPE\s+html|<html\b|script\.googleusercontent\.com|NB CAD 2D KITCHEN|renderAdminLvMatrix/i.test(txt);
         parsed = {
           ok: false,
-          reason: blocked ? "auth_required" : "parse_error",
+          reason: blocked ? "auth_required" : (isHtmlApp ? "html_instead_of_json" : "parse_error"),
           message: blocked
             ? "Apps Script đang yêu cầu đăng nhập! Hãy mở Apps Script → Triển khai → Quản lý triển khai → chỉnh 'Ai có quyền truy cập' = 'Mọi người' (Anyone)."
-            : "Phản hồi từ Apps Script không phải JSON hợp lệ. Kiểm tra đúng URL kết thúc bằng /exec."
+            : (isHtmlApp
+              ? "Kết nối được Apps Script nhưng bản triển khai đang trả về giao diện Web HTML thay vì JSON! Hãy mở Apps Script → dán mã v174 mới nhất → Triển khai → Quản lý triển khai → ✎ → chọn 'Phiên bản mới' → Triển khai."
+              : "Phản hồi từ Apps Script không phải JSON hợp lệ. Kiểm tra đúng URL kết thúc bằng /exec.")
         };
       }
       if (window.sketchup && sketchup.browser_fetch_done) {
