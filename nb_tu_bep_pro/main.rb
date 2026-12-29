@@ -21,7 +21,7 @@ require 'json'
 module NB_TuBep_Pro
   extend self
 
-  VERSION             = "47.0".freeze
+  VERSION             = "48.0".freeze
   DEFAULT_GITHUB_REPO = "buivietnam2002-ctrl/nb-kitchen-sketchup".freeze
   PREF_SEC            = "NB_TuBep_Pro_Updater".freeze
   DICT       = "nb_tu_bep_v46".freeze
@@ -33,6 +33,7 @@ module NB_TuBep_Pro
   PREF_DIM   = "NB_TuBep_Pro_Dim".freeze
   ICON_DIM_FALLBACK_B64 = "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACZElEQVR4nO2br08DMRTHvywIHIbMITELfgshCAgGwRIECRkWgcJNYPgb0LNgECRDYAgThJDNEwwSt8zgUIAgXbpe764/rn2060fdbu36vt++u9vduwKJ+WZBp3Hr8evHVSBVMtxZUtal1DAU4SIqRhQ2CFW4SJERuV/IxL+dbFcVk1MavUFmX54J0p2i+FCEi4hGyEyoiTtiEQ9kY5dldcaAoh8IkTINMwbwDsUgnsFrEbOgMAOKaPQG0pONK1yNNzXAdPYnN+8Vh+RmvLwsMM4AAHhaXrUK6j+MZ2wACwYAVg7XKgmGYrxFk078DGx9fqDRqyweKS7N1s4AUbxrePEuxtPKAJl4l5dLH2YrZwAfjI9j3td4ygawIHyI9zme1jnAl3if41n9D4iBKA0Yt5vKbY3+BwD+b5ZUx2Pix+0m6v1RafuoMoCfeRXxgEUGvL7cG/W7exgCAPZ3W9p91zf2AMjvBb6vj6fbtc4VJp2/7bITaRQZIIrXwTgDGJsHZ1rtu6dH2v2eby9nPvOzyqc9E69z+Qw6A0yOeZGgDWCiTcUDgRsA2IkHIjDAlmQAdQDUJAOoA6AmGUAdADXJAOoAqEkGUAdATTKAOgBqkgHUAVCTDKAOgJooDdCpDEVnAHtErmqC9WNx8ZF1GawwottPBb4+4LwyREmVlSFjA1iZypTzC6vuM5BWhijIqwzV+yOgr/dSxfQkyL9K7vMVWBt0KkO8Jl5r0FeBKipDmQUEMb4xnjf7QEkGhHIoFFGmIWOA6FDIJqgsmUmLpop+aK6XzfGEaoT1wkmRUIzQWTqbmHd+AXrx59HT6CyuAAAAAElFTkSuQmCC".freeze
   ICON_DRAWING2D_FALLBACK_B64 = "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".freeze
+  ICON_AUTH_FALLBACK_B64 = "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".freeze
 
   DEFAULT_DIM_OPTS = {
     "overall"       => true,
@@ -6166,13 +6167,15 @@ module NB_TuBep_Pro
             "message" => "Cap nhat thanh cong V#{new_ver} (#{staged.size} file)! Dang nap lai..."
           })
 
-          # Hot reload main.rb + drawing_2d_nb.rb & lam moi giao dien ngay lap tuc
+          # Hot reload main.rb + drawing_2d_nb.rb + auth_sync.rb & lam moi giao dien ngay lap tuc
           UI.start_timer(0.25, false) do
             begin
               main_path = File.join(target_dir, "main.rb")
               load(main_path) if File.exist?(main_path)
               d2d_path = File.join(target_dir, "drawing_2d_nb.rb")
               load(d2d_path) if File.exist?(d2d_path)
+              auth_path = File.join(target_dir, "auth_sync.rb")
+              load(auth_path) if File.exist?(auth_path)
               if @dialog && @dialog.visible?
                 @dialog.close
                 @dialog = nil
@@ -6197,6 +6200,11 @@ module NB_TuBep_Pro
                 @drawing_dialog.close
                 @drawing_dialog = nil
                 UI.start_timer(0.55, false) { NB_TuBep_Pro.show_drawing_studio }
+              end
+              if @login_dialog && @login_dialog.visible?
+                @login_dialog.close
+                @login_dialog = nil
+                UI.start_timer(0.65, false) { NB_TuBep_Pro.show_login_dialog }
               end
               UI.messagebox("Da cap nhat thanh cong len phien ban V#{new_ver}!\nKhong can khoi dong lai SketchUp.")
             rescue => e
@@ -6512,6 +6520,9 @@ module NB_TuBep_Pro
 
   # ---------------- 7. BANG DIEU KHIEN HTMLDIALOG & OBSERVERS ----------------
   def show_panel
+    if respond_to?(:ensure_feature_access!)
+      return unless ensure_feature_access!("cad_draw", "Bảng Điều Khiển Tủ Bếp NB") { show_panel }
+    end
     if @dialog && @dialog.visible?
       @dialog.bring_to_front
       push_selection_to_panel
@@ -6519,8 +6530,8 @@ module NB_TuBep_Pro
     end
 
     @dialog = UI::HtmlDialog.new(
-      dialog_title: "NB Tu Bep Pro V47.0 - Bang Dieu Khien",
-      preferences_key: "NB_TuBep_Pro_V47.0_Panel",
+      dialog_title: "NB Tu Bep Pro V#{VERSION} - Bang Dieu Khien",
+      preferences_key: "NB_TuBep_Pro_V48.0_Panel",
       scrollable: false,
       resizable: true,
       width: 400,
@@ -6589,6 +6600,16 @@ module NB_TuBep_Pro
       show_drawing_studio
     end
 
+    @dialog.add_action_callback("open_login") do |_ctx|
+      show_login_dialog if respond_to?(:show_login_dialog)
+    end
+
+    @dialog.add_action_callback("get_auth_badge") do |_ctx|
+      if respond_to?(:auth_badge_summary)
+        @dialog.execute_script("if(typeof onAuthBadgeUpdate==='function'){onAuthBadgeUpdate(#{JSON.generate(auth_badge_summary)});}")
+      end
+    end
+
     @dialog.show
     attach_observers
   end
@@ -6618,6 +6639,9 @@ module NB_TuBep_Pro
   end
 
   def show_extra_studio
+    if respond_to?(:ensure_feature_access!)
+      return unless ensure_feature_access!("quote_module", "Vẽ Tấm Ốp / Hồi / Phào Rời NB") { show_extra_studio }
+    end
     if @extra_dialog && @extra_dialog.visible?
       @extra_dialog.bring_to_front
       push_selection_to_extra_studio
@@ -6626,13 +6650,13 @@ module NB_TuBep_Pro
 
     html_path = File.join(plugin_dir, "extra_studio.html")
     unless File.exist?(html_path)
-      UI.messagebox("Chua tim thay file extra_studio.html trong #{plugin_dir}!\nHay cap nhat day du goi V47.0.")
+      UI.messagebox("Chua tim thay file extra_studio.html trong #{plugin_dir}!\nHay cap nhat day du goi V#{VERSION}.")
       return
     end
 
     @extra_dialog = UI::HtmlDialog.new(
-      dialog_title: "NB Ve Tam Op / Hoi / Phao Roi (V47.0)",
-      preferences_key: "NB_TuBep_Pro_V47.0_ExtraStudio",
+      dialog_title: "NB Ve Tam Op / Hoi / Phao Roi (V#{VERSION})",
+      preferences_key: "NB_TuBep_Pro_V48.0_ExtraStudio",
       scrollable: false,
       resizable: true,
       width: 410,
@@ -6874,6 +6898,9 @@ module NB_TuBep_Pro
   end
 
   def show_cutout_studio
+    if respond_to?(:ensure_feature_access!)
+      return unless ensure_feature_access!("quote_module", "Khấu Tủ Đa Hạng Mục & Định Vị Lỗ NB") { show_cutout_studio }
+    end
     if @cutout_dialog && @cutout_dialog.visible?
       @cutout_dialog.bring_to_front
       push_selection_to_cutout_studio
@@ -6882,14 +6909,13 @@ module NB_TuBep_Pro
 
     html_path = File.join(plugin_dir, "cutout_studio.html")
     unless File.exist?(html_path)
-      UI.messagebox("Chua tim thay file cutout_studio.html trong #{plugin_dir}!
-Hay cap nhat day du goi V47.0.")
+      UI.messagebox("Chua tim thay file cutout_studio.html trong #{plugin_dir}!\nHay cap nhat day du goi V#{VERSION}.")
       return
     end
 
     @cutout_dialog = UI::HtmlDialog.new(
-      dialog_title: "NB Khoet Tu & Dinh Vi Lo Ky Thuat (V47.0)",
-      preferences_key: "NB_TuBep_Pro_V47.0_CutoutStudio",
+      dialog_title: "NB Khoet Tu & Dinh Vi Lo Ky Thuat (V#{VERSION})",
+      preferences_key: "NB_TuBep_Pro_V48.0_CutoutStudio",
       scrollable: false,
       resizable: true,
       width: 900,
@@ -7737,6 +7763,9 @@ Hay cap nhat day du goi V47.0.")
   end
 
   def show_dim_studio
+    if respond_to?(:ensure_feature_access!)
+      return unless ensure_feature_access!("export_files", "NB Dim Tủ Pro & Dim Tổng") { show_dim_studio }
+    end
     if @dim_dialog && @dim_dialog.visible?
       @dim_dialog.bring_to_front
       push_selection_to_dim_studio
@@ -7745,13 +7774,13 @@ Hay cap nhat day du goi V47.0.")
 
     html_path = File.join(plugin_dir, "dim_studio.html")
     unless File.exist?(html_path)
-      UI.messagebox("Chua tim thay file dim_studio.html trong #{plugin_dir}!\nHay cap nhat day du goi V47.0.")
+      UI.messagebox("Chua tim thay file dim_studio.html trong #{plugin_dir}!\nHay cap nhat day du goi V#{VERSION}.")
       return
     end
 
     @dim_dialog = UI::HtmlDialog.new(
-      dialog_title: "NB Dim Tu Pro & Dim Tong (V47.0)",
-      preferences_key: "NB_TuBep_Pro_V47.0_DimStudio",
+      dialog_title: "NB Dim Tu Pro & Dim Tong (V#{VERSION})",
+      preferences_key: "NB_TuBep_Pro_V48.0_DimStudio",
       scrollable: false,
       resizable: true,
       width: 430,
@@ -7899,6 +7928,14 @@ Hay cap nhat day du goi V47.0.")
     end
 
     cmd_new = UI::Command.new("Tao Tu Bep NB Moi") do
+      if respond_to?(:ensure_feature_access!)
+        next unless ensure_feature_access!("cad_draw", "Tạo Tủ Bếp NB Mới") do
+          cur2 = selected_cabinet
+          off_x2 = cur2 ? (cur2.bounds.max.x.to_mm + 50.0) : 0.0
+          create_cabinet(off_x2)
+          show_panel
+        end
+      end
       cur = selected_cabinet
       off_x = cur ? (cur.bounds.max.x.to_mm + 50.0) : 0.0
       create_cabinet(off_x)
@@ -7961,8 +7998,8 @@ Hay cap nhat day du goi V47.0.")
     end
 
     cmd_drawing2d = UI::Command.new("Xuat Ban Ve Ky Thuat 2D (CAD NB)") { show_drawing_studio }
-    cmd_drawing2d.tooltip = "Xuat Ban Ve Ky Thuat 2D chuan CAD 2D NB (PDF / DXF / BOM CSV — V#{VERSION})"
-    cmd_drawing2d.status_bar_text = "Xuat bo ban ve 2D ky thuat (Mat bang/Dung, BVKT Thung 4 o, Phan ra Hoi CNC, BOM) sang HTML/PDF, DXF va Excel CSV."
+    cmd_drawing2d.tooltip = "Chieu 3D->2D & Xuat Ban Ve Ky Thuat chuan CAD 2D NB (PDF / DXF / BOM — V#{VERSION})"
+    cmd_drawing2d.status_bar_text = "Chieu thuc 3D->2D hoac chup Camera SketchUp giu nguyen ket cau thung/canh + net dut chieu mo canh, xuat PDF/DXF/CSV."
     icon_2d = File.join(plugin_dir, "icon_drawing2d.png")
     unless File.exist?(icon_2d)
       begin
@@ -7976,6 +8013,22 @@ Hay cap nhat day du goi V47.0.")
       cmd_drawing2d.large_icon = icon_2d
     end
 
+    cmd_auth = UI::Command.new("Tai Khoan & Dong Bo Google Sheet NB") { show_login_dialog if respond_to?(:show_login_dialog) }
+    cmd_auth.tooltip = "Dang nhap Tai khoan & Dong bo 2 chieu Google Sheet Ban quyen (V#{VERSION})"
+    cmd_auth.status_bar_text = "Dang nhap tai khoan/mat khau, dong bo Ma tran phan quyen LV1-LV4 & quan tri Google Sheet."
+    icon_a = File.join(plugin_dir, "icon_auth.png")
+    unless File.exist?(icon_a)
+      begin
+        require 'base64'
+        File.binwrite(icon_a, Base64.decode64(ICON_AUTH_FALLBACK_B64))
+      rescue
+      end
+    end
+    if File.exist?(icon_a)
+      cmd_auth.small_icon = icon_a
+      cmd_auth.large_icon = icon_a
+    end
+
     tb = UI::Toolbar.new("NB Tu Bep Pro")
     tb.add_item(cmd_new)
     tb.add_item(cmd_panel)
@@ -7983,6 +8036,7 @@ Hay cap nhat day du goi V47.0.")
     tb.add_item(cmd_extra)
     tb.add_item(cmd_dim)
     tb.add_item(cmd_drawing2d)
+    tb.add_item(cmd_auth)
     tb.restore
 
     cmd_upd = UI::Command.new("Kiem tra cap nhat Online (GitHub)") do
@@ -7994,6 +8048,8 @@ Hay cap nhat day du goi V47.0.")
     cmd_upd.tooltip = "Kiem tra va tu dong cap nhat NB Tu Bep Pro tu GitHub"
 
     sub = UI.menu("Extensions").add_submenu("NB Tu Bep Pro")
+    sub.add_item(cmd_auth)
+    sub.add_separator
     sub.add_item(cmd_panel)
     sub.add_item(cmd_cutout)
     sub.add_item(cmd_extra)
@@ -8026,6 +8082,13 @@ begin
   require_relative "drawing_2d_nb" if File.exist?(d2d_file)
 rescue => e
   puts "[NB Tu Bep Pro] Khong the nap drawing_2d_nb.rb: #{e.message}"
+end
+
+begin
+  auth_file = File.join(__dir__, "auth_sync.rb")
+  require_relative "auth_sync" if File.exist?(auth_file)
+rescue => e
+  puts "[NB Tu Bep Pro] Khong the nap auth_sync.rb: #{e.message}"
 end
 
 unless file_loaded?(__FILE__)

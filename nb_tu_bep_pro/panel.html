@@ -177,7 +177,7 @@
   <!-- TOP HEADER -->
   <div class="header">
     <div class="brand-row">
-      <div class="brand">NB Tủ Bếp Pro <span class="badge" id="verBadge">V47.0</span><button type="button" class="upd-pill" id="btnUpdateBadge" onclick="openUpdateModal(false)" title="Kiểm tra & cập nhật trực tuyến từ GitHub">↻ GitHub</button></div>
+      <div class="brand">NB Tủ Bếp Pro <span class="badge" id="verBadge">V48.0</span><button type="button" class="upd-pill" id="btnAuthBadge" onclick="sketchup.open_login()" title="Đăng nhập & đồng bộ phân quyền Google Sheet" style="color:#fcd34d;border-color:rgba(245,158,11,0.45);">🔐 TK</button><button type="button" class="upd-pill" id="btnUpdateBadge" onclick="openUpdateModal(false)" title="Kiểm tra & cập nhật trực tuyến từ GitHub">↻ GitHub</button></div>
       <div class="status-text" id="statusWrap"><span class="status-dot" id="statusDot"></span><span id="statusTxt">Sẵn sàng</span></div>
     </div>
 
@@ -2819,10 +2819,27 @@
     }
     if (e.key === "Enter") { e.preventDefault(); scheduleApply(0); }
   });
+  function onAuthBadgeUpdate(badge) {
+    const btn = document.getElementById("btnAuthBadge");
+    if (!btn || !badge) return;
+    if (badge.logged_in) {
+      btn.textContent = badge.is_admin ? "🔐 ADMIN" : ("🔐 " + (badge.tier_code || "LV1"));
+      btn.title = (badge.label || "Tài khoản NB") + " — Bấm để xem chi tiết / đồng bộ Google Sheet";
+      btn.style.color = badge.expired ? "#fca5a5" : "#6ee7b7";
+      btn.style.borderColor = badge.expired ? "rgba(239,68,68,0.5)" : "rgba(16,185,129,0.5)";
+    } else {
+      btn.textContent = "🔐 Đăng nhập";
+      btn.title = "Đăng nhập & đồng bộ phân quyền Google Sheet";
+      btn.style.color = "#fcd34d";
+      btn.style.borderColor = "rgba(245,158,11,0.45)";
+    }
+  }
+
   window.addEventListener("DOMContentLoaded", () => {
     syncVisualControls();
     sketchup.sync_selected();
     sketchup.get_update_cfg();
+    if (sketchup.get_auth_badge) sketchup.get_auth_badge();
   });
 </script>
 </body>

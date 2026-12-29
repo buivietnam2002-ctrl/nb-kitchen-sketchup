@@ -1,6 +1,6 @@
 {
-  "version": "47.0",
-  "notes": "NB Tu Bep Pro V47.0: (1) Sua loi ket cau KC7 (Noc_Tu trum kin Hau_Tu), tu tach xa hau khi khau KC6 / tu treo bo day / goc mu, tu doi/bo chan nhua khi khau day & op van bit khau cho tu thiet bi/tu ruou; (2) Nang cap Khau Tu Da Hang Muc ho tro 7 che do cum dong bo (cot, dam goc, dam suot ngang, go duoi suot, ong xuyen 2 hoi doi xung, combo MEP) voi nhieu cum doc lap cung luc; (3) Tu duoi bo sung Canh Ngan Keo Mo Don (full cao hoac tuy cao + dot ngan tren + hop 5 chi tiet & ray truot), 1 canh mo phai, va sua PK canh keo dao thot/thung gao/thung rac thanh 1 canh keo don; (4) Tu treo bo sung day du Mo Doi Canh, Canh Lat Mo Don (Blum HK/HL/HS/Piston + khoet chen CNC & de ban le noc), Blum Aventos HF gap doi va Canh Lat Mo Doi Piston 2 tang doc lap co dot ngan giua; (5) Bo sung module Xuat Ban Ve Ky Thuat 2D chuan CAD 2D NB (Icon 64px rieng, 4 mau khung ten, Mat bang/Dung, BVKT Thung 4 o, Phan ra Hoi CNC 3 cot, Bang boc van/boc canh/kinh/BOM, xuat HTML/PDF A3/A4, AutoCAD DXF 2D 1:1 mm, Excel CSV) + mac dinh dong bo GitHub Auto-Update.",
+  "version": "48.0",
+  "notes": "NB Tu Bep Pro V48.0: (1) Nang cap Xuat Ban Ve Ky Thuat 2D chieu TRUC TIEP hinh hoc 3D that tu SketchUp (khong ve lai thung hay canh — giu nguyen 100% ket cau thung, goc L/vat 45/goc mu, canh Shaker/3D/LL1D/CK53/CK20/Bo vien, tay nam, phao/op, vet khau CNC, chen ban le, hop ngan keo, Blum/Piston, chan) kem che do Chup anh Camera SketchUp truc tiep (Parallel Projection PNG); (2) Tu dong chong NET DUT CHIEU MO CANH (> < ^ v) len dung vi tri tung canh that o Mat dung, Phoi canh 3D va AutoCAD DXF (layer DOOR_SWING net DASHED); (3) Bo sung Giao dien Dang nhap & Dong bo 2 chieu voi Google Sheet Ban quyen (tab TaiKhoan & MaTran_PhanQuyen LV1-LV4, chong dang nhap 2 thiet bi, kiem tra het han/khoa va tab Admin quan ly tai khoan & ma tran quyen truc tiep tu SketchUp).",
   "files": [
     {
       "remote": "nb_tu_bep_pro/main.rb",
@@ -9,6 +9,10 @@
     {
       "remote": "nb_tu_bep_pro/drawing_2d_nb.rb",
       "local": "drawing_2d_nb.rb"
+    },
+    {
+      "remote": "nb_tu_bep_pro/auth_sync.rb",
+      "local": "auth_sync.rb"
     },
     {
       "remote": "nb_tu_bep_pro/panel.html",
@@ -29,6 +33,10 @@
     {
       "remote": "nb_tu_bep_pro/drawing_studio.html",
       "local": "drawing_studio.html"
+    },
+    {
+      "remote": "nb_tu_bep_pro/login_dialog.html",
+      "local": "login_dialog.html"
     }
   ]
 }

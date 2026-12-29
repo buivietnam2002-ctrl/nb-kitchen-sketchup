@@ -1,28 +1,41 @@
 # encoding: UTF-8
 # ==============================================================================
-# NB TU BEP PRO — MODULE XUAT BAN VE KY THUAT 2D CHUAN CAD 2D NB (V47.0)
-# - Tuong thich 100% du lieu thung tu, 7 kieu ket cau, khau tu da hang muc,
-#   he canh go An Cuong / LIVAS / ALD & canh kinh CK53 / CK20 / Bo vien MR.
-# - Xuat: HTML/SVG (In PDF A3/A4 ngang, 4 mau khung ten CAD 2D NB),
-#         AutoCAD DXF 2D (AC1009, ty le 1:1 mm), Excel CSV (UTF-8 BOM).
+# NB TU BEP PRO — MODULE XUAT BAN VE KY THUAT 2D CHUAN CAD 2D NB (V48.0)
+# - CHIEU TRUC TIEP HINH HOC 3D THAT TU SKETCHUP (KHONG VE LAI THUNG / CANH):
+#   + Che do 1 (vector_3d): Chieu truoc giao & phoi canh 3D->2D truc tiep tu
+#     cac mat Face & canh Edge that trong SketchUp (giu nguyen 100% ket cau
+#     thung, goc L/vat 45/goc mu, canh Shaker/3D/LL1D/CK53/CK20/Bo vien, tay
+#     nam, phao/op, vet khau CNC, chen ban le, hop ngan keo, Blum/Piston, chan).
+#   + Che do 2 (sketchup_snapshot): Chup truc tiep Camera SketchUp (Parallel
+#     Projection) tung goc chieu -> nhung vao khung ban ve CAD 2D NB kem lop
+#     net dut chieu mo canh & duong kich thuoc do.
+# - NET DUT CHIEU MO CANH (DASHED DOOR SWING OVERLAY): Tu dong doc dung tung
+#   nhom canh that (Canh_Trai, Canh_Phai, Canh_Lat*, Canh_BlumHF*, Canh_LatDoi*,
+#   Canh_NK*, Canh_Goc_*, Canh_*TB/*Ruou/*TL) de chong net dut chieu mo chuan
+#   ky thuat len ca Mat dung, Phoi canh 3D va AutoCAD DXF (layer DOOR_SWING).
 # ==============================================================================
 
 require "json"
 require "fileutils"
 require "time"
+require "base64"
+require "tmpdir"
 
 module NB_TuBep_Pro
   extend self
 
   DRAWING_DEFAULTS = {
-    "scope"          => "all",            # "selected" | "all"
-    "paper"          => "A3",             # "A3" | "A4"
-    "template_style" => "workshop_spec",  # "classic_bottom" | "cad_right_iso" | "modern_banner" | "workshop_spec"
-    "project_name"   => "HỆ TỦ BẾP NB PRO",
-    "customer_name"  => "Chủ đầu tư",
-    "company_name"   => "NỘI THẤT NB — CAD 2D NB",
-    "designer_name"  => "KTS. NB",
-    "drawing_code"   => "KT-TB-01",
+    "scope"            => "all",            # "selected" | "all"
+    "paper"            => "A3",             # "A3" | "A4"
+    "template_style"   => "workshop_spec",  # "classic_bottom" | "cad_right_iso" | "modern_banner" | "workshop_spec"
+    "capture_mode"     => "vector_3d",      # "vector_3d" | "sketchup_snapshot"
+    "show_door_swing"  => true,             # Hien net dut the hien chieu mo canh
+    "show_shaded"      => true,             # Giu mau vat lieu SketchUp (false = net den trang CAD)
+    "project_name"     => "HỆ TỦ BẾP NB PRO",
+    "customer_name"    => "Chủ đầu tư",
+    "company_name"     => "NỘI THẤT NB — CAD 2D NB",
+    "designer_name"    => "KTS. NB",
+    "drawing_code"     => "KT-TB-01",
     "include_overview" => true,
     "include_carcass"  => true,
     "include_gable"    => true,
@@ -108,6 +121,32 @@ module NB_TuBep_Pro
     6 => "Piston thủy lực"
   }.freeze
 
+  CATEGORY_DEFAULT_HEX = {
+    carcass:     "#f1f5f9",
+    door:        "#f5ead6",
+    door_glass:  "#dbeafe",
+    door_handle: "#475569",
+    door_cnc:    "#fca5a5",
+    molding:     "#e2e8f0",
+    drawer_box:  "#e8eef5",
+    hardware:    "#cbd5e1",
+    cnc:         "#fca5a5",
+    leg:         "#334155"
+  }.freeze
+
+  CATEGORY_DEPTH_BIAS = {
+    carcass:     0.0,
+    drawer_box:  0.1,
+    molding:     0.15,
+    hardware:    0.2,
+    leg:         0.2,
+    door:        0.35,
+    door_glass:  0.4,
+    door_handle: 0.55,
+    door_cnc:    0.6,
+    cnc:         0.65
+  }.freeze
+
   def xml_esc(str)
     str.to_s.gsub("&", "&amp;").gsub("<", "&lt;").gsub(">", "&gt;").gsub('"', "&quot;").gsub("'", "&apos;")
   end
@@ -119,7 +158,663 @@ module NB_TuBep_Pro
     end
   end
 
-  # ---------------- 1. TRICH XUAT DU LIEU KY THUAT CHUAN TU MO HINH SKETCHUP ----------------
+  # ==============================================================================
+  # 1. TRICH XUAT HINH HOC 3D THAT TU SKETCHUP (FACES, EDGES, REAL DOORS)
+  # ==============================================================================
+
+  def face_outer_points(face)
+    if face.respond_to?(:outer_loop) && face.outer_loop
+      lp = face.outer_loop
+      if lp.respond_to?(:vertices) && lp.vertices && !lp.vertices.empty?
+        return lp.vertices.map(&:position)
+      elsif lp.respond_to?(:edges) && lp.edges && !lp.edges.empty?
+        pts = []
+        lp.edges.each do |e|
+          p1 = e.start.position
+          p2 = e.end.position
+          if pts.empty?
+            pts << p1 << p2
+          elsif pts.last.distance(p1) < 1e-4
+            pts << p2
+          elsif pts.last.distance(p2) < 1e-4
+            pts << p1
+          else
+            pts << p1
+          end
+        end
+        pts.pop if pts.size > 2 && pts.first.distance(pts.last) < 1e-4
+        return pts if pts.size >= 3
+      end
+    end
+    return face.vertices.map(&:position) if face.respond_to?(:vertices) && face.vertices && !face.vertices.empty?
+    return face.pts if face.respond_to?(:pts) && face.pts && !face.pts.empty?
+    []
+  rescue
+    []
+  end
+
+  def material_to_hex_alpha(mat, fallback_hex = "#e2e8f0")
+    return [fallback_hex, 1.0] unless mat
+    col = mat.respond_to?(:color) ? mat.color : nil
+    hex = if col && col.respond_to?(:red)
+            format("#%02x%02x%02x",
+                   [[col.red.to_i, 0].max, 255].min,
+                   [[col.green.to_i, 0].max, 255].min,
+                   [[col.blue.to_i, 0].max, 255].min)
+          else
+            fallback_hex
+          end
+    alpha = mat.respond_to?(:alpha) ? [[mat.alpha.to_f, 0.12].max, 1.0].min : 1.0
+    [hex, alpha]
+  rescue
+    [fallback_hex, 1.0]
+  end
+
+  def shade_hex_color(hex, factor)
+    s = hex.to_s.sub("#", "")
+    return hex unless s.length == 6
+    r = [[(s[0..1].to_i(16) * factor).round, 0].max, 255].min
+    g = [[(s[2..3].to_i(16) * factor).round, 0].max, 255].min
+    b = [[(s[4..5].to_i(16) * factor).round, 0].max, 255].min
+    format("#%02x%02x%02x", r, g, b)
+  end
+
+  def is_door_panel_group?(gname)
+    n = gname.to_s
+    n.start_with?("Canh_") && !(n =~ /Hop_Blum|Can_Tay_Nang|Piston|De_Piston|Ban_Le|De_BL|Chen_BL/i)
+  end
+
+  def classify_sketchup_entity(top_grp, leaf_grp, layer_name, alpha)
+    tn = top_grp.to_s
+    ln = leaf_grp.to_s
+    ly = layer_name.to_s
+
+    return :cnc        if tn =~ /De_BL|De_Canh|Ban_Le|Chen_BL/i || ly == "06_Ban_Le_CNC"
+    return :hardware   if tn =~ /PK_|Piston|De_Piston|Hop_Blum|Can_Tay_Nang|Bas_Treo|Truc_Xoay|Khay_|Gia_Treo_Ly|Dia_Thuy_Tinh|Lo_Nuong|Vi_Song|May_Rua_Bat|Tu_Lanh/i || ln.include?("Ray_Truot") || ly == "07_Phu_Kien_3D"
+    if is_door_panel_group?(tn) || ly.start_with?("04_Canh")
+      return :door_cnc    if ln.include?("Chen_BL") || ly == "06_Ban_Le_CNC"
+      return :door_handle if ln =~ /Tay_|BienDang_TayAm/i
+      return :door_glass  if ln =~ /Kinh/i || alpha < 0.85
+      return :door
+    end
+    return :leg        if tn.start_with?("Chan_")
+    return :molding    if tn =~ /\A(Phao_|Op_|Khung_Nhom_Phao)/i || ly =~ /Phao|Op_Hoi/i
+    return :drawer_box if tn.start_with?("Hop_NK") || ly == "05_Ngan_Keo"
+    :carcass
+  end
+
+  def infer_door_swing_direction(door_name, local_bb_x0, local_bb_x1, cfg = {})
+    n = door_name.to_s
+    return :lift_up if n =~ /Lat|BlumHF|Flip/i
+    return :drawer  if n =~ /NK\d*|LienHoan/i
+    return :left    if n =~ /Trai\z|_Trai_/i
+    return :right   if n =~ /Phai\z|_Phai_/i
+    if n =~ /Goc_Mu/i
+      return (local_bb_x0.abs > local_bb_x1.abs) ? :right : :left if (local_bb_x0.abs - local_bb_x1.abs).abs > 5.0
+      return (cfg["g02_huong_goc"].to_i == 1) ? :right : :left
+    end
+    # Neu nhom canh duoc dung quanh truc ban le ben phai (local x am) -> mo phai
+    if local_bb_x0 < -10.0 && local_bb_x1.abs < 15.0
+      return :right
+    end
+    kieu = cfg["n06_kieu_mo"].to_i
+    return :right   if kieu == 13
+    return :lift_up if [8, 9, 10, 11, 14].include?(kieu)
+    return :drawer  if [3, 4, 7, 12].include?(kieu)
+    :left
+  end
+
+  def collect_local_bounds_mm(ents, tr_acc = Geom::Transformation.new, out = nil)
+    out ||= { x0: Float::INFINITY, x1: -Float::INFINITY, y0: Float::INFINITY, y1: -Float::INFINITY, z0: Float::INFINITY, z1: -Float::INFINITY }
+    ents.each do |e|
+      next unless e.valid?
+      if e.is_a?(Sketchup::Group)
+        collect_local_bounds_mm(e.entities, tr_acc * e.transformation, out)
+      elsif e.is_a?(Sketchup::ComponentInstance)
+        collect_local_bounds_mm(e.definition.entities, tr_acc * e.transformation, out)
+      elsif e.is_a?(Sketchup::Face)
+        face_outer_points(e).each do |pt|
+          p = pt.transform(tr_acc)
+          x = p.x.to_mm; y = p.y.to_mm; z = p.z.to_mm
+          out[:x0] = x if x < out[:x0]; out[:x1] = x if x > out[:x1]
+          out[:y0] = y if y < out[:y0]; out[:y1] = y if y > out[:y1]
+          out[:z0] = z if z < out[:z0]; out[:z1] = z if z > out[:z1]
+        end
+      end
+    end
+    out
+  end
+
+  def compute_poly_normal(pts_mm)
+    return [0.0, 0.0, 1.0] if pts_mm.size < 3
+    p0 = pts_mm[0]
+    (1...(pts_mm.size - 1)).each do |i|
+      p1 = pts_mm[i]
+      p2 = pts_mm[i + 1]
+      v1x = p1[0] - p0[0]; v1y = p1[1] - p0[1]; v1z = p1[2] - p0[2]
+      v2x = p2[0] - p0[0]; v2y = p2[1] - p0[1]; v2z = p2[2] - p0[2]
+      nx = v1y * v2z - v1z * v2y
+      ny = v1z * v2x - v1x * v2z
+      nz = v1x * v2y - v1y * v2x
+      len = Math.sqrt(nx * nx + ny * ny + nz * nz)
+      return [nx / len, ny / len, nz / len] if len > 1e-6
+    end
+    [0.0, 0.0, 1.0]
+  end
+
+  # Trich xuat toan bo Face & Edge & Door 3D that cua 1 khoang tu SketchUp
+  def extract_cabinet_3d_geometry(inst, cfg = {}, opts = {})
+    return { faces: [], edges: [], doors: [], bbox: nil } unless inst && inst.valid?
+    use_world = !!opts[:world]
+    tr_root   = use_world ? inst.transformation : Geom::Transformation.new
+    if opts[:offset_mm]
+      ox, oy, oz = opts[:offset_mm]
+      tr_root = Geom::Transformation.translation([ox.to_f.mm, oy.to_f.mm, oz.to_f.mm]) * tr_root
+    end
+
+    faces = []
+    edges = []
+    doors = []
+    min_x = Float::INFINITY; max_x = -Float::INFINITY
+    min_y = Float::INFINITY; max_y = -Float::INFINITY
+    min_z = Float::INFINITY; max_z = -Float::INFINITY
+
+    walk = lambda do |ents, tr_acc, top_grp, leaf_grp, inherited_mat, inherited_layer|
+      ents.each do |e|
+        next unless e.valid?
+        next if e.respond_to?(:hidden?) && e.hidden?
+        e_layer = (e.respond_to?(:layer) && e.layer) ? e.layer.name.to_s : inherited_layer
+        e_mat   = (e.respond_to?(:material) && e.material) ? e.material : inherited_mat
+
+        if e.is_a?(Sketchup::Group)
+          gname = e.name.to_s
+          cur_top = top_grp.nil? ? gname : top_grp
+          next_tr = tr_acc * e.transformation
+
+          # Ghi nhan quad 3D mat truoc cua tung nhom canh that de chong net dut chieu mo
+          if top_grp.nil? && is_door_panel_group?(gname)
+            lbb = collect_local_bounds_mm(e.entities)
+            if lbb[:x0].finite? && (lbb[:x1] - lbb[:x0]).abs > 15.0 && (lbb[:z1] - lbb[:z0]).abs > 15.0
+              # 4 goc mat truoc cua canh (ly0 = mat truoc huong -Y)
+              y_front = lbb[:y0]
+              quad_3d = [
+                Geom::Point3d.new(lbb[:x0].mm, y_front.mm, lbb[:z0].mm), # bottom-left
+                Geom::Point3d.new(lbb[:x1].mm, y_front.mm, lbb[:z0].mm), # bottom-right
+                Geom::Point3d.new(lbb[:x1].mm, y_front.mm, lbb[:z1].mm), # top-right
+                Geom::Point3d.new(lbb[:x0].mm, y_front.mm, lbb[:z1].mm)  # top-left
+              ].map do |pt|
+                wpt = pt.transform(next_tr)
+                [wpt.x.to_mm, wpt.y.to_mm, wpt.z.to_mm]
+              end
+              swing = infer_door_swing_direction(gname, lbb[:x0], lbb[:x1], cfg)
+              doors << {
+                name: gname,
+                swing: swing,
+                quad: quad_3d,
+                w_mm: (lbb[:x1] - lbb[:x0]).abs,
+                h_mm: (lbb[:z1] - lbb[:z0]).abs
+              }
+            end
+          end
+
+          walk.call(e.entities, next_tr, cur_top, gname, e_mat, e_layer)
+        elsif e.is_a?(Sketchup::ComponentInstance)
+          cname = e.name.to_s
+          cname = e.definition.name.to_s if cname.empty? && e.definition
+          cur_top = top_grp.nil? ? cname : top_grp
+          walk.call(e.definition.entities, tr_acc * e.transformation, cur_top, cname, e_mat, e_layer)
+        elsif e.is_a?(Sketchup::Face)
+          raw_pts = face_outer_points(e)
+          next if raw_pts.size < 3
+          pts_mm = raw_pts.map do |pt|
+            wpt = pt.transform(tr_acc)
+            x = wpt.x.to_mm; y = wpt.y.to_mm; z = wpt.z.to_mm
+            min_x = x if x < min_x; max_x = x if x > max_x
+            min_y = y if y < min_y; max_y = y if y > max_y
+            min_z = z if z < min_z; max_z = z if z > max_z
+            [x, y, z]
+          end
+          f_mat = e.material || (e.respond_to?(:back_material) ? e.back_material : nil) || e_mat
+          raw_hex, alpha = material_to_hex_alpha(f_mat, nil)
+          cat = classify_sketchup_entity(top_grp, leaf_grp, e_layer, alpha)
+          hex = raw_hex || CATEGORY_DEFAULT_HEX[cat] || "#e2e8f0"
+          alpha = [alpha, 0.38].min if cat == :door_glass && alpha > 0.8
+          normal = compute_poly_normal(pts_mm)
+          faces << {
+            pts: pts_mm,
+            normal: normal,
+            color: hex,
+            alpha: alpha,
+            cat: cat,
+            top_grp: top_grp.to_s,
+            leaf_grp: leaf_grp.to_s
+          }
+        elsif e.is_a?(Sketchup::Edge)
+          next if (e.respond_to?(:soft?) && e.soft?) || (e.respond_to?(:smooth?) && e.smooth?)
+          p1 = e.start.position.transform(tr_acc)
+          p2 = e.end.position.transform(tr_acc)
+          a = [p1.x.to_mm, p1.y.to_mm, p1.z.to_mm]
+          b = [p2.x.to_mm, p2.y.to_mm, p2.z.to_mm]
+          next if ((a[0] - b[0])**2 + (a[1] - b[1])**2 + (a[2] - b[2])**2) < 0.04
+          cat = classify_sketchup_entity(top_grp, leaf_grp, e_layer, 1.0)
+          edges << {
+            p1: a, p2: b,
+            cat: cat,
+            top_grp: top_grp.to_s,
+            leaf_grp: leaf_grp.to_s
+          }
+        end
+      end
+    end
+
+    walk.call(inst.definition.entities, tr_root, nil, "", inst.material, "")
+    bbox = min_x.finite? ? { x0: min_x, x1: max_x, y0: min_y, y1: max_y, z0: min_z, z1: max_z } : nil
+    { faces: faces, edges: edges, doors: doors, bbox: bbox }
+  end
+
+  def filter_geometry(geom, include_re: nil, exclude_re: nil, include_cats: nil, exclude_cats: nil)
+    keep = lambda do |item|
+      tn = item[:top_grp].to_s
+      return false if include_re && !(tn =~ include_re)
+      return false if exclude_re && (tn =~ exclude_re)
+      return false if include_cats && !include_cats.include?(item[:cat])
+      return false if exclude_cats && exclude_cats.include?(item[:cat])
+      true
+    end
+    {
+      faces: geom[:faces].select(&keep),
+      edges: geom[:edges].select(&keep),
+      doors: geom[:doors].select do |d|
+        ok = true
+        ok &&= !!(d[:name] =~ include_re) if include_re
+        ok &&= !(d[:name] =~ exclude_re) if exclude_re
+        ok
+      end
+    }
+  end
+
+  # ==============================================================================
+  # 2. BO CHIEU 3D -> 2D TRUC GIAO & PHOI CANH (PAINTER'S HSR + REAL DOOR SWINGS)
+  # ==============================================================================
+
+  # Tra ve lambda [u, v, depth] (mm) va huong nhin view_dir (huong tu vat ve camera)
+  def projection_basis(view_type)
+    case view_type
+    when :front
+      # Nhin tu -Y ve +Y: u=X (trai->phai), v=Z (duoi->tren), depth=-Y (gan camera lon hon)
+      { view_dir: [0.0, -1.0, 0.0], light_dir: [-0.35, -0.85, 0.40], fn: ->(x, y, z) { [x, z, -y] } }
+    when :back, :gable_back
+      # Nhin tam Hau: u=X, v=Z, depth=+Y (hoac nhin tu trong tu ra sau)
+      { view_dir: [0.0, -1.0, 0.0], light_dir: [0.25, -0.88, 0.40], fn: ->(x, y, z) { [x, z, -y] } }
+    when :section_right, :gable_right
+      # Nhin tu trai (-X) sang phai (+X) (an Hoi_Trai de thay ket cau ben trong)
+      # u=Y (truoc ben trai -> sau ben phai), v=Z, depth=-X
+      { view_dir: [-1.0, 0.0, 0.0], light_dir: [-0.85, -0.32, 0.42], fn: ->(x, y, z) { [y, z, -x] } }
+    when :gable_left
+      # Mat trong Hoi_Trai nhin tu +X ve -X: u=Y (mep truoc ben trai -> mep sau ben phai), v=Z, depth=+X
+      { view_dir: [1.0, 0.0, 0.0], light_dir: [0.85, -0.32, 0.42], fn: ->(x, y, z) { [y, z, x] } }
+    when :top
+      # Mat bang nhin tu +Z xuong -Z: u=X, v=-Y (mat truoc canh o duoi, tuong o tren), depth=+Z
+      { view_dir: [0.0, 0.0, 1.0], light_dir: [-0.30, -0.35, 0.89], fn: ->(x, y, z) { [x, -y, z] } }
+    when :bottom
+      # Mat day nhin tu -Z len +Z: u=X, v=Y (mat truoc canh o duoi, sau o tren), depth=-Z
+      { view_dir: [0.0, 0.0, -1.0], light_dir: [-0.25, -0.30, -0.92], fn: ->(x, y, z) { [x, y, -z] } }
+    when :iso
+      # Phoi canh 3D truc giao goc truoc-trai-tren (thay Mat truoc, Hoi trai, Noc)
+      # V = normalize(-0.52, -0.76, 0.39)
+      # R = [0.8253, -0.5647, 0.0]
+      # U = [0.2202,  0.3219, 0.9209]
+      {
+        view_dir: [-0.520, -0.760, 0.390],
+        light_dir: [-0.45, -0.68, 0.58],
+        fn: ->(x, y, z) {
+          u = 0.8253 * x - 0.5647 * y
+          v = 0.2202 * x + 0.3219 * y + 0.9209 * z
+          d = -0.520 * x - 0.760 * y + 0.390 * z
+          [u, v, d]
+        }
+      }
+    else
+      { view_dir: [0.0, -1.0, 0.0], light_dir: [-0.35, -0.85, 0.40], fn: ->(x, y, z) { [x, z, -y] } }
+    end
+  end
+
+  def project_geometry_to_svg(geom, view_type, box_x, box_y, box_w, box_h, opts = {})
+    basis    = projection_basis(view_type)
+    proj_fn  = basis[:fn]
+    vx, vy, vz = basis[:view_dir]
+    lx, ly, lz = basis[:light_dir]
+    shaded   = (opts[:shaded].nil? ? true : !!opts[:shaded])
+    pad_l    = (opts[:pad_l] || 36.0).to_f
+    pad_r    = (opts[:pad_r] || 28.0).to_f
+    pad_t    = (opts[:pad_t] || 26.0).to_f
+    pad_b    = (opts[:pad_b] || 26.0).to_f
+    show_sw  = (opts[:show_door_swing].nil? ? true : !!opts[:show_door_swing])
+    sw_col   = opts[:swing_color] || "#1d4ed8"
+
+    # 1. Chieu tat ca Face hop le (bo qua mat nam ngang vuong goc tia nhin |N.V| < 0.05)
+    proj_faces = []
+    umin = Float::INFINITY; umax = -Float::INFINITY
+    vmin = Float::INFINITY; vmax = -Float::INFINITY
+
+    geom[:faces].each do |f|
+      nx, ny, nz = f[:normal]
+      ndotv = nx * vx + ny * vy + nz * vz
+      next if ndotv.abs < 0.05
+
+      pts_2d = []
+      sum_d = 0.0
+      fu0 = Float::INFINITY; fu1 = -Float::INFINITY
+      fv0 = Float::INFINITY; fv1 = -Float::INFINITY
+      f[:pts].each do |px, py, pz|
+        u, v, d = proj_fn.call(px, py, pz)
+        umin = u if u < umin; umax = u if u > umax
+        vmin = v if v < vmin; vmax = v if v > vmax
+        fu0 = u if u < fu0; fu1 = u if u > fu1
+        fv0 = v if v < fv0; fv1 = v if v > fv1
+        pts_2d << [u, v]
+        sum_d += d
+      end
+      next if pts_2d.size < 3
+
+      # Bo qua da giac co dien tich chieu gan bang 0
+      area2 = 0.0
+      n_pts = pts_2d.size
+      i = 0
+      while i < n_pts
+        p1 = pts_2d[i]
+        p2 = pts_2d[(i + 1) % n_pts]
+        area2 += (p1[0] * p2[1] - p2[0] * p1[1])
+        i += 1
+      end
+      next if area2.abs < 0.5
+
+      avg_d = sum_d / n_pts.to_f
+      bias  = CATEGORY_DEPTH_BIAS[f[:cat]] || 0.0
+      sign  = ndotv >= 0.0 ? 1.0 : -1.0
+      ndotl = (nx * sign) * lx + (ny * sign) * ly + (nz * sign) * lz
+      shade_f = 0.80 + 0.20 * [[ndotl, 0.0].max, 1.0].min
+      fill_hex = shaded ? shade_hex_color(f[:color], shade_f) : "#ffffff"
+
+      proj_faces << {
+        pts: pts_2d,
+        du: fu1 - fu0,
+        dv: fv1 - fv0,
+        area_mm: area2.abs * 0.5,
+        depth: avg_d + bias,
+        fill: fill_hex,
+        alpha: shaded ? f[:alpha] : (f[:cat] == :door_glass ? 0.25 : 1.0),
+        cat: f[:cat]
+      }
+    end
+
+    # Neu khong co mat nao (VD nhom chi co canh), dung edges de tinh bounds
+    if !umin.finite? && geom[:edges].any?
+      geom[:edges].each do |ed|
+        [ed[:p1], ed[:p2]].each do |px, py, pz|
+          u, v, _ = proj_fn.call(px, py, pz)
+          umin = u if u < umin; umax = u if u > umax
+          vmin = v if v < vmin; vmax = v if v > vmax
+        end
+      end
+    end
+
+    return { svg: "", empty: true } unless umin.finite? && vmax.finite?
+
+    if opts[:fixed_bounds]
+      fb = opts[:fixed_bounds]
+      umin = fb[:umin]; umax = fb[:umax]; vmin = fb[:vmin]; vmax = fb[:vmax]
+    end
+
+    span_u = [umax - umin, 10.0].max
+    span_v = [vmax - vmin, 10.0].max
+    avail_w = [box_w - pad_l - pad_r, 40.0].max
+    avail_h = [box_h - pad_t - pad_b, 40.0].max
+    sc = [avail_w / span_u, avail_h / span_v].min
+    off_x = box_x + pad_l + (avail_w - span_u * sc) * 0.5
+    off_y = box_y + pad_t + (avail_h - span_v * sc) * 0.5
+    sc2 = sc * sc
+
+    to_px = lambda do |u, v|
+      [off_x + (u - umin) * sc, off_y + (vmax - v) * sc]
+    end
+
+    # Loc bo mat vi mo (< 0.85px hoac dien tich < 0.7px^2) & khu trung mat truoc/sau cung vien 2D (giu mat gan camera nhat!)
+    dedup = {}
+    proj_faces.each do |pf|
+      next if pf[:area_mm] * sc2 < 0.7 && (pf[:du] * sc < 1.2 || pf[:dv] * sc < 1.2)
+      key = pf[:pts].map { |u, v| [(u * 2.0).round, (v * 2.0).round] }.sort
+      prev = dedup[key]
+      if prev.nil? || pf[:depth] > prev[:depth]
+        dedup[key] = pf
+      end
+    end
+    visible_faces = dedup.values
+    visible_faces.sort_by! { |pf| pf[:depth] }
+
+    out = [%(<g class="proj-3d proj-#{view_type}">)]
+
+    visible_faces.each do |pf|
+      pstr = pf[:pts].map { |u, v|
+        sx = (off_x + (u - umin) * sc).round(1)
+        sy = (off_y + (vmax - v) * sc).round(1)
+        "#{sx},#{sy}"
+      }.join(" ")
+      sw = case pf[:cat]
+           when :door, :carcass, :molding then "0.75"
+           when :door_glass               then "0.65"
+           when :cnc, :door_cnc           then "0.85"
+           else                                "0.55"
+           end
+      scol = case pf[:cat]
+             when :cnc, :door_cnc then "#dc2626"
+             when :door_glass     then "#0284c7"
+             when :hardware       then "#475569"
+             else                      "#0f172a"
+             end
+      op_attr = (pf[:alpha] < 0.96) ? %( fill-opacity="#{pf[:alpha].round(2)}") : ""
+      out << %(<polygon points="#{pstr}" fill="#{pf[:fill]}"#{op_attr} stroke="#{scol}" stroke-width="#{sw}" stroke-linejoin="round"/>)
+    end
+
+    # 2. Chong NET DUT CHIEU MO CANH len dung toa do 3D that cua tung nhom canh
+    if show_sw && [:front, :iso].include?(view_type) && geom[:doors] && !geom[:doors].empty?
+      out << render_door_swings_svg(geom[:doors], proj_fn, to_px, view_type, sw_col)
+    end
+
+    out << "</g>"
+    {
+      svg: out.join("\n"),
+      empty: false,
+      scale: sc,
+      umin: umin, umax: umax, vmin: vmin, vmax: vmax,
+      x0: off_x, y0: off_y,
+      x1: off_x + span_u * sc, y1: off_y + span_v * sc,
+      to_px: to_px,
+      proj_fn: proj_fn
+    }
+  end
+
+  # Ve ky hieu NET DUT CHIEU MO CANH chuan kien truc len dung 4 goc 3D that cua canh
+  def render_door_swings_svg(doors, proj_fn, to_px, view_type, col = "#1d4ed8")
+    out = [%(<g class="door-swing-overlays" fill="none" stroke="#{col}" stroke-linecap="round" stroke-linejoin="round">)]
+    lerp = ->(a, b, t) { [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] }
+    pt_s = ->(p) { "#{format('%.1f', p[0])},#{format('%.1f', p[1])}" }
+
+    doors.each do |d|
+      quad = d[:quad]
+      next unless quad && quad.size == 4
+      # Chieu 4 goc [BL, BR, TR, TL] sang pixel 2D
+      q = quad.map do |px, py, pz|
+        u, v, _ = proj_fn.call(px, py, pz)
+        to_px.call(u, v)
+      end
+      bl, br, tr, tl = q[0], q[1], q[2], q[3]
+      w_px = Math.hypot(br[0] - bl[0], br[1] - bl[1])
+      h_px = Math.hypot(tl[0] - bl[0], tl[1] - bl[1])
+      # Bo qua canh bi chieu nghieng gan thanh 1 duong thang (VD canh nhanh vuong goc o goc L tren mat dung)
+      next if w_px < 10.0 || h_px < 10.0
+
+      # Thut le nhe 3% vao trong vien canh cho gon dep, khong de len net khung canh
+      p_bl = lerp.call(lerp.call(bl, br, 0.03), lerp.call(tl, tr, 0.03), 0.03)
+      p_br = lerp.call(lerp.call(bl, br, 0.97), lerp.call(tl, tr, 0.97), 0.03)
+      p_tr = lerp.call(lerp.call(bl, br, 0.97), lerp.call(tl, tr, 0.97), 0.97)
+      p_tl = lerp.call(lerp.call(bl, br, 0.03), lerp.call(tl, tr, 0.97), 0.97)
+
+      sw_w = (view_type == :iso) ? "0.95" : "1.2"
+      dash = (view_type == :iso) ? "5 3.5" : "6 3.5"
+
+      case d[:swing]
+      when :left
+        # Ban le ben TRAI -> dinh nhon chi sang PHAI (>)
+        mid_r = lerp.call(p_br, p_tr, 0.5)
+        out << %(<polyline data-door="#{xml_esc(d[:name])}" data-swing="left" points="#{pt_s.call(p_tl)} #{pt_s.call(mid_r)} #{pt_s.call(p_bl)}" stroke-width="#{sw_w}" stroke-dasharray="#{dash}"/>)
+      when :right
+        # Ban le ben PHAI -> dinh nhon chi sang TRAI (<)
+        mid_l = lerp.call(p_bl, p_tl, 0.5)
+        out << %(<polyline data-door="#{xml_esc(d[:name])}" data-swing="right" points="#{pt_s.call(p_tr)} #{pt_s.call(mid_l)} #{pt_s.call(p_br)}" stroke-width="#{sw_w}" stroke-dasharray="#{dash}"/>)
+      when :lift_up
+        # Ban le phia TREN -> dinh nhon chi len TREN (^)
+        mid_t = lerp.call(p_tl, p_tr, 0.5)
+        out << %(<polyline data-door="#{xml_esc(d[:name])}" data-swing="lift_up" points="#{pt_s.call(p_bl)} #{pt_s.call(mid_t)} #{pt_s.call(p_br)}" stroke-width="#{sw_w}" stroke-dasharray="#{dash}"/>)
+      when :drawer
+        # Ngan keo keo ra: mui ten V dut net huong xuong (v) + duong truc keo ngang dut net
+        c_l  = lerp.call(lerp.call(p_bl, p_tl, 0.68), lerp.call(p_br, p_tr, 0.68), 0.14)
+        c_r  = lerp.call(lerp.call(p_bl, p_tl, 0.68), lerp.call(p_br, p_tr, 0.68), 0.86)
+        c_b  = lerp.call(lerp.call(p_bl, p_tl, 0.22), lerp.call(p_br, p_tr, 0.22), 0.50)
+        hl_1 = lerp.call(lerp.call(p_bl, p_tl, 0.82), lerp.call(p_br, p_tr, 0.82), 0.30)
+        hl_2 = lerp.call(lerp.call(p_bl, p_tl, 0.82), lerp.call(p_br, p_tr, 0.82), 0.70)
+        out << %(<polyline data-door="#{xml_esc(d[:name])}" data-swing="drawer" points="#{pt_s.call(c_l)} #{pt_s.call(c_b)} #{pt_s.call(c_r)}" stroke-width="#{sw_w}" stroke-dasharray="#{dash}"/>)
+        out << %(<line x1="#{format('%.1f', hl_1[0])}" y1="#{format('%.1f', hl_1[1])}" x2="#{format('%.1f', hl_2[0])}" y2="#{format('%.1f', hl_2[1])}" stroke-width="1.4" stroke-dasharray="4 2"/>)
+      end
+    end
+
+    out << "</g>"
+    out.join("\n")
+  end
+
+  # ==============================================================================
+  # 2b. CHE DO CHUP ANH CAMERA TRUC TIEP TU SKETCHUP (PARALLEL PROJECTION SNAPSHOT)
+  # ==============================================================================
+
+  def sketchup_snapshot_available?
+    model = Sketchup.active_model
+    return false unless model && model.respond_to?(:active_view) && model.active_view
+    view = model.active_view
+    view.respond_to?(:write_image) && defined?(Sketchup::Camera) && view.respond_to?(:camera)
+  rescue
+    false
+  end
+
+  def capture_sketchup_view_png(inst, view_type, opts = {})
+    return nil unless sketchup_snapshot_available? && inst && inst.valid?
+    model = Sketchup.active_model
+    view  = model.active_view
+    orig_cam = view.camera
+    saved_cam = Sketchup::Camera.new(orig_cam.eye, orig_cam.target, orig_cam.up, orig_cam.perspective?, orig_cam.fov)
+    saved_cam.height = orig_cam.height if !orig_cam.perspective? && orig_cam.respond_to?(:height)
+
+    hidden_others = []
+    hidden_children = []
+    ro = model.rendering_options
+    orig_bg = ro["BackgroundColor"] rescue nil
+    orig_sky = ro["DrawHorizon"] rescue nil
+    orig_gnd = ro["DrawGround"] rescue nil
+
+    begin
+      # 1. Tam an cac doi tuong khac de chup sach rieng khoang tu nay
+      model.active_entities.each do |ent|
+        next if ent == inst || !ent.valid?
+        if ent.respond_to?(:visible?) && ent.visible?
+          ent.visible = false
+          hidden_others << ent
+        end
+      end
+
+      # 2. Loc chi tiet theo tung goc chieu (VD an Hoi_Trai khi chup Mat cat B-B)
+      exclude_re = opts[:exclude_re]
+      include_re = opts[:include_re]
+      if exclude_re || include_re
+        inst.definition.entities.grep(Sketchup::Group).each do |g|
+          next unless g.valid? && g.visible?
+          hide_it = false
+          hide_it = true if exclude_re && (g.name.to_s =~ exclude_re)
+          hide_it = true if include_re && !(g.name.to_s =~ include_re)
+          if hide_it
+            g.visible = false
+            hidden_children << g
+          end
+        end
+      end
+
+      # 3. Nen trang ky thuat
+      ro["BackgroundColor"] = Sketchup::Color.new(255, 255, 255) rescue nil
+      ro["DrawHorizon"] = false rescue nil
+      ro["DrawGround"]  = false rescue nil
+
+      # 4. Dat Camera truc giao chinh xac theo he toa do thuc cua tu
+      bb = inst.bounds
+      ctr = bb.center
+      dist = [bb.width, bb.height, bb.depth].max * 3.0 + 40.0
+      tr = inst.transformation
+      ax = tr.xaxis.normalize
+      ay = tr.yaxis.normalize
+      az = tr.zaxis.normalize
+
+      eye_vec, up_vec = case view_type
+                        when :front
+                          [Geom::Vector3d.new(-ay.x, -ay.y, -ay.z), az]
+                        when :section_right, :gable_right
+                          [Geom::Vector3d.new(-ax.x, -ax.y, -ax.z), az]
+                        when :gable_left
+                          [ax, az]
+                        when :gable_back, :back
+                          [Geom::Vector3d.new(-ay.x, -ay.y, -ay.z), az]
+                        when :top
+                          [az, ay]
+                        when :bottom
+                          [Geom::Vector3d.new(-az.x, -az.y, -az.z), ay]
+                        when :iso
+                          v = Geom::Vector3d.new(-0.52 * ax.x - 0.76 * ay.x + 0.39 * az.x,
+                                                 -0.52 * ax.y - 0.76 * ay.y + 0.39 * az.y,
+                                                 -0.52 * ax.z - 0.76 * ay.z + 0.39 * az.z).normalize
+                          [v, az]
+                        else
+                          [Geom::Vector3d.new(-ay.x, -ay.y, -ay.z), az]
+                        end
+
+      eye = Geom::Point3d.new(ctr.x + eye_vec.x * dist, ctr.y + eye_vec.y * dist, ctr.z + eye_vec.z * dist)
+      cam = Sketchup::Camera.new(eye, ctr, up_vec, false)
+      view.camera = cam
+      view.zoom(inst)
+      view.refresh
+
+      w_img = (opts[:width] || 760).to_i
+      h_img = (opts[:height] || 520).to_i
+      tmp_file = File.join(Dir.tmpdir, "nb_snap_#{Process.pid}_#{Time.now.to_i}_#{rand(9999)}.png")
+      ok = view.write_image(filename: tmp_file, width: w_img, height: h_img, antialias: true, transparent: false)
+      if ok && File.exist?(tmp_file)
+        b64 = Base64.strict_encode64(File.binread(tmp_file))
+        File.delete(tmp_file) rescue nil
+        return "data:image/png;base64,#{b64}"
+      end
+      nil
+    rescue => e
+      puts "[NB CAD 2D] Snapshot fallback to vector_3d (#{view_type}): #{e.message}"
+      nil
+    ensure
+      hidden_children.each { |g| g.visible = true if g.valid? }
+      hidden_others.each   { |e| e.visible = true if e.valid? }
+      ro["BackgroundColor"] = orig_bg if orig_bg rescue nil
+      ro["DrawHorizon"] = orig_sky unless orig_sky.nil? rescue nil
+      ro["DrawGround"]  = orig_gnd unless orig_gnd.nil? rescue nil
+      view.camera = saved_cam rescue nil
+      view.refresh rescue nil
+    end
+  end
+
+  # ==============================================================================
+  # 3. TRICH XUAT DU LIEU KY THUAT & BOM CHUAN TU MO HINH SKETCHUP
+  # ==============================================================================
   def collect_drawing_cabinets(scope = "all")
     insts = (scope.to_s == "selected") ? selected_nb_cabinets : all_nb_cabinets
     insts = all_nb_cabinets if insts.empty? && scope.to_s == "selected"
@@ -279,7 +974,6 @@ module NB_TuBep_Pro
     conn_r = read_conn_cache(inst, "_conn_r")
     conn_cache = { "left" => !conn_l.empty?, "right" => !conn_r.empty? }
 
-    # Tinh vi tri chan nhua thuc te (dong bo 100% voi rebuild_cabinet & filter_legs_for_notches)
     legs = []
     if he_tu != 2 && cao_chan > 0.5
       lui_pc = cfg["q02_lui_pchan"].to_f
@@ -303,7 +997,6 @@ module NB_TuBep_Pro
       legs = filtered.map { |_ln, lx, ly, _lr| [lx + 43.0, ly + 26.0] }
     end
 
-    # Mo ta vat lieu canh chuan V46.5
     door_mat_label = if loai_canh == 0
                        "Không cánh (Khoang hở)"
                      elsif is_go_cn
@@ -323,15 +1016,18 @@ module NB_TuBep_Pro
                        "Cánh kính khung nhôm CK20×20 (Kính #{fmt_mm(cfg['n05_day_kinh'])}mm)"
                      end
 
-    # Tru kinh chuan V46.5
     rim_k = [cfg["n22_vien_kinh"].to_f, 0.0].max
     tru20_in = [cfg["n25_tru_kinh_20"].to_f, 0.0].max
     tru20_auto = (rim_k >= 5.0) ? (2.0 * ([rim_k - 3.0, 2.0].max + 1.0)) : (2.0 * ([rim_k * 0.45, 1.0].max + (rim_k - [rim_k * 0.45, 1.0].max) * 0.35))
     tru_kinh = is_ck53 ? (2.0 * rim_k) : (tru20_in > 0.01 ? tru20_in : tru20_auto)
 
-    # Tinh danh sach chi tiet go, canh, phao/op, phu kien cho module nay
+    # Trich xuat hinh hoc 3D THAT tu ComponentInstance trong SketchUp
+    geom_local = extract_cabinet_3d_geometry(inst, cfg, world: false)
+
     spec = {
       index: idx,
+      inst: inst,
+      geom_local: geom_local,
       name: (cfg["a01_ten_module"].to_s.strip.empty? ? "Module_#{idx}" : cfg["a01_ten_module"].to_s.strip),
       cfg: cfg,
       he_tu: he_tu,
@@ -364,7 +1060,7 @@ module NB_TuBep_Pro
     spec
   end
 
-  # ---------------- 2. TINH TOAN BOC VAN, BOC CANH, KINH & PHU KIEN (BOM) ----------------
+  # ---------------- 4. TINH TOAN BOC VAN, BOC CANH, KINH & PHU KIEN (BOM) ----------------
   def compute_cabinet_bom(s)
     panels   = []
     doors    = []
@@ -380,11 +1076,10 @@ module NB_TuBep_Pro
     dtrum = s[:dtrum]
     h_hoi = dtrum ? (ct - dv - (s[:nockin] ? dv : 0.0)) : ct
     h_hoi = ct - dv if dtrum && !s[:nockin]
-    # Hồi Trái & Hồi Phải
+
     panels << { part: "Hồi trái",  w: sh, h: h_hoi, t: dv, qty: 1, mat: "Ván thùng #{fmt_mm(dv)}mm", note: s[:holes].any? { |h| h["vt"] == "hoi_trai" } ? "Có khoét/khấu CNC" : "Dán 1 cạnh trước" }
     panels << { part: "Hồi phải",  w: sh, h: h_hoi, t: dv, qty: 1, mat: "Ván thùng #{fmt_mm(dv)}mm", note: s[:holes].any? { |h| h["vt"] == "hoi_phai" } ? "Có khoét/khấu CNC" : "Dán 1 cạnh trước" }
 
-    # Đáy tủ
     if s[:bo_day_t] == 0
       w_day = dtrum ? rw : (rw - 2.0 * dv)
       d_day = (kc == 7) ? st : sh
@@ -394,7 +1089,6 @@ module NB_TuBep_Pro
       panels << { part: "Xà đáy tủ treo", w: rw - 2.0 * dv, h: [cfg["m10_cao_xa_day"].to_f, 20.0].max, t: dv, qty: cnt_xd, mat: "Ván thùng #{fmt_mm(dv)}mm", note: "Bỏ đáy hút mùi/giá bát" }
     end
 
-    # Nóc hoặc Xà trên
     if s[:nockin]
       w_noc = dtrum ? rw : (rw - 2.0 * dv)
       panels << { part: "Nóc tủ", w: w_noc, h: s[:noc_ly], t: dv, qty: 1, mat: "Ván thùng #{fmt_mm(dv)}mm", note: (kc == 7) ? "Trùm kín Hậu (KC 7)" : "Nóc kín" }
@@ -402,7 +1096,6 @@ module NB_TuBep_Pro
       panels << { part: "Xà giằng trên", w: rw - 2.0 * dv, h: s[:rong_xa], t: dv, qty: s[:so_xa], mat: "Ván thùng #{fmt_mm(dv)}mm", note: (s[:huong_xa] == 2) ? "Xoay đứng" : "Nằm ngang" }
     end
 
-    # Hậu tủ
     if kc == 6
       panels << { part: "Hậu chèn giữa (9mm)", w: rw - 2.0 * dv, h: [ct - 2.0 * dv - 160.0, 100.0].max, t: 9.0, qty: 1, mat: "Ván hậu 9mm", note: "Chèn giữa 2 xà sau" }
       panels << { part: "Xà hậu trên/dưới", w: rw - 2.0 * dv, h: 80.0, t: dv, qty: 2, mat: "Ván thùng #{fmt_mm(dv)}mm", note: "KC 6" }
@@ -413,7 +1106,6 @@ module NB_TuBep_Pro
       panels << { part: "Hậu tủ", w: w_hau, h: h_hau, t: t_hau, qty: 1, mat: "Ván hậu #{fmt_mm(t_hau)}mm", note: s[:ket_cau_label] }
     end
 
-    # Đợt ngang & Đợt ngăn đặc biệt
     dot_ly = [st - 20.0 - dv - (kc == 3 ? 15.0 : 0.0), 80.0].max
     if s[:is_piston2]
       panels << { part: "Đợt ngăn giữa (Lật đôi 2T)", w: rw - 2.0 * dv, h: dot_ly + 10.0, t: dv, qty: 1, mat: "Ván thùng #{fmt_mm(dv)}mm", note: "Bắt đế bản lề tầng dưới" }
@@ -426,7 +1118,6 @@ module NB_TuBep_Pro
       panels << { part: "Đợt ngang di động", w: rw - 2.0 * dv, h: dot_ly, t: dv, qty: s[:so_dot], mat: "Ván thùng #{fmt_mm(dv)}mm", note: "Dán 1 cạnh trước" }
     end
 
-    # Hộp ngăn kéo (5 chi tiết / 1 ngăn kéo)
     if s[:nk_cnt] >= 1 && !s[:has_pk]
       d_nk = [st - 60.0 - dv, 120.0].max
       w_nk_in = [rw - 2.0 * dv - 26.0, 80.0].max
@@ -438,7 +1129,6 @@ module NB_TuBep_Pro
       end
     end
 
-    # Ván bịt hốc khấu kỹ thuật
     s[:notch_regs].each_with_index do |reg, ridx|
       next unless reg[:infill]
       nw = [reg[:x1] - reg[:x0], 20.0].max
@@ -447,7 +1137,6 @@ module NB_TuBep_Pro
       panels << { part: "Ván bịt hốc khấu ##{ridx + 1}", w: nw, h: nh, t: dv, qty: 1, mat: "Ván thùng #{fmt_mm(dv)}mm", note: "Sâu #{fmt_mm(nd)}mm (#{reg[:vpos]})" }
     end
 
-    # ---- BÓC CÁNH & KÍNH ----
     add_door_bom = lambda do |label, dw, dh, qty, note|
       gw = s[:is_kinh] ? [dw - s[:tru_kinh], 20.0].max : 0.0
       gh = s[:is_kinh] ? [dh - s[:tru_kinh], 20.0].max : 0.0
@@ -459,6 +1148,8 @@ module NB_TuBep_Pro
       }
     end
 
+    # Uu tien doc chinh xac danh sach canh that tu 3D SketchUp neu la module dac biet
+    real_doors = s[:geom_local] ? s[:geom_local][:doors] : []
     if s[:loai_canh] > 0 && s[:loai_mod] == 1
       if s[:is_hf] || s[:is_piston2]
         h_bot = [(s[:h_canh] - s[:khe_giua]) * (s[:ty_le_hf] / 100.0), 80.0].max
@@ -480,12 +1171,15 @@ module NB_TuBep_Pro
       elsif s[:has_r]
         add_door_bom.call("Cánh mở phải", s[:w_don], s[:h_canh], 1, "Bản lề bên phải")
       end
+    elsif s[:loai_canh] > 0 && real_doors.any?
+      real_doors.each do |rd|
+        sw_lbl = { left: "Mở trái", right: "Mở phải", lift_up: "Lật lên", drawer: "Ngăn kéo" }[rd[:swing]] || ""
+        add_door_bom.call(rd[:name].tr("_", " "), rd[:w_mm], rd[:h_mm], 1, sw_lbl)
+      end
     elsif s[:loai_canh] > 0
-      # Module đặc biệt (Góc / Thiết bị / Rượu)
       add_door_bom.call("Hệ cánh #{s[:loai_mod_label]}", s[:w_don], s[:h_canh], (s[:loai_mod] == 2 || s[:loai_mod] == 3) ? 2 : 1, "Theo kích thước module")
     end
 
-    # ---- PHÀO & ỐP ----
     ptc_vt = cfg["s01_ptc_vi_tri"].to_i
     phao_mat = s[:is_kinh] ? "Phào nhôm kính 19×19" : "Phào gỗ đồng màu"
     if s[:loai_canh] > 0 && (ptc_vt == 1 || ptc_vt == 3) && cfg["s02_ptc_rong_trai"].to_f > 0
@@ -509,7 +1203,6 @@ module NB_TuBep_Pro
       moldings << { part: "Ốp hồi ngoài", w: s[:saupb], h: s[:cao], qty: (op_hoi == 3 ? 2 : 1), mat: op_mat }
     end
 
-    # ---- PHỤ KIỆN & LIÊN KẾT ----
     bl_per_door = (s[:h_canh] < 900.0) ? 2 : (s[:h_canh] < 1500.0 ? 3 : 4)
     if s[:has_l] || s[:has_r]
       cnt_d = (s[:has_l] ? 1 : 0) + (s[:has_r] ? 1 : 0)
@@ -546,16 +1239,19 @@ module NB_TuBep_Pro
     { panels: panels, doors: doors, moldings: moldings, hardware: hardware }
   end
 
-  # ---------------- 3. RENDER KHUNG TEN 4 MAU CHUAN CAD 2D NB ----------------
+  # ==============================================================================
+  # 5. KICH THUOC DO & KHUNG TEN 4 MAU CHUAN CAD 2D NB
+  # ==============================================================================
   def svg_dim_h(x1, x2, y, label, tick = 5.0, col = "#dc2626", font_sz = 9.5)
     return "" if (x2 - x1).abs < 2.0
     mx = (x1 + x2) * 0.5
+    bw = [label.to_s.length * font_sz * 0.62 + 8.0, 32.0].max
     <<~SVG
       <g class="dim-h">
         <line x1="#{format('%.1f', x1)}" y1="#{format('%.1f', y)}" x2="#{format('%.1f', x2)}" y2="#{format('%.1f', y)}" stroke="#{col}" stroke-width="0.9"/>
         <line x1="#{format('%.1f', x1 - tick * 0.7)}" y1="#{format('%.1f', y + tick * 0.7)}" x2="#{format('%.1f', x1 + tick * 0.7)}" y2="#{format('%.1f', y - tick * 0.7)}" stroke="#{col}" stroke-width="1.3"/>
         <line x1="#{format('%.1f', x2 - tick * 0.7)}" y1="#{format('%.1f', y + tick * 0.7)}" x2="#{format('%.1f', x2 + tick * 0.7)}" y2="#{format('%.1f', y - tick * 0.7)}" stroke="#{col}" stroke-width="1.3"/>
-        <rect x="#{format('%.1f', mx - 18)}" y="#{format('%.1f', y - font_sz - 2)}" width="36" height="#{format('%.1f', font_sz + 2)}" fill="#ffffff" fill-opacity="0.88"/>
+        <rect x="#{format('%.1f', mx - bw * 0.5)}" y="#{format('%.1f', y - font_sz - 2)}" width="#{format('%.1f', bw)}" height="#{format('%.1f', font_sz + 2)}" fill="#ffffff" fill-opacity="0.90"/>
         <text x="#{format('%.1f', mx)}" y="#{format('%.1f', y - 3)}" text-anchor="middle" font-size="#{font_sz}" font-weight="700" fill="#{col}">#{xml_esc(label)}</text>
       </g>
     SVG
@@ -564,96 +1260,20 @@ module NB_TuBep_Pro
   def svg_dim_v(x, y1, y2, label, tick = 5.0, col = "#dc2626", font_sz = 9.5)
     return "" if (y2 - y1).abs < 2.0
     my = (y1 + y2) * 0.5
+    bw = [label.to_s.length * font_sz * 0.62 + 8.0, 32.0].max
     <<~SVG
       <g class="dim-v">
         <line x1="#{format('%.1f', x)}" y1="#{format('%.1f', y1)}" x2="#{format('%.1f', x)}" y2="#{format('%.1f', y2)}" stroke="#{col}" stroke-width="0.9"/>
         <line x1="#{format('%.1f', x - tick * 0.7)}" y1="#{format('%.1f', y1 + tick * 0.7)}" x2="#{format('%.1f', x + tick * 0.7)}" y2="#{format('%.1f', y1 - tick * 0.7)}" stroke="#{col}" stroke-width="1.3"/>
         <line x1="#{format('%.1f', x - tick * 0.7)}" y1="#{format('%.1f', y2 + tick * 0.7)}" x2="#{format('%.1f', x + tick * 0.7)}" y2="#{format('%.1f', y2 - tick * 0.7)}" stroke="#{col}" stroke-width="1.3"/>
         <g transform="translate(#{format('%.1f', x - 4)},#{format('%.1f', my)}) rotate(-90)">
-          <rect x="-18" y="#{-font_sz}" width="36" height="#{font_sz + 2}" fill="#ffffff" fill-opacity="0.88"/>
+          <rect x="#{format('%.1f', -bw * 0.5)}" y="#{-font_sz}" width="#{format('%.1f', bw)}" height="#{font_sz + 2}" fill="#ffffff" fill-opacity="0.90"/>
           <text x="0" y="-2" text-anchor="middle" font-size="#{font_sz}" font-weight="700" fill="#{col}">#{xml_esc(label)}</text>
         </g>
       </g>
     SVG
   end
 
-  # Ve ky hieu mo canh tren mat dung SVG (mo trai, mo phai, mo doi, NK 1/2/3 tang, lat don, Blum HF, Piston 2 tang)
-  def svg_door_front_symbols(s, x0, y0, w_px, h_px, scale)
-    out = []
-    # Khung canh
-    if s[:loai_canh] == 0
-      # Khoang ho + dot
-      out << %(<rect x="#{format('%.1f', x0 + 3)}" y="#{format('%.1f', y0 + 3)}" width="#{format('%.1f', [w_px - 6, 2].max)}" height="#{format('%.1f', [h_px - 6, 2].max)}" fill="#f8fafc" stroke="#94a3b8" stroke-dasharray="4 3" stroke-width="0.8"/>)
-      if s[:so_dot] > 0
-        s[:so_dot].times do |i|
-          sy = y0 + h_px * ((i + 1).to_f / (s[:so_dot] + 1.0))
-          out << %(<line x1="#{format('%.1f', x0 + 3)}" y1="#{format('%.1f', sy)}" x2="#{format('%.1f', x0 + w_px - 3)}" y2="#{format('%.1f', sy)}" stroke="#475569" stroke-width="1.4"/>)
-        end
-      end
-      return out.join("\n")
-    end
-
-    fill_d = s[:is_kinh] ? "#e0f2fe" : "#fef3c7"
-    stroke_d = "#0f172a"
-    sw_sym = "#2563eb"
-
-    if s[:is_hf] || s[:is_piston2]
-      tl = s[:ty_le_hf] / 100.0
-      h_bot = h_px * tl
-      h_top = h_px - h_bot
-      # Canh tren
-      out << %(<rect x="#{format('%.1f', x0)}" y="#{format('%.1f', y0)}" width="#{format('%.1f', w_px)}" height="#{format('%.1f', h_top - 1)}" fill="#{fill_d}" stroke="#{stroke_d}" stroke-width="1.1"/>)
-      # Canh duoi
-      out << %(<rect x="#{format('%.1f', x0)}" y="#{format('%.1f', y0 + h_top + 1)}" width="#{format('%.1f', w_px)}" height="#{format('%.1f', h_bot - 1)}" fill="#{fill_d}" stroke="#{stroke_d}" stroke-width="1.1"/>)
-      # Ky hieu lat len (mui ten V nguoc huong dinh)
-      out << %(<polyline points="#{format('%.1f', x0 + 3)},#{format('%.1f', y0 + h_top - 2)} #{format('%.1f', x0 + w_px * 0.5)},#{format('%.1f', y0 + 3)} #{format('%.1f', x0 + w_px - 3)},#{format('%.1f', y0 + h_top - 2)}" fill="none" stroke="#{sw_sym}" stroke-dasharray="4 3" stroke-width="0.9"/>)
-      out << %(<polyline points="#{format('%.1f', x0 + 3)},#{format('%.1f', y0 + h_px - 2)} #{format('%.1f', x0 + w_px * 0.5)},#{format('%.1f', y0 + h_top + 3)} #{format('%.1f', x0 + w_px - 3)},#{format('%.1f', y0 + h_px - 2)}" fill="none" stroke="#{sw_sym}" stroke-dasharray="4 3" stroke-width="0.9"/>)
-      # Neu Piston 2 tang thi ve them net dot ngan giua dam
-      if s[:is_piston2]
-        out << %(<line x1="#{format('%.1f', x0)}" y1="#{format('%.1f', y0 + h_top)}" x2="#{format('%.1f', x0 + w_px)}" y2="#{format('%.1f', y0 + h_top)}" stroke="#0f172a" stroke-width="2.0"/>)
-      end
-      tag_txt = s[:is_piston2] ? "LẬT ĐÔI PISTON 2T" : "BLUM AVENTOS HF"
-      out << %(<text x="#{format('%.1f', x0 + w_px * 0.5)}" y="#{format('%.1f', y0 + h_top * 0.5 + 3)}" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1d4ed8">#{tag_txt}</text>)
-    elsif s[:has_lift]
-      out << %(<rect x="#{format('%.1f', x0)}" y="#{format('%.1f', y0)}" width="#{format('%.1f', w_px)}" height="#{format('%.1f', h_px)}" fill="#{fill_d}" stroke="#{stroke_d}" stroke-width="1.1"/>)
-      out << %(<polyline points="#{format('%.1f', x0 + 3)},#{format('%.1f', y0 + h_px - 3)} #{format('%.1f', x0 + w_px * 0.5)},#{format('%.1f', y0 + 3)} #{format('%.1f', x0 + w_px - 3)},#{format('%.1f', y0 + h_px - 3)}" fill="none" stroke="#{sw_sym}" stroke-dasharray="4 3" stroke-width="1.0"/>)
-      out << %(<text x="#{format('%.1f', x0 + w_px * 0.5)}" y="#{format('%.1f', y0 + h_px * 0.55)}" text-anchor="middle" font-size="8" font-weight="700" fill="#1d4ed8">LẬT ĐƠN</text>)
-    elsif s[:nk_cnt] >= 1
-      tot_h_mm = [s[:h_canh], 50.0].max
-      y_cur_bot = y0 + h_px
-      s[:nk_heights].each_with_index do |ht, idx|
-        th_px = h_px * (ht / tot_h_mm)
-        ty = y_cur_bot - th_px
-        out << %(<rect x="#{format('%.1f', x0)}" y="#{format('%.1f', ty)}" width="#{format('%.1f', w_px)}" height="#{format('%.1f', [th_px - 1.5, 4].max)}" fill="#{fill_d}" stroke="#{stroke_d}" stroke-width="1.1"/>)
-        # Tay nam ngan keo ngang o mep tren
-        hw = [w_px * 0.35, 16.0].max
-        out << %(<line x1="#{format('%.1f', x0 + (w_px - hw) * 0.5)}" y1="#{format('%.1f', ty + 5)}" x2="#{format('%.1f', x0 + (w_px + hw) * 0.5)}" y2="#{format('%.1f', ty + 5)}" stroke="#334155" stroke-width="2.0" stroke-linecap="round"/>)
-        lbl = (s[:nk_cnt] == 1) ? "NK ĐƠN (#{fmt_mm(ht)})" : "NK#{idx + 1} (#{fmt_mm(ht)})"
-        out << %(<text x="#{format('%.1f', x0 + w_px * 0.5)}" y="#{format('%.1f', ty + th_px * 0.55)}" text-anchor="middle" font-size="7.5" font-weight="700" fill="#0f766e">#{lbl}</text>)
-        y_cur_bot = ty
-      end
-      if s[:nk1_partial] && y_cur_bot > y0 + 8
-        out << %(<rect x="#{format('%.1f', x0 + 2)}" y="#{format('%.1f', y0 + 2)}" width="#{format('%.1f', w_px - 4)}" height="#{format('%.1f', y_cur_bot - y0 - 4)}" fill="#f8fafc" stroke="#64748b" stroke-dasharray="3 3" stroke-width="0.9"/>)
-        out << %(<text x="#{format('%.1f', x0 + w_px * 0.5)}" y="#{format('%.1f', y0 + (y_cur_bot - y0) * 0.54)}" text-anchor="middle" font-size="7.5" fill="#475569">KHOANG HỞ / ĐỢT</text>)
-      end
-    elsif s[:has_l] && s[:has_r]
-      hw = w_px * 0.5
-      out << %(<rect x="#{format('%.1f', x0)}" y="#{format('%.1f', y0)}" width="#{format('%.1f', hw - 0.8)}" height="#{format('%.1f', h_px)}" fill="#{fill_d}" stroke="#{stroke_d}" stroke-width="1.1"/>)
-      out << %(<rect x="#{format('%.1f', x0 + hw + 0.8)}" y="#{format('%.1f', y0)}" width="#{format('%.1f', hw - 0.8)}" height="#{format('%.1f', h_px)}" fill="#{fill_d}" stroke="#{stroke_d}" stroke-width="1.1"/>)
-      # Ky hieu mo doi canh (< >)
-      out << %(<polyline points="#{format('%.1f', x0 + 2)},#{format('%.1f', y0 + 2)} #{format('%.1f', x0 + hw - 2)},#{format('%.1f', y0 + h_px * 0.5)} #{format('%.1f', x0 + 2)},#{format('%.1f', y0 + h_px - 2)}" fill="none" stroke="#{sw_sym}" stroke-dasharray="4 3" stroke-width="0.9"/>)
-      out << %(<polyline points="#{format('%.1f', x0 + w_px - 2)},#{format('%.1f', y0 + 2)} #{format('%.1f', x0 + hw + 2)},#{format('%.1f', y0 + h_px * 0.5)} #{format('%.1f', x0 + w_px - 2)},#{format('%.1f', y0 + h_px - 2)}" fill="none" stroke="#{sw_sym}" stroke-dasharray="4 3" stroke-width="0.9"/>)
-    elsif s[:has_l]
-      out << %(<rect x="#{format('%.1f', x0)}" y="#{format('%.1f', y0)}" width="#{format('%.1f', w_px)}" height="#{format('%.1f', h_px)}" fill="#{fill_d}" stroke="#{stroke_d}" stroke-width="1.1"/>)
-      out << %(<polyline points="#{format('%.1f', x0 + 2)},#{format('%.1f', y0 + 2)} #{format('%.1f', x0 + w_px - 2)},#{format('%.1f', y0 + h_px * 0.5)} #{format('%.1f', x0 + 2)},#{format('%.1f', y0 + h_px - 2)}" fill="none" stroke="#{sw_sym}" stroke-dasharray="4 3" stroke-width="0.9"/>)
-    elsif s[:has_r]
-      out << %(<rect x="#{format('%.1f', x0)}" y="#{format('%.1f', y0)}" width="#{format('%.1f', w_px)}" height="#{format('%.1f', h_px)}" fill="#{fill_d}" stroke="#{stroke_d}" stroke-width="1.1"/>)
-      out << %(<polyline points="#{format('%.1f', x0 + w_px - 2)},#{format('%.1f', y0 + 2)} #{format('%.1f', x0 + 2)},#{format('%.1f', y0 + h_px * 0.5)} #{format('%.1f', x0 + w_px - 2)},#{format('%.1f', y0 + h_px - 2)}" fill="none" stroke="#{sw_sym}" stroke-dasharray="4 3" stroke-width="0.9"/>)
-    end
-    out.join("\n")
-  end
-
-  # Khung ban ve 1122 x 793 (Ty le A3/A4 ngang chuan CAD 2D NB) voi 4 mau khung ten
   def wrap_cad_sheet(opts, sheet_no, total_sheets, sheet_title, sheet_sub, body_svg_proc)
     w = 1122.0
     h = 793.0
@@ -666,7 +1286,6 @@ module NB_TuBep_Pro
     des   = opts["designer_name"].to_s
     code  = "#{opts['drawing_code']}-#{format('%02d', sheet_no)}"
 
-    # Tinh vung ve (content box) theo tung mau khung ten
     if style == "cad_right_iso"
       tb_w = 178.0
       cx, cy, cw, ch = m + 8, m + 8, (w - 2 * m - tb_w - 16), (h - 2 * m - 16)
@@ -686,11 +1305,11 @@ module NB_TuBep_Pro
         <text x="#{w - m - tb_w + 8}" y="#{m + 183}" font-size="9.5" font-weight="800" fill="#1e3a8a">#{xml_esc(sheet_title[0, 22])}</text>
         <text x="#{w - m - tb_w + 8}" y="#{m + 198}" font-size="9.5" font-weight="800" fill="#1e3a8a">#{xml_esc(sheet_title[22, 24].to_s)}</text>
         <text x="#{w - m - tb_w + 8}" y="#{m + 218}" font-size="8" fill="#475569">#{xml_esc(sheet_sub[0, 28])}</text>
-        <text x="#{w - m - tb_w + 8}" y="#{m + 305}" font-size="8" font-weight="700" fill="#64748b">GHI CHÚ XƯỞNG CNC</text>
-        <text x="#{w - m - tb_w + 8}" y="#{m + 324}" font-size="8.5" fill="#334155">• Đơn vị kích thước: mm</text>
-        <text x="#{w - m - tb_w + 8}" y="#{m + 340}" font-size="8.5" fill="#334155">• Đế bản lề: 37 / 32mm</text>
-        <text x="#{w - m - tb_w + 8}" y="#{m + 356}" font-size="8.5" fill="#334155">• Lỗ chân nhựa: 4×Ø3mm</text>
-        <text x="#{w - m - tb_w + 8}" y="#{m + 372}" font-size="8.5" fill="#334155">• Liên kết hồi: 4×Ø5.5mm</text>
+        <text x="#{w - m - tb_w + 8}" y="#{m + 305}" font-size="8" font-weight="700" fill="#64748b">GHI CHÚ KỸ THUẬT</text>
+        <text x="#{w - m - tb_w + 8}" y="#{m + 324}" font-size="8.5" fill="#334155">• Chiếu trực tiếp 3D SketchUp</text>
+        <text x="#{w - m - tb_w + 8}" y="#{m + 340}" font-size="8.5" fill="#1d4ed8">• Nét đứt xanh: Chiều mở cánh</text>
+        <text x="#{w - m - tb_w + 8}" y="#{m + 356}" font-size="8.5" fill="#334155">• Đế bản lề: 37 / 32mm</text>
+        <text x="#{w - m - tb_w + 8}" y="#{m + 372}" font-size="8.5" fill="#334155">• Đơn vị kích thước: mm</text>
         <line x1="#{w - m - tb_w}" y1="#{h - m - 110}" x2="#{w - m}" y2="#{h - m - 110}" stroke="#0f172a" stroke-width="1"/>
         <text x="#{w - m - tb_w + 8}" y="#{h - m - 90}" font-size="8.5" fill="#334155">Thiết kế: <tspan font-weight="700">#{xml_esc(des)}</tspan></text>
         <text x="#{w - m - tb_w + 8}" y="#{h - m - 70}" font-size="8.5" fill="#334155">Ngày lập: <tspan font-weight="700">#{date_str}</tspan></text>
@@ -710,11 +1329,10 @@ module NB_TuBep_Pro
         <text x="#{w - m - 82}" y="#{m + 27}" text-anchor="middle" font-size="10.5" font-weight="800" fill="#062019">#{xml_esc(code)}  |  #{sheet_no}/#{total_sheets}</text>
         <rect x="#{m}" y="#{h - m - ft_h}" width="#{w - 2*m}" height="#{ft_h}" fill="#f1f5f9" stroke="#0f172a" stroke-width="1.0"/>
         <text x="#{m + 12}" y="#{h - m - 10}" font-size="9" font-weight="700" fill="#0f172a">#{xml_esc(comp)}</text>
-        <text x="#{w * 0.5}" y="#{h - m - 10}" text-anchor="middle" font-size="8.5" fill="#475569">Đơn vị: mm • NB Tủ Bếp Pro V47.0 (Chuẩn CAD 2D NB)</text>
+        <text x="#{w * 0.5}" y="#{h - m - 10}" text-anchor="middle" font-size="8.5" fill="#475569">Chiếu trực tiếp 3D SketchUp • Nét đứt: Chiều mở cánh • NB Tủ Bếp Pro V#{VERSION}</text>
         <text x="#{w - m - 12}" y="#{h - m - 10}" text-anchor="end" font-size="9" fill="#334155">KTS: #{xml_esc(des)} • #{date_str}</text>
       SVG
     else
-      # classic_bottom (4 cols) & workshop_spec (5 cols with workshop CNC spec box)
       tb_h = (style == "workshop_spec") ? 86.0 : 76.0
       cx, cy, cw, ch = m + 8, m + 8, (w - 2 * m - 16), (h - 2 * m - tb_h - 16)
       tb_y = h - m - tb_h
@@ -730,16 +1348,16 @@ module NB_TuBep_Pro
                      <text x="#{m + 10}" y="#{tb_y + 16}" font-size="10.5" font-weight="800" fill="#38bdf8">#{xml_esc(comp)}</text>
                      <text x="#{m + 10}" y="#{tb_y + 42}" font-size="8.5" fill="#334155">Dự án: <tspan font-weight="700" fill="#0f172a">#{xml_esc(proj[0, 28])}</tspan></text>
                      <text x="#{m + 10}" y="#{tb_y + 58}" font-size="8.5" fill="#334155">Chủ ĐT: <tspan font-weight="700">#{xml_esc(cust[0, 26])}</tspan></text>
-                     <text x="#{m + 10}" y="#{tb_y + 74}" font-size="8" fill="#64748b">NB Tủ Bếp Pro V47.0 — CAD 2D NB</text>
-                     <text x="#{c1 + 10}" y="#{tb_y + 18}" font-size="8" font-weight="700" fill="#64748b">GHI CHÚ SẢN XUẤT XƯỞNG / CNC</text>
-                     <text x="#{c1 + 10}" y="#{tb_y + 34}" font-size="8.3" fill="#0f172a">• Kích thước đơn vị: mm (Dung sai ±0.5mm)</text>
-                     <text x="#{c1 + 10}" y="#{tb_y + 49}" font-size="8.3" fill="#0f172a">• Bản lề: đế 37/32mm • Chén Ø35 (gỗ/CK53)</text>
-                     <text x="#{c1 + 10}" y="#{tb_y + 64}" font-size="8.3" fill="#0f172a">• Chân nhựa 4×Ø3mm • Liên kết 4×Ø5.5mm</text>
-                     <text x="#{c1 + 10}" y="#{tb_y + 78}" font-size="8.3" fill="#0f172a">• Kiểm tra hướng vân &amp; dán cạnh trước khi lắp</text>
+                     <text x="#{m + 10}" y="#{tb_y + 74}" font-size="8" fill="#64748b">NB Tủ Bếp Pro V#{VERSION} — CAD 2D NB</text>
+                     <text x="#{c1 + 10}" y="#{tb_y + 18}" font-size="8" font-weight="700" fill="#64748b">GHI CHÚ CHIẾU 3D &amp; SẢN XUẤT CNC</text>
+                     <text x="#{c1 + 10}" y="#{tb_y + 34}" font-size="8.3" fill="#0f172a">• Giữ nguyên 100% kết cấu thùng &amp; cánh SketchUp</text>
+                     <text x="#{c1 + 10}" y="#{tb_y + 49}" font-size="8.3" fill="#1d4ed8">• Nét đứt xanh (&gt; &lt; ^ v): Chiều mở từng cánh</text>
+                     <text x="#{c1 + 10}" y="#{tb_y + 64}" font-size="8.3" fill="#0f172a">• Đế bản lề 37/32mm • Chân nhựa 4×Ø3mm</text>
+                     <text x="#{c1 + 10}" y="#{tb_y + 78}" font-size="8.3" fill="#0f172a">• Liên kết hồi 4×Ø5.5mm • Đơn vị: mm</text>
                      <text x="#{c2 + 10}" y="#{tb_y + 18}" font-size="8" font-weight="700" fill="#64748b">NỘI DUNG BẢN VẼ</text>
-                     <text x="#{c2 + 10}" y="#{tb_y + 39}" font-size="11.5" font-weight="800" fill="#1e3a8a">#{xml_esc(sheet_title[0, 38])}</text>
-                     <text x="#{c2 + 10}" y="#{tb_y + 58}" font-size="8.8" fill="#334155">#{xml_esc(sheet_sub[0, 44])}</text>
-                     <text x="#{c2 + 10}" y="#{tb_y + 76}" font-size="8" fill="#64748b">Khổ giấy: #{xml_esc(opts['paper'])} Ngang • Tỷ lệ: NTS / Auto-fit</text>
+                     <text x="#{c2 + 10}" y="#{tb_y + 39}" font-size="11.2" font-weight="800" fill="#1e3a8a">#{xml_esc(sheet_title[0, 38])}</text>
+                     <text x="#{c2 + 10}" y="#{tb_y + 58}" font-size="8.6" fill="#334155">#{xml_esc(sheet_sub[0, 46])}</text>
+                     <text x="#{c2 + 10}" y="#{tb_y + 76}" font-size="8" fill="#64748b">Khổ giấy: #{xml_esc(opts['paper'])} Ngang • Chiếu thực từ 3D</text>
                      <text x="#{c3 + 10}" y="#{tb_y + 22}" font-size="8.5" fill="#334155">Thiết kế: <tspan font-weight="700" fill="#0f172a">#{xml_esc(des)}</tspan></text>
                      <text x="#{c3 + 10}" y="#{tb_y + 44}" font-size="8.5" fill="#334155">Ngày xuất: <tspan font-weight="700">#{date_str}</tspan></text>
                      <text x="#{c3 + 10}" y="#{tb_y + 66}" font-size="8.5" fill="#334155">Kiểm duyệt: <tspan font-weight="700">____________</tspan></text>
@@ -758,7 +1376,7 @@ module NB_TuBep_Pro
                      <text x="#{m + 12}" y="#{tb_y + 58}" font-size="9" fill="#334155">CĐT: <tspan font-weight="700">#{xml_esc(cust[0, 32])}</tspan></text>
                      <text x="#{c1 + 14}" y="#{tb_y + 24}" font-size="12" font-weight="800" fill="#1e3a8a">#{xml_esc(sheet_title)}</text>
                      <text x="#{c1 + 14}" y="#{tb_y + 46}" font-size="9.2" fill="#334155">#{xml_esc(sheet_sub)}</text>
-                     <text x="#{c1 + 14}" y="#{tb_y + 64}" font-size="8.2" fill="#64748b">Đơn vị: mm • Khổ #{xml_esc(opts['paper'])} Ngang • NB Tủ Bếp Pro V47.0</text>
+                     <text x="#{c1 + 14}" y="#{tb_y + 64}" font-size="8.2" fill="#64748b">Chiếu trực tiếp 3D SketchUp • Khổ #{xml_esc(opts['paper'])} • NB Tủ Bếp Pro V#{VERSION}</text>
                      <text x="#{c2 + 12}" y="#{tb_y + 24}" font-size="8.8" fill="#334155">Thiết kế: <tspan font-weight="700">#{xml_esc(des)}</tspan></text>
                      <text x="#{c2 + 12}" y="#{tb_y + 46}" font-size="8.8" fill="#334155">Ngày: <tspan font-weight="700">#{date_str}</tspan></text>
                      <text x="#{c2 + 12}" y="#{tb_y + 64}" font-size="8.5" fill="#64748b">Tỷ lệ: Auto / NTS</text>
@@ -788,446 +1406,322 @@ module NB_TuBep_Pro
     SVG
   end
 
-  # ---------------- 4. TO 1: MAT BANG & MAT DUNG TONG THE HE BEP ----------------
+  # ==============================================================================
+  # 6. TO 1: MAT BANG & MAT DUNG TONG THE — CHIEU TRUC TIEP TU 3D SKETCHUP
+  # ==============================================================================
   def render_overview_sheet(specs, opts, sheet_no, total_sheets)
-    wrap_cad_sheet(opts, sheet_no, total_sheets, "MẶT BẰNG & MẶT ĐỨNG TỔNG THỂ HỆ BẾP", "Tổng số #{specs.size} khoang tủ — Đồng bộ trực tiếp từ SketchUp V47.0", lambda do |cx, cy, cw, ch|
-      # Chia 2 vung: Tren = Mat bang bo tri (40%), Duoi = Mat dung tong the (60%)
+    mode_lbl = (opts["capture_mode"].to_s == "sketchup_snapshot" && sketchup_snapshot_available?) ? "Chụp Camera SketchUp" : "Chiếu thực 3D→2D SketchUp"
+    wrap_cad_sheet(opts, sheet_no, total_sheets, "MẶT BẰNG & MẶT ĐỨNG TỔNG THỂ HỆ BẾP", "#{specs.size} khoang tủ • #{mode_lbl} • Nét đứt chiều mở cánh", lambda do |cx, cy, cw, ch|
       plan_h = ch * 0.36
       elev_y = cy + plan_h + 14
       elev_h = ch - plan_h - 14
 
       out = []
       out << %(<rect x="#{cx}" y="#{cy}" width="#{cw}" height="#{plan_h}" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>)
-      out << %(<text x="#{cx + 10}" y="#{cy + 16}" font-size="10.5" font-weight="800" fill="#0f172a">1. MẶT BẰNG BỐ TRÍ CÁC KHOANG TỦ (PLAN VIEW)</text>)
+      out << %(<text x="#{cx + 10}" y="#{cy + 16}" font-size="10.2" font-weight="800" fill="#0f172a">1. MẶT BẰNG BỐ TRÍ HỆ TỦ (CHIẾU TỪ ĐỈNH +Z SKETCHUP)</text>)
       out << %(<rect x="#{cx}" y="#{elev_y}" width="#{cw}" height="#{elev_h}" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>)
-      out << %(<text x="#{cx + 10}" y="#{elev_y + 16}" font-size="10.5" font-weight="800" fill="#0f172a">2. MẶT ĐỨNG TỔNG THỂ HỆ TỦ BẾP (FRONT ELEVATION)</text>)
+      out << %(<text x="#{cx + 10}" y="#{elev_y + 16}" font-size="10.2" font-weight="800" fill="#0f172a">2. MẶT ĐỨNG TỔNG THỂ HỆ TỦ (CHIẾU MẶT TRƯỚC −Y + NÉT ĐỨT CHIỀU MỞ CÁNH)</text>)
 
-      # Tinh bounds theo X & Z thuc te (hoac xep ngang neu trung goc 0)
-      xs_all = specs.map { |s| [s[:world_x], s[:world_x] + s[:rong]] }.flatten
-      unique_x = specs.map { |s| s[:world_x].round }.uniq
-      use_world = (unique_x.size > 1 || specs.size == 1)
+      # Gom hinh hoc 3D THAT cua tat ca cac tu vao chung 1 he toa do tong
+      unique_pos = specs.map { |s| [s[:world_x].round, s[:world_y].round] }.uniq
+      use_world = (unique_pos.size > 1 || specs.size == 1)
 
-      placed = []
-      if use_world
-        min_x = xs_all.min || 0.0
-        specs.each { |s| placed << s.merge(px_mm: s[:world_x] - min_x, pz_mm: s[:world_z]) }
-      else
-        cur_x_b = 0.0; cur_x_w = 0.0
-        specs.each do |s|
-          if s[:he_tu] == 2
-            placed << s.merge(px_mm: cur_x_w, pz_mm: 1450.0)
-            cur_x_w += s[:rong] + 20.0
-          else
-            placed << s.merge(px_mm: cur_x_b, pz_mm: 0.0)
-            cur_x_b += s[:rong] + 20.0
+      combined_faces = []
+      combined_edges = []
+      combined_doors = []
+      cab_boxes = []
+
+      cur_xb = 0.0; cur_xw = 0.0
+      specs.each do |s|
+        g_world = if use_world && s[:inst] && s[:inst].valid?
+                    extract_cabinet_3d_geometry(s[:inst], s[:cfg], world: true)
+                  else
+                    ox = (s[:he_tu] == 2) ? cur_xw : cur_xb
+                    oz = (s[:he_tu] == 2) ? 1450.0 : 0.0
+                    if s[:he_tu] == 2
+                      cur_xw += s[:rong] + 20.0
+                    else
+                      cur_xb += s[:rong] + 20.0
+                    end
+                    extract_cabinet_3d_geometry(s[:inst], s[:cfg], world: false, offset_mm: [ox, 0.0, oz])
+                  end
+        combined_faces.concat(g_world[:faces])
+        combined_edges.concat(g_world[:edges])
+        combined_doors.concat(g_world[:doors])
+        if g_world[:bbox]
+          cab_boxes << { spec: s, bbox: g_world[:bbox] }
+        end
+      end
+
+      combined = { faces: combined_faces, edges: combined_edges, doors: combined_doors }
+      shaded   = (opts["show_shaded"] != false)
+      show_sw  = (opts["show_door_swing"] != false)
+
+      # --- 1. MAT BANG (+Z) ---
+      res_plan = project_geometry_to_svg(combined, :top, cx, cy + 20, cw, plan_h - 22,
+                                         pad_l: 48, pad_r: 36, pad_t: 28, pad_b: 30,
+                                         shaded: shaded, show_door_swing: false)
+      unless res_plan[:empty]
+        out << res_plan[:svg]
+        tot_w_p = res_plan[:umax] - res_plan[:umin]
+        tot_d_p = res_plan[:vmax] - res_plan[:vmin]
+        out << svg_dim_h(res_plan[:x0], res_plan[:x1], res_plan[:y1] + 18, "TỔNG RỘNG: #{fmt_mm(tot_w_p)}", 4.5, "#0f172a", 9.0)
+        out << svg_dim_v(res_plan[:x0] - 16, res_plan[:y0], res_plan[:y1], fmt_mm(tot_d_p), 4.0, "#dc2626", 8.5)
+        cab_boxes.each do |cb|
+          bb = cb[:bbox]; s = cb[:spec]
+          p_tl = res_plan[:to_px].call(bb[:x0], -bb[:y1])
+          p_br = res_plan[:to_px].call(bb[:x1], -bb[:y0])
+          mx = (p_tl[0] + p_br[0]) * 0.5
+          my = (p_tl[1] + p_br[1]) * 0.5
+          out << %(<rect x="#{format('%.1f', mx - 34)}" y="#{format('%.1f', my - 7)}" width="68" height="14" rx="3" fill="#ffffff" fill-opacity="0.88" stroke="#cbd5e1" stroke-width="0.6"/>)
+          out << %(<text x="#{format('%.1f', mx)}" y="#{format('%.1f', my + 3)}" text-anchor="middle" font-size="7.5" font-weight="800" fill="#{s[:he_tu] == 2 ? '#1d4ed8' : '#0f172a'}">##{s[:index]} #{xml_esc(s[:name][0, 10])}</text>)
+          unless s[:he_tu] == 2 && cab_boxes.any? { |o| o[:spec][:he_tu] != 2 && (o[:bbox][:x0] - bb[:x0]).abs < 35.0 }
+            out << svg_dim_h(p_tl[0], p_br[0], res_plan[:y0] - 10, fmt_mm(bb[:x1] - bb[:x0]), 3.5, "#dc2626", 8.0)
           end
         end
       end
 
-      tot_w = [placed.map { |p| p[:px_mm] + p[:rong] }.max || 800.0, 400.0].max
-      max_d = [placed.map { |p| p[:saupb] }.max || 600.0, 350.0].max
-      max_z = [placed.map { |p| p[:pz_mm] + p[:cao] }.max || 2200.0, 840.0].max
-
-      # -- VE MAT BANG (PLAN) --
-      pad_x = 52.0; pad_y = 38.0
-      sc_p = [(cw - 2 * pad_x) / tot_w, (plan_h - 2 * pad_y - 16) / max_d].min
-      ox_p = cx + (cw - tot_w * sc_p) * 0.5
-      oy_p = cy + 28 + ((plan_h - 46) - max_d * sc_p) * 0.5
-
-      placed.each do |p|
-        rx = ox_p + p[:px_mm] * sc_p
-        rw = p[:rong] * sc_p
-        rd = p[:saupb] * sc_p
-        # Tu treo ve net dut phia sau, tu duoi/dung ve net lien
-        is_w = (p[:he_tu] == 2)
-        ry = oy_p
-        out << %(<rect x="#{format('%.1f', rx)}" y="#{format('%.1f', ry)}" width="#{format('%.1f', rw)}" height="#{format('%.1f', rd)}" fill="#{is_w ? 'none' : '#f1f5f9'}" stroke="#{is_w ? '#2563eb' : '#0f172a'}" stroke-width="#{is_w ? '1.0' : '1.3'}" #{is_w ? 'stroke-dasharray="5 3"' : ''}/>)
-        out << %(<text x="#{format('%.1f', rx + rw * 0.5)}" y="#{format('%.1f', ry + rd * (is_w ? 0.35 : 0.65))}" text-anchor="middle" font-size="8" font-weight="700" fill="#{is_w ? '#1d4ed8' : '#0f172a'}">##{p[:index]} #{xml_esc(p[:name][0, 14])}</text>)
-        out << svg_dim_h(rx, rx + rw, oy_p - 10, fmt_mm(p[:rong]), 4.0, "#dc2626", 8.5) unless is_w && placed.any? { |q| q[:he_tu] != 2 && (q[:px_mm] - p[:px_mm]).abs < 30 }
-      end
-      out << svg_dim_h(ox_p, ox_p + tot_w * sc_p, oy_p + max_d * sc_p + 18, "TỔNG RỘNG: #{fmt_mm(tot_w)}", 5.0, "#0f172a", 9.5)
-      out << svg_dim_v(ox_p - 16, oy_p, oy_p + max_d * sc_p, fmt_mm(max_d), 4.5, "#dc2626", 8.5)
-
-      # -- VE MAT DUNG (ELEVATION) --
-      pad_ey = 46.0
-      sc_e = [(cw - 2 * pad_x) / tot_w, (elev_h - 2 * pad_ey) / max_z].min
-      ox_e = cx + (cw - tot_w * sc_e) * 0.5
-      oy_floor = elev_y + elev_h - 34.0
-      # Duong san nha (FFL 0.000)
-      out << %(<line x1="#{cx + 18}" y1="#{format('%.1f', oy_floor)}" x2="#{cx + cw - 18}" y2="#{format('%.1f', oy_floor)}" stroke="#0f172a" stroke-width="1.6"/>)
-      out << %(<text x="#{cx + 22}" y="#{format('%.1f', oy_floor + 12)}" font-size="8" font-weight="700" fill="#475569">COS SÀN ±0.000</text>)
-
-      placed.each do |p|
-        rx = ox_e + p[:px_mm] * sc_e
-        rw = p[:rong] * sc_e
-        rh = p[:cao] * sc_e
-        ry = oy_floor - (p[:pz_mm] + p[:cao]) * sc_e
-        # Khung thung tong
-        out << %(<rect x="#{format('%.1f', rx)}" y="#{format('%.1f', ry)}" width="#{format('%.1f', rw)}" height="#{format('%.1f', rh)}" fill="#ffffff" stroke="#0f172a" stroke-width="1.3"/>)
-        # Chan tu
-        if p[:cao_chan] > 0 && p[:he_tu] != 2
-          ch_px = p[:cao_chan] * sc_e
-          out << %(<rect x="#{format('%.1f', rx)}" y="#{format('%.1f', ry + rh - ch_px)}" width="#{format('%.1f', rw)}" height="#{format('%.1f', ch_px)}" fill="#e2e8f0" stroke="#475569" stroke-width="0.9"/>)
+      # --- 2. MAT DUNG (-Y) ---
+      res_elev = project_geometry_to_svg(combined, :front, cx, elev_y + 20, cw, elev_h - 22,
+                                         pad_l: 52, pad_r: 36, pad_t: 30, pad_b: 34,
+                                         shaded: shaded, show_door_swing: show_sw)
+      unless res_elev[:empty]
+        out << res_elev[:svg]
+        # Duong san nha (COS 0.000)
+        fl_y = res_elev[:to_px].call(res_elev[:umin], 0.0)[1]
+        fl_y = [fl_y, elev_y + elev_h - 14.0].min
+        out << %(<line x1="#{cx + 18}" y1="#{format('%.1f', fl_y)}" x2="#{cx + cw - 18}" y2="#{format('%.1f', fl_y)}" stroke="#0f172a" stroke-width="1.5"/>)
+        out << %(<text x="#{cx + 22}" y="#{format('%.1f', fl_y + 11)}" font-size="7.8" font-weight="700" fill="#475569">COS SÀN ±0.000</text>)
+        tot_h_e = res_elev[:vmax] - res_elev[:vmin]
+        out << svg_dim_v(res_elev[:x0] - 18, res_elev[:y0], res_elev[:y1], fmt_mm(tot_h_e), 4.5, "#dc2626", 9.0)
+        cab_boxes.each do |cb|
+          bb = cb[:bbox]; s = cb[:spec]
+          p_tl = res_elev[:to_px].call(bb[:x0], bb[:z1])
+          p_br = res_elev[:to_px].call(bb[:x1], bb[:z0])
+          out << %(<circle cx="#{format('%.1f', p_tl[0] + 10)}" cy="#{format('%.1f', p_tl[1] + 10)}" r="7.5" fill="#0f172a"/>)
+          out << %(<text x="#{format('%.1f', p_tl[0] + 10)}" y="#{format('%.1f', p_tl[1] + 13)}" text-anchor="middle" font-size="7.8" font-weight="800" fill="#ffffff">#{s[:index]}</text>)
+          out << svg_dim_h(p_tl[0], p_br[0], p_tl[1] - 10, fmt_mm(bb[:x1] - bb[:x0]), 3.5, "#dc2626", 8.2)
         end
-        # Canh & ky hieu mo
-        d_y0 = oy_floor - (p[:pz_mm] + p[:z_canh] + p[:h_canh]) * sc_e
-        d_h  = p[:h_canh] * sc_e
-        d_x0 = rx + p[:khe_trai] * sc_e
-        d_w  = [rw - (p[:khe_trai] + p[:khe_phai]) * sc_e, 4].max
-        out << svg_door_front_symbols(p, d_x0, d_y0, d_w, d_h, sc_e)
-        # Tag so thu tu
-        out << %(<circle cx="#{format('%.1f', rx + 11)}" cy="#{format('%.1f', ry + 11)}" r="8" fill="#0f172a"/>)
-        out << %(<text x="#{format('%.1f', rx + 11)}" y="#{format('%.1f', ry + 14)}" text-anchor="middle" font-size="8" font-weight="800" fill="#ffffff">#{p[:index]}</text>)
-        out << svg_dim_h(rx, rx + rw, ry - 9, fmt_mm(p[:rong]), 4.0, "#dc2626", 8.5)
       end
-      out << svg_dim_v(ox_e - 18, oy_floor - max_z * sc_e, oy_floor, fmt_mm(max_z), 5.0, "#dc2626", 9.0)
+
       out.join("\n")
     end)
   end
 
-  # ---------------- 5. TO BVKT THUNG TU 4 O (CHUAN CAD 2D NB) ----------------
+  # ==============================================================================
+  # 7. TO BVKT THUNG TU 4 O — CHIEU / CHUP TRUC TIEP TU 3D SKETCHUP
+  # ==============================================================================
   def render_carcass_4quad_sheet(s, opts, sheet_no, total_sheets)
-    title = "BVKT THÙNG TỦ ##{s[:index]}: #{s[:name]} (#{fmt_mm(s[:rong])}×#{fmt_mm(s[:saupb])}×#{fmt_mm(s[:cao])})"
-    sub   = "#{s[:he_tu_label]} • #{s[:ket_cau_label]} • #{s[:kieu_mo_label]} • #{s[:door_mat_label]}"
+    use_snap = (opts["capture_mode"].to_s == "sketchup_snapshot" && sketchup_snapshot_available?)
+    mode_tag = use_snap ? "Chụp Camera SketchUp" : "Chiếu 3D→2D SketchUp"
+    title = "BVKT TỦ ##{s[:index]}: #{s[:name]} (#{fmt_mm(s[:rong])}×#{fmt_mm(s[:saupb])}×#{fmt_mm(s[:cao])})"
+    sub   = "#{s[:he_tu_label]} • #{s[:ket_cau_label]} • #{s[:kieu_mo_label]} • #{mode_tag}"
+
+    geom_all = s[:geom_local] || extract_cabinet_3d_geometry(s[:inst], s[:cfg], world: false)
+    shaded   = (opts["show_shaded"] != false)
+    show_sw  = (opts["show_door_swing"] != false)
+
     wrap_cad_sheet(opts, sheet_no, total_sheets, title, sub, lambda do |cx, cy, cw, ch|
       gap = 10.0
       qw = (cw - gap) * 0.5
       qh = (ch - gap) * 0.5
       q = [
-        [cx,            cy,            "A. MẶT ĐỨNG (FRONT ELEVATION)"],
-        [cx + qw + gap, cy,            "B. MẶT CẮT B–B (SECTION)"],
-        [cx,            cy + qh + gap, "C. PHỐI CẢNH 3D KỸ THUẬT (NTS)"],
-        [cx + qw + gap, cy + qh + gap, "D. MẶT ĐÁY & VỊ TRÍ CHÂN NHỰA Ø3mm"]
+        [cx,            cy,            "A. MẶT ĐỨNG — CHIẾU THẬT TỪ SKETCHUP (+ NÉT ĐỨT CHIỀU MỞ CÁNH)"],
+        [cx + qw + gap, cy,            "B. MẶT CẮT B–B — GIỮ NGUYÊN KẾT CẤU THÙNG SKETCHUP (ẨN HỒI TRÁI)"],
+        [cx,            cy + qh + gap, "C. PHỐI CẢNH 3D — CHIẾU THẬT TỪ SKETCHUP"],
+        [cx + qw + gap, cy + qh + gap, "D. MẶT ĐÁY & CHÂN NHỰA Ø3mm (CHIẾU TỪ DƯỚI −Z)"]
       ]
       out = []
       q.each do |qx, qy, lbl|
         out << %(<rect x="#{format('%.1f', qx)}" y="#{format('%.1f', qy)}" width="#{format('%.1f', qw)}" height="#{format('%.1f', qh)}" fill="#ffffff" stroke="#94a3b8" stroke-width="1"/>)
         out << %(<rect x="#{format('%.1f', qx)}" y="#{format('%.1f', qy)}" width="#{format('%.1f', qw)}" height="20" fill="#f1f5f9" stroke="#94a3b8" stroke-width="0.8"/>)
-        out << %(<text x="#{format('%.1f', qx + 8)}" y="#{format('%.1f', qy + 13.5)}" font-size="9.5" font-weight="800" fill="#0f172a">#{xml_esc(lbl)}</text>)
+        out << %(<text x="#{format('%.1f', qx + 8)}" y="#{format('%.1f', qy + 13.5)}" font-size="9.0" font-weight="800" fill="#0f172a">#{xml_esc(lbl)}</text>)
       end
 
-      # --- O 1: MAT DUNG ---
-      qx, qy = q[0][0], q[0][1] + 22
-      ah = qh - 24
-      sc = [(qw - 96) / [s[:rong], 200.0].max, (ah - 66) / [s[:cao], 200.0].max].min
-      bw = s[:rong] * sc; bh = s[:cao] * sc
-      ox = qx + (qw - bw) * 0.5; oy = qy + (ah - bh) * 0.5 + 4
-      out << %(<rect x="#{format('%.1f', ox)}" y="#{format('%.1f', oy)}" width="#{format('%.1f', bw)}" height="#{format('%.1f', bh)}" fill="#ffffff" stroke="#0f172a" stroke-width="1.4"/>)
-      if s[:cao_chan] > 0 && s[:he_tu] != 2
-        ch_p = s[:cao_chan] * sc
-        out << %(<rect x="#{format('%.1f', ox)}" y="#{format('%.1f', oy + bh - ch_p)}" width="#{format('%.1f', bw)}" height="#{format('%.1f', ch_p)}" fill="#e2e8f0" stroke="#475569" stroke-width="0.9"/>)
-        out << svg_dim_v(ox + bw + 14, oy + bh - ch_p, oy + bh, fmt_mm(s[:cao_chan]), 4.0, "#475569", 8.5)
-      end
-      if s[:cao_pt] > 0
-        pt_p = s[:cao_pt] * sc
-        out << %(<rect x="#{format('%.1f', ox)}" y="#{format('%.1f', oy)}" width="#{format('%.1f', bw)}" height="#{format('%.1f', pt_p)}" fill="#fef9c3" stroke="#ca8a04" stroke-width="0.9"/>)
-      end
-      d_x0 = ox + s[:khe_trai] * sc
-      d_w  = [bw - (s[:khe_trai] + s[:khe_phai]) * sc, 4].max
-      d_y0 = oy + (s[:cao] - s[:z_canh] - s[:h_canh]) * sc
-      d_h  = s[:h_canh] * sc
-      out << svg_door_front_symbols(s, d_x0, d_y0, d_w, d_h, sc)
-      out << svg_dim_h(ox, ox + bw, oy - 12, "R = #{fmt_mm(s[:rong])}", 4.5, "#dc2626", 9.0)
-      out << svg_dim_v(ox - 16, oy, oy + bh, "C = #{fmt_mm(s[:cao])}", 4.5, "#dc2626", 9.0)
+      ah = qh - 22.0
 
-      # --- O 2: MAT CAT B-B (SECTION) ---
-      qx, qy = q[1][0], q[1][1] + 22
-      sc_s = [(qw - 110) / [s[:saupb], 200.0].max, (ah - 66) / [s[:cao], 200.0].max].min
-      sd_w = s[:saupb] * sc_s; sd_h = s[:cao] * sc_s
-      sx0 = qx + (qw - sd_w) * 0.5; sy0 = qy + (ah - sd_h) * 0.5 + 4
-      dv_p = [s[:day_van] * sc_s, 3.0].max
-      y0_p = s[:y0_thung] * sc_s
-      ct_p = s[:cao_thung] * sc_s
-      ch_p = (s[:he_tu] == 2 ? 0.0 : s[:cao_chan] * sc_s)
-      top_y = sy0 + s[:cao_pt] * sc_s
-      bot_y = sy0 + sd_h - ch_p
-      # Hồi (nét mảnh nền)
-      out << %(<rect x="#{format('%.1f', sx0 + y0_p)}" y="#{format('%.1f', top_y)}" width="#{format('%.1f', s[:sauhoi] * sc_s)}" height="#{format('%.1f', ct_p)}" fill="#f8fafc" stroke="#64748b" stroke-width="0.9"/>)
-      # Đáy tủ (hatch mặt cắt)
-      if s[:bo_day_t] == 0
-        d_day_p = ((s[:ket_cau] == 7) ? s[:sauthung] : s[:sauhoi]) * sc_s
-        out << %(<rect x="#{format('%.1f', sx0 + y0_p)}" y="#{format('%.1f', bot_y - dv_p)}" width="#{format('%.1f', d_day_p)}" height="#{format('%.1f', dv_p)}" fill="url(#hatch_#{sheet_no})" stroke="#0f172a" stroke-width="1.2"/>)
+      # --- O A: MAT DUNG (CHIEU THUC / CHUP CAMERA + NET DUT MO CANH) ---
+      qx, qy = q[0][0], q[0][1] + 21.0
+      snap_a = use_snap ? capture_sketchup_view_png(s[:inst], :front, width: 760, height: 520) : nil
+      res_a  = project_geometry_to_svg(geom_all, :front, qx, qy, qw, ah,
+                                       pad_l: 48, pad_r: 44, pad_t: 28, pad_b: 24,
+                                       shaded: shaded, show_door_swing: show_sw)
+      if snap_a && !res_a[:empty]
+        out << %(<image href="#{snap_a}" x="#{format('%.1f', res_a[:x0])}" y="#{format('%.1f', res_a[:y0])}" width="#{format('%.1f', res_a[:x1] - res_a[:x0])}" height="#{format('%.1f', res_a[:y1] - res_a[:y0])}" preserveAspectRatio="xMidYMid meet"/>)
+        if show_sw && geom_all[:doors].any?
+          out << render_door_swings_svg(geom_all[:doors], res_a[:proj_fn], res_a[:to_px], :front, "#1d4ed8")
+        end
+      elsif !res_a[:empty]
+        out << res_a[:svg]
       end
-      # Nóc hoặc Xà trên
-      if s[:nockin]
-        out << %(<rect x="#{format('%.1f', sx0 + y0_p)}" y="#{format('%.1f', top_y)}" width="#{format('%.1f', s[:noc_ly] * sc_s)}" height="#{format('%.1f', dv_p)}" fill="url(#hatch_#{sheet_no})" stroke="#0f172a" stroke-width="1.2"/>)
-      elsif s[:so_xa] > 0
-        xa_w = [s[:rong_xa] * sc_s, 10.0].max
-        xa_h = (s[:huong_xa] == 2) ? xa_w : dv_p
-        xa_d = (s[:huong_xa] == 2) ? dv_p : xa_w
-        out << %(<rect x="#{format('%.1f', sx0 + y0_p)}" y="#{format('%.1f', top_y)}" width="#{format('%.1f', xa_d)}" height="#{format('%.1f', xa_h)}" fill="url(#hatch_#{sheet_no})" stroke="#0f172a" stroke-width="1.2"/>)
-        if s[:so_xa] >= 2
-          out << %(<rect x="#{format('%.1f', sx0 + sd_w - dv_p - xa_d)}" y="#{format('%.1f', top_y)}" width="#{format('%.1f', xa_d)}" height="#{format('%.1f', xa_h)}" fill="url(#hatch_#{sheet_no})" stroke="#0f172a" stroke-width="1.2"/>)
+      unless res_a[:empty]
+        out << svg_dim_h(res_a[:x0], res_a[:x1], res_a[:y0] - 11, "R = #{fmt_mm(s[:rong])}", 4.2, "#dc2626", 8.8)
+        out << svg_dim_v(res_a[:x0] - 16, res_a[:y0], res_a[:y1], "C = #{fmt_mm(s[:cao])}", 4.2, "#dc2626", 8.8)
+        if s[:cao_chan] > 0 && s[:he_tu] != 2
+          y_ch_top = res_a[:to_px].call(res_a[:umax], s[:cao_chan])[1]
+          out << svg_dim_v(res_a[:x1] + 16, y_ch_top, res_a[:y1], "Chân #{fmt_mm(s[:cao_chan])}", 3.8, "#475569", 8.0)
         end
       end
-      # Hậu tủ
-      t_hau_p = [([2, 5, 7].include?(s[:ket_cau]) ? s[:day_van] : 9.0) * sc_s, 2.2].max
-      hau_x = ([1, 4].include?(s[:ket_cau])) ? (sx0 + sd_w - 15.0 * sc_s - t_hau_p) : (sx0 + sd_w - t_hau_p)
-      hau_y = (s[:ket_cau] == 7) ? (top_y + dv_p) : top_y
-      hau_h = (s[:ket_cau] == 7) ? (ct_p - 2 * dv_p) : ct_p
-      out << %(<rect x="#{format('%.1f', hau_x)}" y="#{format('%.1f', hau_y)}" width="#{format('%.1f', t_hau_p)}" height="#{format('%.1f', [hau_h, 6].max)}" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.1"/>)
-      # Mặt cắt cánh phía trước
-      if s[:loai_canh] > 0
-        dc_p = [s[:d_canh] * sc_s, 3.0].max
-        out << %(<rect x="#{format('%.1f', sx0)}" y="#{format('%.1f', sy0 + (s[:cao] - s[:z_canh] - s[:h_canh]) * sc_s)}" width="#{format('%.1f', dc_p)}" height="#{format('%.1f', s[:h_canh] * sc_s)}" fill="#fef3c7" stroke="#0f172a" stroke-width="1.1"/>)
-      end
-      # Đợt giữa nếu Piston 2 tầng hoặc NK 1 tầng tùy cao
-      if s[:is_piston2]
-        z_div_p = bot_y - (s[:h_canh] * (s[:ty_le_hf] / 100.0)) * sc_s
-        out << %(<rect x="#{format('%.1f', sx0 + y0_p + 4)}" y="#{format('%.1f', z_div_p)}" width="#{format('%.1f', s[:sauthung] * sc_s - 8)}" height="#{format('%.1f', dv_p)}" fill="url(#hatch_#{sheet_no})" stroke="#0f172a" stroke-width="1.0"/>)
-      elsif s[:nk1_partial]
-        z_div_p = bot_y - s[:nk_heights][0] * sc_s
-        out << %(<rect x="#{format('%.1f', sx0 + y0_p + 4)}" y="#{format('%.1f', z_div_p)}" width="#{format('%.1f', s[:sauthung] * sc_s - 8)}" height="#{format('%.1f', dv_p)}" fill="url(#hatch_#{sheet_no})" stroke="#0f172a" stroke-width="1.0"/>)
-      elsif s[:so_dot] > 0 && s[:nk_cnt] == 0 && !s[:has_pk]
-        s[:so_dot].times do |i|
-          dy_p = top_y + dv_p + ((ct_p - 2 * dv_p) / (s[:so_dot] + 1.0)) * (i + 1)
-          out << %(<rect x="#{format('%.1f', sx0 + y0_p + 5)}" y="#{format('%.1f', dy_p)}" width="#{format('%.1f', [s[:sauthung] * sc_s - 12, 10].max)}" height="#{format('%.1f', dv_p)}" fill="url(#hatch_#{sheet_no})" stroke="#0f172a" stroke-width="0.9"/>)
-        end
-      end
-      # Chân nhựa trên mặt cắt
-      if ch_p > 3
-        [sx0 + y0_p + 60 * sc_s, sx0 + sd_w - 60 * sc_s].each do |lx_p|
-          out << %(<rect x="#{format('%.1f', lx_p - 3.5)}" y="#{format('%.1f', bot_y)}" width="7" height="#{format('%.1f', ch_p)}" fill="#334155"/>)
-        end
-      end
-      out << svg_dim_h(sx0, sx0 + sd_w, sy0 - 12, "S.PB = #{fmt_mm(s[:saupb])}", 4.5, "#dc2626", 8.8)
-      out << svg_dim_h(sx0 + y0_p, sx0 + sd_w, sy0 + sd_h + 16, "S.Thùng = #{fmt_mm(s[:sauthung])}", 4.0, "#2563eb", 8.5)
-      out << svg_dim_v(sx0 + sd_w + 18, top_y, bot_y, "Thùng #{fmt_mm(s[:cao_thung])}", 4.0, "#dc2626", 8.5)
 
-      # --- O 3: PHOI CANH 3D KY THUAT (ISOMETRIC NTS) ---
-      qx, qy = q[2][0], q[2][1] + 22
-      iso = lambda do |mx, my, mz, sc3, ix0, iy0|
-        px = ix0 + (mx - my * 0.55) * sc3
-        py = iy0 - (mz + my * 0.35) * sc3
-        [px, py]
+      # --- O B: MAT CAT B-B (AN HOI_TRAI & OP_HOI_TRAI DE THAY NGUYEN KET CAU BEN TRONG) ---
+      qx, qy = q[1][0], q[1][1] + 21.0
+      geom_sec = filter_geometry(geom_all, exclude_re: /\A(Hoi_Trai|Op_Hoi_Trai)\z/i)
+      snap_b = use_snap ? capture_sketchup_view_png(s[:inst], :section_right, exclude_re: /\A(Hoi_Trai|Op_Hoi_Trai)\z/i, width: 760, height: 520) : nil
+      res_b  = project_geometry_to_svg(geom_sec, :section_right, qx, qy, qw, ah,
+                                       pad_l: 46, pad_r: 52, pad_t: 28, pad_b: 30,
+                                       shaded: shaded, show_door_swing: false)
+      if snap_b && !res_b[:empty]
+        out << %(<image href="#{snap_b}" x="#{format('%.1f', res_b[:x0])}" y="#{format('%.1f', res_b[:y0])}" width="#{format('%.1f', res_b[:x1] - res_b[:x0])}" height="#{format('%.1f', res_b[:y1] - res_b[:y0])}" preserveAspectRatio="xMidYMid meet"/>)
+      elsif !res_b[:empty]
+        out << res_b[:svg]
       end
-      span_ix = s[:rong] + s[:saupb] * 0.55
-      span_iy = s[:cao]  + s[:saupb] * 0.35
-      sc3 = [(qw - 70) / [span_ix, 200.0].max, (ah - 55) / [span_iy, 200.0].max].min
-      ix0 = qx + (qw - span_ix * sc3) * 0.5 + s[:saupb] * 0.55 * sc3
-      iy0 = qy + ah - 24
-      # 8 dinh hop phu bi
-      c000 = iso.call(0, 0, s[:cao_chan], sc3, ix0, iy0)
-      c100 = iso.call(s[:rong], 0, s[:cao_chan], sc3, ix0, iy0)
-      c110 = iso.call(s[:rong], s[:saupb], s[:cao_chan], sc3, ix0, iy0)
-      c010 = iso.call(0, s[:saupb], s[:cao_chan], sc3, ix0, iy0)
-      c001 = iso.call(0, 0, s[:z_top], sc3, ix0, iy0)
-      c101 = iso.call(s[:rong], 0, s[:z_top], sc3, ix0, iy0)
-      c111 = iso.call(s[:rong], s[:saupb], s[:z_top], sc3, ix0, iy0)
-      c011 = iso.call(0, s[:saupb], s[:z_top], sc3, ix0, iy0)
-      poly = ->(pts) { pts.map { |a, b| "#{format('%.1f', a)},#{format('%.1f', b)}" }.join(" ") }
-      # Mat ben trai (nhin thay) + Mat noc + Mat truoc
-      out << %(<polygon points="#{poly.call([c000, c010, c011, c001])}" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.1"/>)
-      out << %(<polygon points="#{poly.call([c001, c101, c111, c011])}" fill="#f8fafc" stroke="#0f172a" stroke-width="1.1"/>)
-      out << %(<polygon points="#{poly.call([c000, c100, c101, c001])}" fill="#{s[:is_kinh] ? '#e0f2fe' : '#fef3c7'}" stroke="#0f172a" stroke-width="1.3"/>)
-      # Ve net chia canh tren phoi canh 3D
-      if s[:has_l] && s[:has_r]
-        m_b = iso.call(s[:rong] * 0.5, 0, s[:cao_chan], sc3, ix0, iy0)
-        m_t = iso.call(s[:rong] * 0.5, 0, s[:z_top], sc3, ix0, iy0)
-        out << %(<line x1="#{format('%.1f', m_b[0])}" y1="#{format('%.1f', m_b[1])}" x2="#{format('%.1f', m_t[0])}" y2="#{format('%.1f', m_t[1])}" stroke="#0f172a" stroke-width="1.0"/>)
-      elsif s[:is_hf] || s[:is_piston2]
-        zm = s[:cao_chan] + s[:cao_thung] * (s[:ty_le_hf] / 100.0)
-        p_l = iso.call(0, 0, zm, sc3, ix0, iy0)
-        p_r = iso.call(s[:rong], 0, zm, sc3, ix0, iy0)
-        out << %(<line x1="#{format('%.1f', p_l[0])}" y1="#{format('%.1f', p_l[1])}" x2="#{format('%.1f', p_r[0])}" y2="#{format('%.1f', p_r[1])}" stroke="#0f172a" stroke-width="1.0"/>)
-      elsif s[:nk_cnt] >= 2
-        zc_nk = s[:z_canh]
-        s[:nk_heights][0...-1].each do |ht|
-          zc_nk += ht + s[:khe_nk_eff]
-          p_l = iso.call(0, 0, zc_nk, sc3, ix0, iy0)
-          p_r = iso.call(s[:rong], 0, zc_nk, sc3, ix0, iy0)
-          out << %(<line x1="#{format('%.1f', p_l[0])}" y1="#{format('%.1f', p_l[1])}" x2="#{format('%.1f', p_r[0])}" y2="#{format('%.1f', p_r[1])}" stroke="#0f172a" stroke-width="1.0"/>)
-        end
+      unless res_b[:empty]
+        out << svg_dim_h(res_b[:x0], res_b[:x1], res_b[:y0] - 11, "S.PB = #{fmt_mm(s[:saupb])}", 4.2, "#dc2626", 8.6)
+        x_th0 = res_b[:to_px].call(s[:y0_thung], 0.0)[0]
+        x_th1 = res_b[:to_px].call(s[:y0_thung] + s[:sauthung], 0.0)[0]
+        out << svg_dim_h(x_th0, x_th1, res_b[:y1] + 15, "S.Thùng = #{fmt_mm(s[:sauthung])}", 3.8, "#2563eb", 8.2)
+        y_t0 = res_b[:to_px].call(0.0, s[:z_top])[1]
+        y_t1 = res_b[:to_px].call(0.0, s[:cao_chan])[1]
+        out << svg_dim_v(res_b[:x1] + 18, y_t0, y_t1, "Thùng #{fmt_mm(s[:cao_thung])}", 3.8, "#dc2626", 8.2)
       end
-      # Chan nhua 3D
-      if s[:cao_chan] > 0 && s[:he_tu] != 2
-        [[60, 60], [s[:rong] - 60, 60], [60, s[:saupb] - 60]].each do |lx, ly|
-          pt_t = iso.call(lx, ly, s[:cao_chan], sc3, ix0, iy0)
-          pt_b = iso.call(lx, ly, 0, sc3, ix0, iy0)
-          out << %(<line x1="#{format('%.1f', pt_t[0])}" y1="#{format('%.1f', pt_t[1])}" x2="#{format('%.1f', pt_b[0])}" y2="#{format('%.1f', pt_b[1])}" stroke="#334155" stroke-width="3.2" stroke-linecap="round"/>)
-        end
-      end
-      # Ghi chu thong so goc duoi trai O 3
-      out << %(<text x="#{format('%.1f', qx + 10)}" y="#{format('%.1f', qy + ah - 18)}" font-size="8.2" font-weight="700" fill="#1e293b">#{xml_esc(s[:kieu_mo_label])} • #{s[:holes].size} lỗ khoét/khấu</text>)
-      out << %(<text x="#{format('%.1f', qx + 10)}" y="#{format('%.1f', qy + ah - 6)}" font-size="7.8" fill="#475569">#{xml_esc(s[:door_mat_label][0, 56])}</text>)
 
-      # --- O 4: MAT DAY & VI TRI LO CHAN NHUA 4xØ3mm + ZOOM DETAIL ---
-      qx, qy = q[3][0], q[3][1] + 22
-      sc_b = [(qw - 155) / [s[:rong], 200.0].max, (ah - 66) / [s[:sauthung], 200.0].max].min
-      bw_p = s[:rong] * sc_b; bd_p = s[:sauthung] * sc_b
-      bx0 = qx + 36.0; by0 = qy + (ah - bd_p) * 0.5 + 4
-      out << %(<rect x="#{format('%.1f', bx0)}" y="#{format('%.1f', by0)}" width="#{format('%.1f', bw_p)}" height="#{format('%.1f', bd_p)}" fill="#f8fafc" stroke="#0f172a" stroke-width="1.3"/>)
-      out << %(<text x="#{format('%.1f', bx0 + bw_p * 0.5)}" y="#{format('%.1f', by0 + bd_p + 12)}" text-anchor="middle" font-size="7.8" fill="#475569">MẶT TRƯỚC (CÁNH)</text>)
-      # Ve lo khoet / khau tren tam day
-      s[:holes].select { |h| h["vt"] == "day" }.each do |h|
-        hx = bx0 + h["x"].to_f * sc_b
-        hy = by0 + bd_p - h["y"].to_f * sc_b
-        if h["hinh"] == "circle"
-          rr = [h["d"].to_f * 0.5 * sc_b, 3.5].max
-          out << %(<circle cx="#{format('%.1f', hx)}" cy="#{format('%.1f', hy)}" r="#{format('%.1f', rr)}" fill="#fee2e2" stroke="#dc2626" stroke-width="1.1"/>)
-        else
-          rw_h = h["w"].to_f * sc_b; rh_h = h["h"].to_f * sc_b
-          out << %(<rect x="#{format('%.1f', hx)}" y="#{format('%.1f', hy - rh_h)}" width="#{format('%.1f', rw_h)}" height="#{format('%.1f', rh_h)}" fill="#fee2e2" stroke="#dc2626" stroke-width="1.1"/>)
+      # --- O C: PHOI CANH 3D THAT TU SKETCHUP ---
+      qx, qy = q[2][0], q[2][1] + 21.0
+      snap_c = use_snap ? capture_sketchup_view_png(s[:inst], :iso, width: 760, height: 520) : nil
+      res_c  = project_geometry_to_svg(geom_all, :iso, qx, qy, qw, ah - 22,
+                                       pad_l: 22, pad_r: 22, pad_t: 14, pad_b: 12,
+                                       shaded: shaded, show_door_swing: show_sw)
+      if snap_c && !res_c[:empty]
+        out << %(<image href="#{snap_c}" x="#{format('%.1f', res_c[:x0])}" y="#{format('%.1f', res_c[:y0])}" width="#{format('%.1f', res_c[:x1] - res_c[:x0])}" height="#{format('%.1f', res_c[:y1] - res_c[:y0])}" preserveAspectRatio="xMidYMid meet"/>)
+        if show_sw && geom_all[:doors].any?
+          out << render_door_swings_svg(geom_all[:doors], res_c[:proj_fn], res_c[:to_px], :iso, "#1d4ed8")
         end
+      elsif !res_c[:empty]
+        out << res_c[:svg]
       end
-      # Ve chan nhua (4 hoac 6 chan, moi chan 4 lo vit Ø3mm)
+      out << %(<text x="#{format('%.1f', qx + 10)}" y="#{format('%.1f', qy + ah - 15)}" font-size="8.0" font-weight="700" fill="#1e293b">#{xml_esc(s[:kieu_mo_label])} • #{geom_all[:doors].size} cánh • #{s[:holes].size} lỗ khoét/khấu</text>)
+      out << %(<text x="#{format('%.1f', qx + 10)}" y="#{format('%.1f', qy + ah - 4)}" font-size="7.6" fill="#475569">#{xml_esc(s[:door_mat_label][0, 62])}</text>)
+
+      # --- O D: MAT DAY & CHAN NHUA (CHIEU THUC DAY_* + CHAN_* TU DUOI -Z) ---
+      qx, qy = q[3][0], q[3][1] + 21.0
+      geom_bot = filter_geometry(geom_all, include_re: /\A(Day_|Chan_|Phao_Chan|Vach_Bit|Xa_Day)/i)
+      geom_bot = geom_all if geom_bot[:faces].empty?
+      res_d = project_geometry_to_svg(geom_bot, :bottom, qx, qy, qw - 102.0, ah,
+                                      pad_l: 38, pad_r: 14, pad_t: 26, pad_b: 24,
+                                      shaded: shaded, show_door_swing: false)
+      unless res_d[:empty]
+        out << res_d[:svg]
+        out << svg_dim_h(res_d[:x0], res_d[:x1], res_d[:y0] - 11, fmt_mm(res_d[:umax] - res_d[:umin]), 3.8, "#dc2626", 8.2)
+        out << svg_dim_v(res_d[:x0] - 14, res_d[:y0], res_d[:y1], fmt_mm(res_d[:vmax] - res_d[:vmin]), 3.8, "#dc2626", 8.2)
+        out << %(<text x="#{format('%.1f', (res_d[:x0] + res_d[:x1]) * 0.5)}" y="#{format('%.1f', res_d[:y1] + 13)}" text-anchor="middle" font-size="7.6" fill="#475569">▲ MẶT TRƯỚC (CÁNH)</text>)
+      end
+
+      # Vong Zoom chi tiet de chan nhua 4xØ3mm ben phai O D
+      zx = qx + qw - 52.0; zy = qy + ah * 0.45
       if s[:legs].any?
-        s[:legs].each do |lx, ly|
-          px = bx0 + lx * sc_b
-          py = by0 + bd_p - (ly - s[:y0_thung]) * sc_b
-          out << %(<circle cx="#{format('%.1f', px)}" cy="#{format('%.1f', py)}" r="8.5" fill="#fef08a" fill-opacity="0.55" stroke="#ca8a04" stroke-width="1.0"/>)
-          [[-3.2, -3.2], [3.2, -3.2], [-3.2, 3.2], [3.2, 3.2]].each do |dx, dy|
-            out << %(<circle cx="#{format('%.1f', px + dx)}" cy="#{format('%.1f', py + dy)}" r="1.2" fill="#dc2626"/>)
-          end
+        out << %(<circle cx="#{format('%.1f', zx)}" cy="#{format('%.1f', zy)}" r="34" fill="#fffbeb" stroke="#ca8a04" stroke-width="1.3" stroke-dasharray="4 2"/>)
+        out << %(<rect x="#{format('%.1f', zx - 20)}" y="#{format('%.1f', zy - 20)}" width="40" height="40" rx="4" fill="#fef3c7" stroke="#b45309" stroke-width="1.0"/>)
+        [[-12, -12], [12, -12], [-12, 12], [12, 12]].each do |dx, dy|
+          out << %(<circle cx="#{format('%.1f', zx + dx)}" cy="#{format('%.1f', zy + dy)}" r="3.0" fill="#dc2626"/>)
         end
-        # Vong Zoom chi tiet de chan nhua 4xØ3mm ben phai
-        zx = qx + qw - 54.0; zy = qy + ah * 0.48
-        out << %(<circle cx="#{format('%.1f', zx)}" cy="#{format('%.1f', zy)}" r="36" fill="#fffbeb" stroke="#ca8a04" stroke-width="1.3" stroke-dasharray="4 2"/>)
-        out << %(<rect x="#{format('%.1f', zx - 22)}" y="#{format('%.1f', zy - 22)}" width="44" height="44" rx="4" fill="#fef3c7" stroke="#b45309" stroke-width="1.0"/>)
-        [[-13, -13], [13, -13], [-13, 13], [13, 13]].each do |dx, dy|
-          out << %(<circle cx="#{format('%.1f', zx + dx)}" cy="#{format('%.1f', zy + dy)}" r="3.2" fill="#dc2626"/>)
-        end
-        out << %(<text x="#{format('%.1f', zx)}" y="#{format('%.1f', zy + 48)}" text-anchor="middle" font-size="8" font-weight="700" fill="#92400e">ZOOM ĐẾ CHÂN</text>)
-        out << %(<text x="#{format('%.1f', zx)}" y="#{format('%.1f', zy + 59)}" text-anchor="middle" font-size="7.5" fill="#dc2626">4×Ø3mm • #{s[:legs].size} chân</text>)
+        out << %(<text x="#{format('%.1f', zx)}" y="#{format('%.1f', zy + 46)}" text-anchor="middle" font-size="7.8" font-weight="700" fill="#92400e">ZOOM ĐẾ CHÂN</text>)
+        out << %(<text x="#{format('%.1f', zx)}" y="#{format('%.1f', zy + 57)}" text-anchor="middle" font-size="7.4" fill="#dc2626">4×Ø3mm • #{s[:legs].size} chân</text>)
       else
-        out << %(<text x="#{format('%.1f', qx + qw - 58)}" y="#{format('%.1f', qy + ah * 0.5)}" text-anchor="middle" font-size="8.5" font-weight="700" fill="#2563eb">TỦ TREO TƯỜNG</text>)
-        out << %(<text x="#{format('%.1f', qx + qw - 58)}" y="#{format('%.1f', qy + ah * 0.5 + 14)}" text-anchor="middle" font-size="7.8" fill="#475569">(Không dùng chân)</text>)
+        out << %(<text x="#{format('%.1f', zx)}" y="#{format('%.1f', zy)}" text-anchor="middle" font-size="8.2" font-weight="700" fill="#2563eb">TỦ TREO</text>)
+        out << %(<text x="#{format('%.1f', zx)}" y="#{format('%.1f', zy + 13)}" text-anchor="middle" font-size="7.5" fill="#475569">(Không chân)</text>)
       end
-      out << svg_dim_h(bx0, bx0 + bw_p, by0 - 12, fmt_mm(s[:rong]), 4.0, "#dc2626", 8.5)
-      out << svg_dim_v(bx0 - 14, by0, by0 + bd_p, fmt_mm(s[:sauthung]), 4.0, "#dc2626", 8.5)
+
       out.join("\n")
     end)
   end
 
-  # ---------------- 6. TO PHAN RA TAM HOI & LO KHOAN CNC 3 COT (CHUAN CAD 2D NB) ----------------
+  # ==============================================================================
+  # 8. TO PHAN RA TAM HOI & LO KHOAN CNC 3 COT — CHIEU TRUC TIEP HOI / HAU THAT
+  # ==============================================================================
   def render_gable_cnc_sheet(s, opts, sheet_no, total_sheets)
     title = "PHÂN RÃ TẤM HỒI & LỖ KHOAN CNC ##{s[:index]}: #{s[:name]}"
-    sub   = "Hồi Trái / Hồi Phải (Mặt trong) • Lỗ đế bản lề 37/32mm • Ray trượt • Bas treo • Liên kết Ø5.5 • Hậu/Đáy/Nóc"
+    sub   = "Chiếu thật Hồi Trái / Hồi Phải / Hậu từ 3D SketchUp • Đế bản lề 37/32mm • Ray trượt • Khoét lỗ CNC"
+    geom_all = s[:geom_local] || extract_cabinet_3d_geometry(s[:inst], s[:cfg], world: false)
+    shaded   = (opts["show_shaded"] != false)
+
     wrap_cad_sheet(opts, sheet_no, total_sheets, title, sub, lambda do |cx, cy, cw, ch|
       gap = 10.0
       col_w = (cw - 2 * gap) / 3.0
       cols = [
-        [cx,                   "1. HỒI TRÁI (MẶT TRONG CNC)", "hoi_trai", s[:has_l], s[:conn_cache]["left"]],
-        [cx + col_w + gap,     "2. HỒI PHẢI (MẶT TRONG CNC)", "hoi_phai", s[:has_r], s[:conn_cache]["right"]],
-        [cx + 2*(col_w + gap), "3. HẬU / ĐÁY / NÓC & CHI TIẾT CNC", nil, false, false]
+        [cx,                   "1. HỒI TRÁI (CHIẾU THẬT SKETCHUP)", :gable_left,  /\A(Hoi_Trai|Hoi_Truoc_Trai|De_BL_Trai|.*Piston_Trai|.*Hop_Blum_Trai|Bas_Treo_Trai)/i, "hoi_trai", s[:has_l], s[:conn_cache]["left"]],
+        [cx + col_w + gap,     "2. HỒI PHẢI (CHIẾU THẬT SKETCHUP)", :gable_right, /\A(Hoi_Phai|Hoi_Truoc_Phai|De_BL_Phai|.*Piston_Phai|.*Hop_Blum_Phai|Bas_Treo_Phai)/i, "hoi_phai", s[:has_r], s[:conn_cache]["right"]],
+        [cx + 2*(col_w + gap), "3. TẤM HẬU THẬT & DANH SÁCH CNC",   :gable_back,  /\A(Hau_|Xa_Hau)/i, "hau", false, false]
       ]
       out = []
-      cols.each do |kx, klbl, _, _, _|
+      cols.each do |kx, klbl, _, _, _, _, _|
         out << %(<rect x="#{format('%.1f', kx)}" y="#{format('%.1f', cy)}" width="#{format('%.1f', col_w)}" height="#{format('%.1f', ch)}" fill="#ffffff" stroke="#94a3b8" stroke-width="1"/>)
         out << %(<rect x="#{format('%.1f', kx)}" y="#{format('%.1f', cy)}" width="#{format('%.1f', col_w)}" height="22" fill="#0f172a"/>)
-        out << %(<text x="#{format('%.1f', kx + 8)}" y="#{format('%.1f', cy + 14.5)}" font-size="9.5" font-weight="800" fill="#38bdf8">#{xml_esc(klbl)}</text>)
+        out << %(<text x="#{format('%.1f', kx + 8)}" y="#{format('%.1f', cy + 14.5)}" font-size="9.0" font-weight="800" fill="#38bdf8">#{xml_esc(klbl)}</text>)
       end
 
-      h_hoi = s[:dtrum] ? (s[:cao_thung] - s[:day_van] - (s[:nockin] ? s[:day_van] : 0.0)) : s[:cao_thung]
-      h_hoi = [h_hoi, 120.0].max
-      w_hoi = [s[:sauhoi], 120.0].max
-      sc_g = [(col_w - 86) / w_hoi, (ch - 135) / h_hoi].min
-
-      # Ve Cot 1 (Hoi Trai) & Cot 2 (Hoi Phai)
-      cols[0..1].each do |kx, _, vt_key, has_hinge_side, has_conn|
-        pw = w_hoi * sc_g; ph = h_hoi * sc_g
-        px0 = kx + (col_w - pw) * 0.5
-        py0 = cy + 48.0
-        out << %(<rect x="#{format('%.1f', px0)}" y="#{format('%.1f', py0)}" width="#{format('%.1f', pw)}" height="#{format('%.1f', ph)}" fill="#f8fafc" stroke="#0f172a" stroke-width="1.3"/>)
-        # Ghi chu mep truoc / sau
-        out << %(<text x="#{format('%.1f', px0 + 4)}" y="#{format('%.1f', py0 + ph + 13)}" font-size="7.5" font-weight="700" fill="#2563eb">← MÉP TRƯỚC (CÁNH)</text>)
-        out << %(<text x="#{format('%.1f', px0 + pw - 4)}" y="#{format('%.1f', py0 + ph + 13)}" text-anchor="end" font-size="7.5" fill="#64748b">MÉP SAU (TƯỜNG) →</text>)
-
-        # Lo khoet / Khau tren hoi
-        s[:holes].select { |h| h["vt"] == vt_key }.each do |h|
-          hx = px0 + h["x"].to_f * sc_g
-          hy = py0 + ph - h["y"].to_f * sc_g
-          if h["hinh"] == "circle"
-            rr = [h["d"].to_f * 0.5 * sc_g, 3.5].max
-            out << %(<circle cx="#{format('%.1f', hx)}" cy="#{format('%.1f', hy)}" r="#{format('%.1f', rr)}" fill="#fee2e2" stroke="#dc2626" stroke-width="1.1"/>)
-            out << %(<text x="#{format('%.1f', hx)}" y="#{format('%.1f', hy + 3)}" text-anchor="middle" font-size="7.2" font-weight="700" fill="#b91c1c">Ø#{fmt_mm(h['d'])}</text>)
-          else
-            hw = h["w"].to_f * sc_g; hh = h["h"].to_f * sc_g
-            out << %(<rect x="#{format('%.1f', hx)}" y="#{format('%.1f', hy - hh)}" width="#{format('%.1f', hw)}" height="#{format('%.1f', hh)}" fill="#fee2e2" stroke="#dc2626" stroke-width="1.1"/>)
-            out << %(<text x="#{format('%.1f', hx + hw * 0.5)}" y="#{format('%.1f', hy - hh * 0.5 + 3)}" text-anchor="middle" font-size="7" font-weight="700" fill="#b91c1c">#{fmt_mm(h['w'])}×#{fmt_mm(h['h'])}</text>)
-          end
+      # Cot 1 (Hoi Trai) & Cot 2 (Hoi Phai): chieu THUC tu group SketchUp!
+      cols[0..1].each do |kx, _, vtype, re_inc, vt_key, has_hinge_side, has_conn|
+        g_part = filter_geometry(geom_all, include_re: re_inc)
+        res_g = project_geometry_to_svg(g_part, vtype, kx, cy + 24.0, col_w, ch - 82.0,
+                                        pad_l: 40, pad_r: 22, pad_t: 30, pad_b: 28,
+                                        shaded: shaded, show_door_swing: false)
+        if res_g[:empty]
+          out << %(<text x="#{format('%.1f', kx + col_w * 0.5)}" y="#{format('%.1f', cy + ch * 0.4)}" text-anchor="middle" font-size="9" fill="#64748b">(Module không có tấm hồi chuẩn bên này)</text>)
+          next
         end
+        out << res_g[:svg]
+        w_mm = res_g[:umax] - res_g[:umin]
+        h_mm = res_g[:vmax] - res_g[:vmin]
+        out << svg_dim_h(res_g[:x0], res_g[:x1], res_g[:y0] - 11, fmt_mm(w_mm), 3.8, "#dc2626", 8.4)
+        out << svg_dim_v(res_g[:x0] - 14, res_g[:y0], res_g[:y1], fmt_mm(h_mm), 3.8, "#dc2626", 8.4)
+        out << %(<text x="#{format('%.1f', res_g[:x0] + 2)}" y="#{format('%.1f', res_g[:y1] + 14)}" font-size="7.4" font-weight="700" fill="#2563eb">← MÉP TRƯỚC (CÁNH)</text>)
+        out << %(<text x="#{format('%.1f', res_g[:x1] - 2)}" y="#{format('%.1f', res_g[:y1] + 14)}" text-anchor="end" font-size="7.4" fill="#64748b">MÉP SAU →</text>)
 
-        # Lo de ban le 37/32mm
-        if s[:hien_bl] && has_hinge_side && opts["show_cnc"]
-          bl_cnt = (s[:h_canh] < 900.0) ? 2 : (s[:h_canh] < 1500.0 ? 3 : 4)
-          kc = [s[:bl_mep], 80.0].max
-          hx_p = px0 + 37.0 * sc_g
-          bl_cnt.times do |i|
-            z_rel = kc + i * ((s[:h_canh] - 2 * kc) / [bl_cnt - 1, 1].max)
-            hy_p = py0 + ph - z_rel * sc_g
-            [-16.0, 16.0].each do |dz|
-              out << %(<circle cx="#{format('%.1f', hx_p)}" cy="#{format('%.1f', hy_p + dz * sc_g)}" r="2.2" fill="#dc2626"/>)
-            end
-          end
-          out << %(<text x="#{format('%.1f', hx_p + 6)}" y="#{format('%.1f', py0 + 18)}" font-size="7.2" font-weight="700" fill="#dc2626">Đế BL 37/32mm</text>)
-        end
-
-        # Duong ray ngan keo
+        # Overlay chu thich CNC (ray truot, 4xØ5.5mm, lo khoet) tren dung toa do chieu thuc
         if s[:nk_cnt] >= 1 && !s[:has_pk]
-          zc = 25.0
+          zc = s[:cao_chan] + 25.0
           s[:nk_heights].each_with_index do |ht, idx|
-            ry_p = py0 + ph - (zc + 28.0) * sc_g
-            out << %(<line x1="#{format('%.1f', px0 + 37.0 * sc_g)}" y1="#{format('%.1f', ry_p)}" x2="#{format('%.1f', px0 + pw - 35.0 * sc_g)}" y2="#{format('%.1f', ry_p)}" stroke="#0f766e" stroke-width="1.4" stroke-dasharray="5 3"/>)
-            out << %(<text x="#{format('%.1f', px0 + pw * 0.5)}" y="#{format('%.1f', ry_p - 3)}" text-anchor="middle" font-size="7.2" font-weight="700" fill="#0f766e">Ray NK#{idx + 1} (Z=#{fmt_mm(zc + 28)})</text>)
+            p1 = res_g[:to_px].call(res_g[:umin] + 37.0, zc + 28.0)
+            p2 = res_g[:to_px].call(res_g[:umax] - 35.0, zc + 28.0)
+            out << %(<line x1="#{format('%.1f', p1[0])}" y1="#{format('%.1f', p1[1])}" x2="#{format('%.1f', p2[0])}" y2="#{format('%.1f', p2[1])}" stroke="#0f766e" stroke-width="1.3" stroke-dasharray="5 3"/>)
+            out << %(<text x="#{format('%.1f', (p1[0] + p2[0]) * 0.5)}" y="#{format('%.1f', p1[1] - 3)}" text-anchor="middle" font-size="7.2" font-weight="700" fill="#0f766e">Ray NK#{idx + 1}</text>)
             zc += ht + s[:khe_nk_eff]
           end
         end
 
-        # Hop tay nang Blum / De Piston tren hoi tu treo
-        if s[:has_lift]
-          if s[:is_piston2]
-            [0.25, 0.75].each_with_index do |frac, pi|
-              py_p = py0 + ph * (1.0 - frac)
-              px_p = px0 + 85.0 * sc_g
-              out << %(<circle cx="#{format('%.1f', px_p)}" cy="#{format('%.1f', py_p)}" r="4.0" fill="#dbeafe" stroke="#2563eb" stroke-width="1.2"/>)
-              out << %(<text x="#{format('%.1f', px_p + 7)}" y="#{format('%.1f', py_p + 3)}" font-size="7.2" font-weight="700" fill="#1d4ed8">Đế Piston T#{pi + 1}</text>)
-            end
-          else
-            out << %(<rect x="#{format('%.1f', px0 + 22 * sc_g)}" y="#{format('%.1f', py0 + 18 * sc_g)}" width="#{format('%.1f', 120 * sc_g)}" height="#{format('%.1f', 75 * sc_g)}" fill="#dbeafe" fill-opacity="0.6" stroke="#2563eb" stroke-width="1.0" stroke-dasharray="3 2"/>)
-            out << %(<text x="#{format('%.1f', px0 + 28 * sc_g)}" y="#{format('%.1f', py0 + 54 * sc_g)}" font-size="7.2" font-weight="700" fill="#1d4ed8">#{xml_esc(s[:is_hf] ? 'Blum HF' : (TAY_NANG_LABELS[s[:tn_type]] || 'Tay nâng'))}</text>)
-          end
-        end
-
-        # 4 lo lien ket Ø5.5mm (neu sat tu ke ben)
         if has_conn && opts["show_cnc"]
-          [[80.0, 80.0], [w_hoi - 80.0, 80.0], [80.0, h_hoi - 80.0], [w_hoi - 80.0, h_hoi - 80.0]].each do |cx_m, cz_m|
-            out << %(<circle cx="#{format('%.1f', px0 + cx_m * sc_g)}" cy="#{format('%.1f', py0 + ph - cz_m * sc_g)}" r="3.0" fill="none" stroke="#ea580c" stroke-width="1.3"/>)
+          [[80.0, 80.0], [w_mm - 80.0, 80.0], [80.0, h_mm - 80.0], [w_mm - 80.0, h_mm - 80.0]].each do |du, dv|
+            cp = res_g[:to_px].call(res_g[:umin] + du, res_g[:vmin] + dv)
+            out << %(<circle cx="#{format('%.1f', cp[0])}" cy="#{format('%.1f', cp[1])}" r="3.0" fill="none" stroke="#ea580c" stroke-width="1.3"/>)
           end
-          out << %(<text x="#{format('%.1f', px0 + pw * 0.5)}" y="#{format('%.1f', py0 + ph - 8)}" text-anchor="middle" font-size="7.2" font-weight="700" fill="#ea580c">4×Ø5.5mm Liên kết</text>)
         end
 
-        out << svg_dim_h(px0, px0 + pw, py0 - 12, fmt_mm(w_hoi), 4.0, "#dc2626", 8.5)
-        out << svg_dim_v(px0 - 14, py0, py0 + ph, fmt_mm(h_hoi), 4.0, "#dc2626", 8.5)
+        # Chu thich chan trang cot
+        notes = []
+        notes << "Đế BL 37/32mm" if s[:hien_bl] && has_hinge_side && opts["show_cnc"]
+        notes << "4×Ø5.5mm liên kết" if has_conn && opts["show_cnc"]
+        h_cnt = s[:holes].count { |h| h["vt"] == vt_key }
+        notes << "#{h_cnt} lỗ khoét/khấu" if h_cnt > 0
+        out << %(<text x="#{format('%.1f', kx + 10)}" y="#{format('%.1f', cy + ch - 12)}" font-size="7.6" font-weight="700" fill="#334155">#{xml_esc(notes.empty? ? 'Hồi chuẩn SketchUp (không khoét thêm)' : notes.join(' • '))}</text>)
       end
 
-      # Cot 3: Hau + Noc + Bang thong so khoet lo & CNC
+      # Cot 3: Tam Hau CHIEU THUC + Bang thong so khoet lo & chuan CNC
       kx3 = cols[2][0]
-      # Ve Hậu thu nho o nua tren cot 3
-      sc_h = [(col_w - 74) / [s[:rong], 200.0].max, (ch * 0.36 - 45) / [s[:cao_thung], 200.0].max].min
-      hw_p = s[:rong] * sc_h; hh_p = s[:cao_thung] * sc_h
-      hx0 = kx3 + (col_w - hw_p) * 0.5; hy0 = cy + 48.0
-      out << %(<rect x="#{format('%.1f', hx0)}" y="#{format('%.1f', hy0)}" width="#{format('%.1f', hw_p)}" height="#{format('%.1f', hh_p)}" fill="#f8fafc" stroke="#0f172a" stroke-width="1.2"/>)
-      out << %(<text x="#{format('%.1f', hx0 + hw_p * 0.5)}" y="#{format('%.1f', hy0 + 13)}" text-anchor="middle" font-size="8" font-weight="700" fill="#475569">TẤM HẬU (#{fmt_mm(s[:rong])}×#{fmt_mm(s[:cao_thung])})</text>)
-      s[:holes].select { |h| h["vt"] == "hau" }.each do |h|
-        px = hx0 + h["x"].to_f * sc_h
-        py = hy0 + hh_p - h["y"].to_f * sc_h
-        if h["hinh"] == "circle"
-          rr = [h["d"].to_f * 0.5 * sc_h, 3.0].max
-          out << %(<circle cx="#{format('%.1f', px)}" cy="#{format('%.1f', py)}" r="#{format('%.1f', rr)}" fill="#fee2e2" stroke="#dc2626" stroke-width="1.0"/>)
-        else
-          rw_h = h["w"].to_f * sc_h; rh_h = h["h"].to_f * sc_h
-          out << %(<rect x="#{format('%.1f', px)}" y="#{format('%.1f', py - rh_h)}" width="#{format('%.1f', rw_h)}" height="#{format('%.1f', rh_h)}" fill="#fee2e2" stroke="#dc2626" stroke-width="1.0"/>)
-        end
+      g_hau = filter_geometry(geom_all, include_re: /\A(Hau_|Xa_Hau)/i)
+      res_h = project_geometry_to_svg(g_hau, :gable_back, kx3, cy + 24.0, col_w, ch * 0.44,
+                                      pad_l: 36, pad_r: 20, pad_t: 26, pad_b: 18,
+                                      shaded: shaded, show_door_swing: false)
+      unless res_h[:empty]
+        out << res_h[:svg]
+        out << svg_dim_h(res_h[:x0], res_h[:x1], res_h[:y0] - 9, fmt_mm(res_h[:umax] - res_h[:umin]), 3.5, "#dc2626", 8.0)
+        out << svg_dim_v(res_h[:x0] - 13, res_h[:y0], res_h[:y1], fmt_mm(res_h[:vmax] - res_h[:vmin]), 3.5, "#dc2626", 8.0)
       end
-      out << svg_dim_h(hx0, hx0 + hw_p, hy0 - 10, fmt_mm(s[:rong]), 3.5, "#dc2626", 8.0)
 
-      # Danh sach lo khoet / khau + chi dan CNC o nua duoi cot 3
       ly = cy + ch * 0.48
       out << %(<line x1="#{format('%.1f', kx3 + 8)}" y1="#{format('%.1f', ly)}" x2="#{format('%.1f', kx3 + col_w - 8)}" y2="#{format('%.1f', ly)}" stroke="#cbd5e1" stroke-width="1"/>)
       out << %(<text x="#{format('%.1f', kx3 + 10)}" y="#{format('%.1f', ly + 16)}" font-size="9" font-weight="800" fill="#0f172a">DANH SÁCH KHOÉT LỖ / KHẤU CNC (#{s[:holes].size})</text>)
       if s[:holes].empty?
-        out << %(<text x="#{format('%.1f', kx3 + 10)}" y="#{format('%.1f', ly + 34)}" font-size="8.5" fill="#64748b">• Không có lỗ khoét / khấu kỹ thuật trên module này.</text>)
+        out << %(<text x="#{format('%.1f', kx3 + 10)}" y="#{format('%.1f', ly + 34)}" font-size="8.4" fill="#64748b">• Không có lỗ khoét / khấu kỹ thuật trên module này.</text>)
       else
         s[:holes].first(10).each_with_index do |h, idx|
           dim_s = (h["hinh"] == "circle") ? "Ø#{fmt_mm(h['d'])}" : "#{fmt_mm(h['w'])}×#{fmt_mm(h['h'])}"
@@ -1236,7 +1730,6 @@ module NB_TuBep_Pro
         end
       end
 
-      # Zoom chi tiet lo de ban le 37/32mm o cuoi cot 3
       zy = cy + ch - 78.0
       out << %(<rect x="#{format('%.1f', kx3 + 10)}" y="#{format('%.1f', zy)}" width="#{format('%.1f', col_w - 20)}" height="68" rx="5" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1"/>)
       out << %(<text x="#{format('%.1f', kx3 + 18)}" y="#{format('%.1f', zy + 16)}" font-size="8.5" font-weight="800" fill="#0f172a">CHUẨN KHOAN BẢN LỀ &amp; KẾT CẤU</text>)
@@ -1247,7 +1740,9 @@ module NB_TuBep_Pro
     end)
   end
 
-  # ---------------- 7. XUAT HTML + VECTOR SVG (IN PDF A3/A4 NGANG) ----------------
+  # ==============================================================================
+  # 9. XUAT HTML + VECTOR SVG (IN PDF A3/A4 NGANG)
+  # ==============================================================================
   def generate_drawing_html(specs, opts = {})
     cfg = DRAWING_DEFAULTS.merge(opts || {})
     sheets_html = []
@@ -1315,7 +1810,7 @@ module NB_TuBep_Pro
         <div class="top-bar">
           <div>
             <h1>📐 #{xml_esc(cfg['project_name'])} — BỘ BẢN VẼ KỸ THUẬT CAD 2D NB (#{total} TỜ)</h1>
-            <div class="meta">Khổ #{xml_esc(cfg['paper'])} Ngang • Mẫu khung tên: #{xml_esc(cfg['template_style'])} • #{specs.size} khoang tủ • NB Tủ Bếp Pro V47.0</div>
+            <div class="meta">Khổ #{xml_esc(cfg['paper'])} Ngang • Chiếu thực từ 3D SketchUp • Nét đứt chiều mở cánh • #{specs.size} khoang tủ • NB Tủ Bếp Pro V#{VERSION}</div>
           </div>
           <button class="btn-print" onclick="window.print()">🖨 In / Lưu PDF (#{xml_esc(cfg['paper'])} Ngang)</button>
         </div>
@@ -1381,120 +1876,163 @@ module NB_TuBep_Pro
     HTML
   end
 
-  # ---------------- 8. XUAT AUTOCAD DXF 2D (AC1009, TY LE 1:1 mm) ----------------
+  # ==============================================================================
+  # 10. XUAT AUTOCAD DXF 2D (AC1009, 1:1 mm) — CHIEU CANH 3D THAT + LAYER DOOR_SWING (DASHED)
+  # ==============================================================================
   def generate_dxf_2d(specs, opts = {})
+    cfg = DRAWING_DEFAULTS.merge(opts || {})
+    show_sw = (cfg["show_door_swing"] != false)
     lines = [
       "0", "SECTION", "2", "HEADER",
       "9", "$ACADVER", "1", "AC1009",
       "9", "$INSUNITS", "70", "4",
       "0", "ENDSEC",
       "0", "SECTION", "2", "TABLES",
-      "0", "TABLE", "2", "LAYER", "70", "6"
+      # Bang kieu net LTYPE (CONTINUOUS + DASHED cho chieu mo canh)
+      "0", "TABLE", "2", "LTYPE", "70", "2",
+      "0", "LTYPE", "2", "CONTINUOUS", "70", "0", "3", "Solid line", "72", "65", "73", "0", "40", "0.0",
+      "0", "LTYPE", "2", "DASHED", "70", "0", "3", "Dashed __ __ __", "72", "65", "73", "2", "40", "24.0", "49", "16.0", "49", "-8.0",
+      "0", "ENDTAB",
+      # Bang Layer chuan CAD 2D NB
+      "0", "TABLE", "2", "LAYER", "70", "8"
     ]
     [
-      ["CARCASS", 7], ["DOORS", 3], ["CUTOUTS", 1], ["CNC_HOLES", 5], ["DIMS", 2], ["TEXT", 7]
-    ].each do |lname, col|
-      lines += ["0", "LAYER", "2", lname, "70", "0", "62", col.to_s, "6", "CONTINUOUS"]
+      ["CARCASS",    7, "CONTINUOUS"],
+      ["DOORS",      3, "CONTINUOUS"],
+      ["DOOR_SWING", 5, "DASHED"],
+      ["MOLDINGS",   6, "CONTINUOUS"],
+      ["HARDWARE",   8, "CONTINUOUS"],
+      ["CUTOUTS",    1, "CONTINUOUS"],
+      ["CNC_HOLES",  1, "CONTINUOUS"],
+      ["TEXT",       7, "CONTINUOUS"]
+    ].each do |lname, col, lt|
+      lines.concat(["0", "LAYER", "2", lname, "70", "0", "62", col.to_s, "6", lt])
     end
-    lines += ["0", "ENDTAB", "0", "ENDSEC", "0", "SECTION", "2", "ENTITIES"]
+    lines.concat(["0", "ENDTAB", "0", "ENDSEC", "0", "SECTION", "2", "ENTITIES"])
 
-    add_line = lambda do |layer, x1, y1, x2, y2|
-      lines += ["0", "LINE", "8", layer, "10", format("%.2f", x1), "20", format("%.2f", y1), "30", "0.0", "11", format("%.2f", x2), "21", format("%.2f", y2), "31", "0.0"]
-    end
-    add_rect = lambda do |layer, x, y, w, h|
-      add_line.call(layer, x, y, x + w, y)
-      add_line.call(layer, x + w, y, x + w, y + h)
-      add_line.call(layer, x + w, y + h, x, y + h)
-      add_line.call(layer, x, y + h, x, y)
-    end
-    add_circle = lambda do |layer, cx, cy, r|
-      lines += ["0", "CIRCLE", "8", layer, "10", format("%.2f", cx), "20", format("%.2f", cy), "30", "0.0", "40", format("%.2f", r)]
+    add_line = lambda do |layer, x1, y1, x2, y2, ltype = nil|
+      lines.concat(["0", "LINE", "8", layer])
+      lines.concat(["6", ltype]) if ltype
+      lines.concat(["10", x1.round(2).to_s, "20", y1.round(2).to_s, "30", "0.0",
+                    "11", x2.round(2).to_s, "21", y2.round(2).to_s, "31", "0.0"])
     end
     add_text = lambda do |layer, x, y, h, txt|
       safe = txt.to_s.gsub(/[\r\n]+/, " ")
-      lines += ["0", "TEXT", "8", layer, "10", format("%.2f", x), "20", format("%.2f", y), "30", "0.0", "40", format("%.2f", h), "1", safe]
+      lines.concat(["0", "TEXT", "8", layer, "10", x.round(2).to_s, "20", y.round(2).to_s, "30", "0.0", "40", h.round(2).to_s, "1", safe])
     end
 
-    # Xep tung module theo hang ngang (moi module: Mat dung + Mat cat + Hoi Trai CNC + Mat day chan nhua)
+    cat_to_layer = lambda do |cat|
+      case cat
+      when :door, :door_glass, :door_handle then "DOORS"
+      when :cnc, :door_cnc                  then "CNC_HOLES"
+      when :molding                         then "MOLDINGS"
+      when :hardware, :leg                  then "HARDWARE"
+      else                                       "CARCASS"
+      end
+    end
+
+    emit_projected_edges = lambda do |geom, view_type, ox, oy|
+      basis = projection_basis(view_type)
+      fn = basis[:fn]
+      seen = {}
+      src_edges = geom[:edges]
+      if src_edges.empty? && geom[:faces].any?
+        src_edges = []
+        geom[:faces].each do |f|
+          n = f[:pts].size
+          n.times { |i| src_edges << { p1: f[:pts][i], p2: f[:pts][(i + 1) % n], cat: f[:cat] } }
+        end
+      end
+      min_u = Float::INFINITY; min_v = Float::INFINITY
+      proj = src_edges.map do |ed|
+        u1, v1, _ = fn.call(*ed[:p1])
+        u2, v2, _ = fn.call(*ed[:p2])
+        min_u = u1 if u1 < min_u; min_u = u2 if u2 < min_u
+        min_v = v1 if v1 < min_v; min_v = v2 if v2 < min_v
+        [u1, v1, u2, v2, ed[:cat]]
+      end
+      return [0.0, 0.0, fn] unless min_u.finite?
+      max_u = min_u; max_v = min_v
+      proj.each do |u1, v1, u2, v2, cat|
+        max_u = u1 if u1 > max_u; max_u = u2 if u2 > max_u
+        max_v = v1 if v1 > max_v; max_v = v2 if v2 > max_v
+        next if ((u1 - u2)**2 + (v1 - v2)**2) < 0.25
+        a = [(u1 * 2.0).round, (v1 * 2.0).round]
+        b = [(u2 * 2.0).round, (v2 * 2.0).round]
+        key = (a <=> b) <= 0 ? [a, b] : [b, a]
+        next if seen[key]
+        seen[key] = true
+        add_line.call(cat_to_layer.call(cat), ox + (u1 - min_u), oy + (v1 - min_v), ox + (u2 - min_u), oy + (v2 - min_v))
+      end
+      [min_u, min_v, fn, max_u - min_u, max_v - min_v]
+    end
+
     cursor_y = 0.0
     specs.each do |s|
-      rw = s[:rong]; ch = s[:cao]; sp = s[:saupb]; st = s[:sauthung]
-      # 1. Mat dung (0..rw, cursor_y..cursor_y+ch)
-      add_rect.call("CARCASS", 0, cursor_y, rw, ch)
-      add_text.call("TEXT", 0, cursor_y + ch + 45, 28, "##{s[:index]} #{s[:name]} (#{fmt_mm(rw)}x#{fmt_mm(sp)}x#{fmt_mm(ch)}) - #{s[:kieu_mo_label]}")
-      if s[:loai_canh] > 0
-        dx0 = s[:khe_trai]; dy0 = cursor_y + s[:z_canh]; dw = s[:w_don]; dh = s[:h_canh]
-        if s[:has_l] && s[:has_r]
-          add_rect.call("DOORS", dx0, dy0, s[:w_doi], dh)
-          add_rect.call("DOORS", dx0 + s[:w_doi] + s[:khe_giua], dy0, s[:w_doi], dh)
-        elsif s[:is_hf] || s[:is_piston2]
-          hb = (dh - s[:khe_giua]) * (s[:ty_le_hf] / 100.0)
-          add_rect.call("DOORS", dx0, dy0, dw, hb)
-          add_rect.call("DOORS", dx0, dy0 + hb + s[:khe_giua], dw, dh - hb - s[:khe_giua])
-        elsif s[:nk_cnt] >= 1
-          zc = dy0
-          s[:nk_heights].each do |ht|
-            add_rect.call("DOORS", dx0, zc, dw, ht)
-            zc += ht + s[:khe_nk_eff]
+      geom_all = s[:geom_local] || extract_cabinet_3d_geometry(s[:inst], s[:cfg], world: false)
+      rw = s[:rong]; ch = s[:cao]; sp = s[:saupb]
+
+      # 1. Mat dung (chieu that 3D -> 2D) + net dut chieu mo canh tren layer DOOR_SWING (DASHED)
+      mu, mv, fn_f, span_w, span_h = emit_projected_edges.call(geom_all, :front, 0.0, cursor_y)
+      add_text.call("TEXT", 0.0, cursor_y + [span_h.to_f, ch].max + 45.0, 26.0,
+                    "##{s[:index]} #{s[:name]} (#{fmt_mm(rw)}x#{fmt_mm(sp)}x#{fmt_mm(ch)}) - #{s[:kieu_mo_label]}")
+
+      if show_sw && geom_all[:doors].any?
+        geom_all[:doors].each do |d|
+          q = d[:quad].map { |pt| u, v, _ = fn_f.call(*pt); [u - mu, cursor_y + (v - mv)] }
+          bl, br, tr, tl = q[0], q[1], q[2], q[3]
+          next if Math.hypot(br[0] - bl[0], br[1] - bl[1]) < 20.0 || Math.hypot(tl[0] - bl[0], tl[1] - bl[1]) < 20.0
+          case d[:swing]
+          when :left
+            mr = [(br[0] + tr[0]) * 0.5, (br[1] + tr[1]) * 0.5]
+            add_line.call("DOOR_SWING", tl[0], tl[1], mr[0], mr[1], "DASHED")
+            add_line.call("DOOR_SWING", mr[0], mr[1], bl[0], bl[1], "DASHED")
+          when :right
+            ml = [(bl[0] + tl[0]) * 0.5, (bl[1] + tl[1]) * 0.5]
+            add_line.call("DOOR_SWING", tr[0], tr[1], ml[0], ml[1], "DASHED")
+            add_line.call("DOOR_SWING", ml[0], ml[1], br[0], br[1], "DASHED")
+          when :lift_up
+            mt = [(tl[0] + tr[0]) * 0.5, (tl[1] + tr[1]) * 0.5]
+            add_line.call("DOOR_SWING", bl[0], bl[1], mt[0], mt[1], "DASHED")
+            add_line.call("DOOR_SWING", mt[0], mt[1], br[0], br[1], "DASHED")
+          when :drawer
+            cl = [bl[0] + (br[0] - bl[0]) * 0.15, bl[1] + (tl[1] - bl[1]) * 0.68]
+            cr = [bl[0] + (br[0] - bl[0]) * 0.85, bl[1] + (tl[1] - bl[1]) * 0.68]
+            cb = [(bl[0] + br[0]) * 0.5,          bl[1] + (tl[1] - bl[1]) * 0.22]
+            add_line.call("DOOR_SWING", cl[0], cl[1], cb[0], cb[1], "DASHED")
+            add_line.call("DOOR_SWING", cb[0], cb[1], cr[0], cr[1], "DASHED")
           end
-        else
-          add_rect.call("DOORS", dx0, dy0, dw, dh)
         end
       end
 
-      # 2. Mat cat B-B (offset X = rw + 300)
-      sec_x = rw + 300.0
-      add_rect.call("CARCASS", sec_x, cursor_y, sp, ch)
-      add_rect.call("CARCASS", sec_x + s[:y0_thung], cursor_y + s[:cao_chan], st, s[:cao_thung])
-      add_text.call("TEXT", sec_x, cursor_y + ch + 45, 24, "MAT CAT B-B (S.PB=#{fmt_mm(sp)} / S.THUNG=#{fmt_mm(st)})")
+      # 2. Mat cat B-B (an Hoi_Trai de thay nguyen ket cau thung SketchUp)
+      sec_x = [span_w.to_f, rw].max + 300.0
+      geom_sec = filter_geometry(geom_all, exclude_re: /\A(Hoi_Trai|Op_Hoi_Trai)\z/i)
+      _, _, _, sec_w, _ = emit_projected_edges.call(geom_sec, :section_right, sec_x, cursor_y)
+      add_text.call("TEXT", sec_x, cursor_y + [span_h.to_f, ch].max + 45.0, 24.0, "MAT CAT B-B (KET CAU THUC SKETCHUP)")
 
-      # 3. Hoi Trai CNC (offset X = sec_x + sp + 300)
-      gx = sec_x + sp + 300.0
-      add_rect.call("CARCASS", gx, cursor_y + s[:cao_chan], s[:sauhoi], s[:cao_thung])
-      add_text.call("TEXT", gx, cursor_y + ch + 45, 24, "HOI TRAI CNC (#{fmt_mm(s[:sauhoi])}x#{fmt_mm(s[:cao_thung])})")
-      s[:holes].select { |h| h["vt"] == "hoi_trai" }.each do |h|
-        if h["hinh"] == "circle"
-          add_circle.call("CUTOUTS", gx + h["x"].to_f, cursor_y + s[:cao_chan] + h["y"].to_f, h["d"].to_f * 0.5)
-        else
-          add_rect.call("CUTOUTS", gx + h["x"].to_f, cursor_y + s[:cao_chan] + h["y"].to_f, h["w"].to_f, h["h"].to_f)
-        end
-      end
-      if s[:hien_bl] && s[:has_l]
-        bl_cnt = (s[:h_canh] < 900.0) ? 2 : (s[:h_canh] < 1500.0 ? 3 : 4)
-        kc = [s[:bl_mep], 80.0].max
-        bl_cnt.times do |i|
-          z_rel = kc + i * ((s[:h_canh] - 2 * kc) / [bl_cnt - 1, 1].max)
-          add_circle.call("CNC_HOLES", gx + 37.0, cursor_y + s[:z_canh] + z_rel - 16.0, 2.5)
-          add_circle.call("CNC_HOLES", gx + 37.0, cursor_y + s[:z_canh] + z_rel + 16.0, 2.5)
-        end
-      end
+      # 3. Hoi Trai CNC (chieu that Hoi_Trai)
+      gx = sec_x + [sec_w.to_f, sp].max + 300.0
+      geom_hl = filter_geometry(geom_all, include_re: /\A(Hoi_Trai|Hoi_Truoc_Trai|De_BL_Trai|.*Piston_Trai|.*Hop_Blum_Trai)/i)
+      _, _, _, hl_w, _ = emit_projected_edges.call(geom_hl, :gable_left, gx, cursor_y)
+      add_text.call("TEXT", gx, cursor_y + [span_h.to_f, ch].max + 45.0, 24.0, "HOI TRAI CNC (CHIEU THUC)")
 
-      # 4. Mat Day & Lo chan nhua (offset X = gx + st + 300)
-      bx = gx + s[:sauhoi] + 300.0
-      add_rect.call("CARCASS", bx, cursor_y, rw, st)
-      add_text.call("TEXT", bx, cursor_y + st + 45, 24, "MAT DAY & CHAN NHUA (#{s[:legs].size} chan)")
-      s[:legs].each do |lx, ly|
-        ly_rel = ly - s[:y0_thung]
-        [[-16.0, -16.0], [16.0, -16.0], [-16.0, 16.0], [16.0, 16.0]].each do |dx, dy|
-          add_circle.call("CNC_HOLES", bx + lx + dx, cursor_y + ly_rel + dy, 1.5)
-        end
-      end
-      s[:holes].select { |h| h["vt"] == "day" }.each do |h|
-        if h["hinh"] == "circle"
-          add_circle.call("CUTOUTS", bx + h["x"].to_f, cursor_y + h["y"].to_f, h["d"].to_f * 0.5)
-        else
-          add_rect.call("CUTOUTS", bx + h["x"].to_f, cursor_y + h["y"].to_f, h["w"].to_f, h["h"].to_f)
-        end
-      end
+      # 4. Mat Day & Chan nhua (chieu that Day_* + Chan_*)
+      bx = gx + [hl_w.to_f, s[:sauhoi]].max + 300.0
+      geom_bot = filter_geometry(geom_all, include_re: /\A(Day_|Chan_|Phao_Chan|Vach_Bit)/i)
+      emit_projected_edges.call(geom_bot, :bottom, bx, cursor_y)
+      add_text.call("TEXT", bx, cursor_y + [s[:sauthung], sp].max + 45.0, 24.0, "MAT DAY & CHAN NHUA (CHIEU THUC)")
 
-      cursor_y -= ([ch, st].max + 450.0)
+      cursor_y -= ([ch, sp].max + 450.0)
     end
 
-    lines += ["0", "ENDSEC", "0", "EOF"]
+    lines.concat(["0", "ENDSEC", "0", "EOF"])
     lines.join("\r\n") + "\r\n"
   end
 
-  # ---------------- 9. XUAT EXCEL CSV (UTF-8 BOM) ----------------
+  # ==============================================================================
+  # 11. XUAT EXCEL CSV (UTF-8 BOM)
+  # ==============================================================================
   def generate_bom_csv(specs)
     esc = ->(v) { '"' + v.to_s.gsub('"', '""') + '"' }
     rows = []
@@ -1518,24 +2056,31 @@ module NB_TuBep_Pro
     "\uFEFF" + rows.join("\r\n") + "\r\n"
   end
 
-  # ---------------- 10. DIALOG CAD 2D NB STUDIO TRONG SKETCHUP ----------------
+  # ==============================================================================
+  # 12. DIALOG CAD 2D NB STUDIO TRONG SKETCHUP
+  # ==============================================================================
   def drawing_studio_payload(opts = {})
     cfg = DRAWING_DEFAULTS.merge(opts || {})
+    # Xem truoc luon dung vector_3d nhanh, muot (khong lam nhay khung nhin SketchUp)
+    prev_cfg = cfg.merge("capture_mode" => "vector_3d")
     specs = collect_drawing_cabinets(cfg["scope"])
     sel_cnt = selected_nb_cabinets.size
     all_cnt = all_nb_cabinets.size
     preview_svg = ""
     if specs.any?
       preview_svg = if cfg["include_overview"] && specs.size > 1
-                      render_overview_sheet(specs, cfg, 1, 1)
+                      render_overview_sheet(specs, prev_cfg, 1, 1)
                     else
-                      render_carcass_4quad_sheet(specs[0], cfg, 1, 1)
+                      render_carcass_4quad_sheet(specs[0], prev_cfg, 1, 1)
                     end
     end
+    auth_badge = respond_to?(:auth_badge_summary) ? auth_badge_summary : nil
     {
       version: VERSION,
       sel_count: sel_cnt,
       all_count: all_cnt,
+      snapshot_supported: sketchup_snapshot_available?,
+      auth: auth_badge,
       cabinets: specs.map do |s|
         {
           index: s[:index], name: s[:name], he_tu: s[:he_tu_label],
@@ -1543,7 +2088,9 @@ module NB_TuBep_Pro
           ket_cau: s[:ket_cau_label], kieu_mo: s[:kieu_mo_label],
           door_mat: s[:door_mat_label], holes: s[:holes].size,
           panels_cnt: s[:bom][:panels].inject(0) { |sum, p| sum + p[:qty].to_i },
-          doors_cnt:  s[:bom][:doors].inject(0)  { |sum, d| sum + d[:qty].to_i }
+          doors_cnt:  s[:bom][:doors].inject(0)  { |sum, d| sum + d[:qty].to_i },
+          faces_3d:   s[:geom_local] ? s[:geom_local][:faces].size : 0,
+          doors_3d:   s[:geom_local] ? s[:geom_local][:doors].size : 0
         }
       end,
       preview_svg: preview_svg
@@ -1551,6 +2098,9 @@ module NB_TuBep_Pro
   end
 
   def show_drawing_studio
+    if respond_to?(:ensure_feature_access!)
+      return unless ensure_feature_access!("export_files", "Xuất Bản Vẽ Kỹ Thuật 2D (CAD 2D NB)") { show_drawing_studio }
+    end
     if @drawing_dialog && @drawing_dialog.visible?
       @drawing_dialog.bring_to_front
       push_drawing_payload(DRAWING_DEFAULTS)
@@ -1562,14 +2112,14 @@ module NB_TuBep_Pro
       return
     end
     @drawing_dialog = UI::HtmlDialog.new(
-      dialog_title: "NB CAD 2D — Xuất Bản Vẽ Kỹ Thuật & BOM (V#{VERSION})",
-      preferences_key: "NB_TuBep_Pro_Drawing2D_V47",
+      dialog_title: "NB CAD 2D — Chiếu & Xuất Bản Vẽ Kỹ Thuật (V#{VERSION})",
+      preferences_key: "NB_TuBep_Pro_Drawing2D_V48",
       scrollable: false,
       resizable: true,
-      width: 1060,
-      height: 760,
+      width: 1080,
+      height: 780,
       left: 70,
-      top: 50,
+      top: 45,
       style: UI::HtmlDialog::STYLE_DIALOG
     )
     @drawing_dialog.set_file(html_path)
@@ -1577,7 +2127,13 @@ module NB_TuBep_Pro
       opts = JSON.parse(json_str.to_s) rescue {}
       push_drawing_payload(opts)
     end
+    @drawing_dialog.add_action_callback("open_login") do |_d|
+      show_login_dialog if respond_to?(:show_login_dialog)
+    end
     @drawing_dialog.add_action_callback("export_drawing") do |_d, json_str|
+      if respond_to?(:ensure_feature_access!)
+        next unless ensure_feature_access!("export_files", "Xuất file Bản Vẽ 2D / DXF / BOM")
+      end
       req = JSON.parse(json_str.to_s) rescue {}
       fmt = req["format"].to_s
       opts = DRAWING_DEFAULTS.merge(req["options"] || {})
@@ -1593,7 +2149,7 @@ module NB_TuBep_Pro
         "dxf"  => ["AutoCAD 2D DXF (1:1 mm)|*.dxf||", "#{base}_CAD2D_NB.dxf"],
         "csv"  => ["Excel BOM Cutlist CSV|*.csv||", "#{base}_BOM_NB.csv"]
       }
-      filter, def_name = ext_map[fmt] || ext_map["html"]
+      _filter, def_name = ext_map[fmt] || ext_map["html"]
       save_path = UI.savepanel("Lưu bản vẽ NB CAD 2D", "", def_name)
       next unless save_path && !save_path.empty?
       content = case fmt

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Đóng gói plugin SketchUp NB Tủ Bếp Pro V47.0 (chuẩn layout V46.5 -> V47.0):
-- Đóng gói dist/NB_TuBep_Pro_V47_0.rbz (nb_tu_bep_pro.rb + nb_tu_bep_pro/* kèm đủ 6 icon 64x64 PNG)
+Đóng gói plugin SketchUp NB Tủ Bếp Pro V48.0 (chuẩn layout V46.5 -> V48.0):
+- Đóng gói dist/NB_TuBep_Pro_V48_0.rbz (nb_tu_bep_pro.rb + nb_tu_bep_pro/* kèm đủ 7 icon 64x64 PNG)
 - Kiểm tra tính toàn vẹn giữa version.json và các tệp nguồn trong nb_tu_bep_pro/
 """
 
@@ -35,9 +35,9 @@ def main():
         raise FileNotFoundError(f"Missing SketchUp extension loader: {LOADER_RB}")
 
     # Remove stale legacy RBZ if present
-    legacy_rbz = os.path.join(dist_dir, "nb_kitchen_v8.rbz")
-    if os.path.isfile(legacy_rbz):
-        os.remove(legacy_rbz)
+    for fn in os.listdir(dist_dir):
+        if fn.endswith(".rbz") and os.path.join(dist_dir, fn) != dist_rbz:
+            os.remove(os.path.join(dist_dir, fn))
 
     added = []
     with zipfile.ZipFile(dist_rbz, "w", compression=zipfile.ZIP_DEFLATED) as zf:

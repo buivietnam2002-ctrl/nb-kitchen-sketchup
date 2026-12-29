@@ -281,13 +281,20 @@ module Sketchup
       super()
       @start = Vertex.new(p1); @end = Vertex.new(p2)
       @faces = []
+      @soft = false; @smooth = false; @hidden = false
     end
+    def soft?; !!@soft; end
+    def smooth?; !!@smooth; end
+    def hidden?; !!@hidden; end
     def vertices; [@start, @end]; end
   end
 
   class Loop
-    attr_reader :edges
-    def initialize(edges); @edges = edges; end
+    attr_reader :edges, :vertices
+    def initialize(edges, pts = nil)
+      @edges = edges
+      @vertices = pts ? pts.map { |p| Vertex.new(p) } : edges.map(&:start)
+    end
   end
 
   class Face < Entity
@@ -298,12 +305,13 @@ module Sketchup
       super()
       @pts = pts.map { |p| Geom::Point3d.new(p) }
       @edges = edges
-      @loops = [Loop.new(edges)]
+      @loops = [Loop.new(edges, @pts)]
       @parent_ents = parent_ents
       @reversed = false
       edges.each { |e| e.faces << self }
     end
     def outer_loop; @loops.first; end
+    def vertices; @loops.first.vertices; end
     def normal
       return Geom::Vector3d.new(0, 0, 1) if @pts.size < 3
       v1 = @pts[1] - @pts[0]
@@ -902,11 +910,17 @@ class TestNBTuBepPro < Minitest::Test
     dim_grps = model.active_entities.grep(Sketchup::Group).select { |g| g.name.start_with?("NB_Dim") }
     assert dim_grps.size >= 5, "Expected >= 5 NB_Dim groups for 5 cabinets, got #{dim_grps.size}"
 
-    # 2. Verify CAD 2D NB spec extraction & payload
+    # 2. Verify CAD 2D NB spec extraction & payload (real 3D geometry extracted!)
     specs = NB_TuBep_Pro.collect_drawing_cabinets("all")
     assert_equal 5, specs.size
+    specs.each do |sp|
+      assert sp[:geom_local][:faces].size >= 20, "Cabinet #{sp[:name]} must extract real 3D faces"
+      assert sp[:geom_local][:doors].size >= 1, "Cabinet #{sp[:name]} must detect real 3D door quads"
+    end
+    w1_spec = specs.find { |sp| sp[:name] == "W1_Blum_HF" }
+    assert_equal %w[Canh_BlumHF_Duoi Canh_BlumHF_Tren], w1_spec[:geom_local][:doors].map { |d| d[:name] }.sort, "Blum HF must detect only its 2 real doors, never hardware boxes"
     payload = NB_TuBep_Pro.drawing_studio_payload({ "scope" => "all" })
-    assert_equal "47.0", payload[:version]
+    assert_equal "48.0", payload[:version]
     assert_equal 5, payload[:all_count]
     refute_empty payload[:preview_svg]
 
@@ -922,16 +936,26 @@ class TestNBTuBepPro < Minitest::Test
         assert_equal "svg", doc.root.name, "Template #{tpl} SVG ##{si + 1} invalid XML root"
         refute_match(/height="-\d/, svg_str, "Template #{tpl} SVG ##{si + 1} has negative rect height!")
       end
-      assert_includes html, "NK ĐƠN (280)", "Overview/BVKT must render real single-drawer height 280mm"
+      # Must contain REAL projected 3D faces (<polygon>) & dashed door-swing overlays!
+      assert_includes html, "<polygon points="
+      assert_includes html, 'class="door-swing-overlays"'
+      assert_includes html, 'data-swing="drawer"'
+      assert_includes html, 'data-swing="left"'
+      assert_includes html, 'data-swing="right"'
+      assert_includes html, 'data-swing="lift_up"'
+      assert_includes html, 'stroke-dasharray="6 3.5"'
     end
 
-    # 4. Verify AutoCAD DXF 2D (AC1009, 1:1 mm)
+    # 4. Verify AutoCAD DXF 2D (AC1009, 1:1 mm) projects real 3D edges + dashed DOOR_SWING layer
     dxf = NB_TuBep_Pro.generate_dxf_2d(specs)
     assert_includes dxf, "AC1009"
     assert_includes dxf, "$INSUNITS"
+    assert_includes dxf, "LTYPE"
+    assert_includes dxf, "DASHED"
     assert_includes dxf, "CARCASS"
+    assert_includes dxf, "DOORS"
+    assert_includes dxf, "DOOR_SWING"
     assert_includes dxf, "CNC_HOLES"
-    assert_includes dxf, "CIRCLE"
     assert_includes dxf, "LINE"
     assert_includes dxf, "EOF"
 
@@ -943,8 +967,218 @@ class TestNBTuBepPro < Minitest::Test
     assert_includes csv, "CK53"
     assert_includes csv, "Piston thủy lực cánh lật"
 
-    # 6. Verify V47.0 version & default GitHub Auto-Updater config
-    assert_equal "47.0", NB_TuBep_Pro::VERSION
+    # 6. Verify V48.0 version & default GitHub Auto-Updater config
+    assert_equal "48.0", NB_TuBep_Pro::VERSION
     assert_equal "buivietnam2002-ctrl/nb-kitchen-sketchup", NB_TuBep_Pro.updater_config["repo"]
+  end
+
+  # ---------------- V48.0 REAL 3D PROJECTION ACROSS COMPLEX MODULES & SNAPSHOT FALLBACK ----------------
+  def test_real_3d_projection_complex_modules_and_snapshot_fallback
+    model = Sketchup.active_model
+    complex_defs = [
+      # Corner L cabinet with Shaker wood doors
+      { "a01_ten_module" => "Goc_L_Shaker", "a02_he_tu" => 1, "u01_loai_mod" => 2, "g01_kieu_goc" => 1, "lenx" => 950.0, "leny" => 950.0, "lenz" => 840.0, "n01_loai_canh" => 1, "w05_bien_dang" => "shaker_skd_o" },
+      # Appliance Oven + Microwave cabinet
+      { "a01_ten_module" => "Thiet_Bi_LoNuong", "a02_he_tu" => 3, "u01_loai_mod" => 4, "u20_tb_kieu" => 1, "lenx" => 600.0, "leny" => 600.0, "lenz" => 2100.0, "n01_loai_canh" => 1 },
+      # Wine cabinet with diamond rack & glass door
+      { "a01_ten_module" => "Tu_Ruou_CK20", "a02_he_tu" => 3, "u01_loai_mod" => 5, "lenx" => 800.0, "leny" => 400.0, "lenz" => 2100.0, "n01_loai_canh" => 3 },
+      # Standard cabinet with multi-cutout + 3D fluted door
+      { "a01_ten_module" => "Tu_Khau_3D05", "a02_he_tu" => 1, "lenx" => 800.0, "leny" => 600.0, "lenz" => 840.0, "n01_loai_canh" => 1, "w05_bien_dang" => "s05", "n06_kieu_mo" => 2,
+        "k01_khoet_lo" => JSON.generate([
+          { "vt" => "day", "hinh" => "notch", "goc" => "tl", "w" => 150, "h" => 150, "sync_id" => "p1", "infill" => 1 },
+          { "vt" => "hoi_trai", "hinh" => "notch", "goc" => "br", "w" => 150, "h" => 740, "sync_id" => "p1", "infill" => 1 },
+          { "vt" => "hau", "hinh" => "notch", "goc" => "bl", "w" => 150, "h" => 740, "sync_id" => "p1", "infill" => 1 }
+        ]) }
+    ]
+    x_cur = 0.0
+    complex_defs.each_with_index do |ov, i|
+      defn = model.definitions.add("ComplexCab_#{i}")
+      inst = model.active_entities.add_instance(defn, Geom::Transformation.translation([x_cur.mm, 0, 0]))
+      NB_TuBep_Pro.rebuild_cabinet(inst, NB_TuBep_Pro::DEFAULTS.merge(ov))
+      x_cur += ov["lenx"] + 50.0
+    end
+
+    specs = NB_TuBep_Pro.collect_drawing_cabinets("all")
+    assert_equal 4, specs.size
+
+    # Even when capture_mode == "sketchup_snapshot" in headless mode, must gracefully render real 3D vector SVG
+    html_snap = NB_TuBep_Pro.generate_drawing_html(specs, { "capture_mode" => "sketchup_snapshot", "show_door_swing" => true, "show_shaded" => false })
+    svgs = html_snap.scan(%r{<svg\b.*?</svg>}m)
+    assert_equal 1 + 2 * 4, svgs.size
+    svgs.each do |svg_str|
+      doc = REXML::Document.new(svg_str)
+      assert_equal "svg", doc.root.name
+    end
+    assert_includes html_snap, "<polygon points="
+    assert_includes html_snap, 'class="door-swing-overlays"'
+
+    # Disabling show_door_swing must suppress door-swing overlays
+    html_nosw = NB_TuBep_Pro.generate_drawing_html([specs.last], { "include_overview" => false, "include_gable" => false, "include_bom" => false, "show_door_swing" => false })
+    refute_includes html_nosw, 'class="door-swing-overlays"'
+    assert_includes html_nosw, "<polygon points="
+  end
+
+  # ---------------- V48.0 LOGIN UI & 2-WAY GOOGLE SHEET SYNC TESTS ----------------
+  def test_login_and_google_sheet_two_way_sync
+    # Clean slate
+    NB_TuBep_Pro.auth_clear_session!
+    NB_TuBep_Pro.save_auth_sync_url("https://script.google.com/macros/s/TEST_FAKE_DEPLOYMENT/exec")
+
+    # 1. Phone & email normalization matches Google Apps Script v174
+    assert_equal "0912345678", NB_TuBep_Pro.normalize_auth_account("+84 912.345-678")
+    assert_equal "0912345678", NB_TuBep_Pro.normalize_auth_account("84912345678")
+    assert_equal "0912345678", NB_TuBep_Pro.normalize_auth_account("912345678")
+    assert_equal "user@example.com", NB_TuBep_Pro.normalize_auth_account("  User@Example.COM ")
+
+    # 2. Mock Google Apps Script v174 backend (TaiKhoan + MaTran_PhanQuyen)
+    requests_log = []
+    sheet_matrix = {
+      "lv1" => { "cad_draw" => true, "export_files" => false, "quote_module" => false, "custom_bg" => false, "ai_assistant" => false },
+      "lv2" => { "cad_draw" => true, "export_files" => true,  "quote_module" => false, "custom_bg" => false, "ai_assistant" => false },
+      "lv3" => { "cad_draw" => true, "export_files" => true,  "quote_module" => true,  "custom_bg" => true,  "ai_assistant" => false },
+      "lv4" => { "cad_draw" => true, "export_files" => true,  "quote_module" => true,  "custom_bg" => true,  "ai_assistant" => true  }
+    }
+    sheet_accounts = {
+      "0900000000" => { "account" => "0900000000", "password" => "admin_test_pwd", "displayName" => "Admin NB", "tier" => "lv4", "plan" => "LV4", "status" => "Active", "expiresAt" => "", "isAdmin" => true },
+      "0912345678" => { "account" => "0912345678", "password" => "pass123", "displayName" => "Khach LV2", "tier" => "lv2", "plan" => "LV2", "status" => "Active", "expiresAt" => "2099-12-31", "isAdmin" => false },
+      "0988777666" => { "account" => "0988777666", "password" => "exp123", "displayName" => "Khach Het Han", "tier" => "lv3", "plan" => "LV3", "status" => "Active", "expiresAt" => "2020-01-01", "isAdmin" => false },
+      "0900000111" => { "account" => "0900000111", "password" => "lock123", "displayName" => "Khach Khoa", "tier" => "lv2", "plan" => "LV2", "status" => "Locked", "expiresAt" => "", "isAdmin" => false }
+    }
+    active_sessions = {}
+
+    NB_TuBep_Pro.auth_http_transport = lambda do |method, url, payload|
+      requests_log << [method, url, payload]
+      if method == "GET"
+        q = URI.decode_www_form(URI.parse(url).query.to_s).to_h
+        case q["action"]
+        when "ping"
+          { "ok" => true, "sheetSynced" => true, "version" => "v174", "sheetName" => "CAD 2D NB — Quản lý Tài khoản & Bản quyền", "accountCount" => sheet_accounts.size, "lvMatrix" => sheet_matrix }
+        when "checkAccount"
+          rec = sheet_accounts[q["account"]]
+          if !rec || rec["password"] != q["password"]
+            { "ok" => false, "reason" => "invalid", "message" => "Mật khẩu hoặc tài khoản không đúng." }
+          elsif rec["status"] != "Active"
+            { "ok" => false, "reason" => rec["status"].downcase, "message" => "Tài khoản đang bị khóa." }
+          elsif !rec["expiresAt"].empty? && rec["expiresAt"] < NB_TuBep_Pro.vietnam_today_ymd
+            { "ok" => false, "reason" => "expired", "user" => rec, "lvMatrix" => sheet_matrix, "message" => "Tài khoản đã hết hạn." }
+          else
+            active_sessions[rec["account"]] = q["sessionToken"]
+            { "ok" => true, "sheetSynced" => true, "sessionToken" => q["sessionToken"], "user" => rec, "lvMatrix" => sheet_matrix }
+          end
+        when "checkSession"
+          rec = sheet_accounts[q["account"]]
+          if !rec
+            { "ok" => false, "reason" => "locked", "message" => "Không tồn tại." }
+          elsif !rec["isAdmin"] && active_sessions[rec["account"]] && active_sessions[rec["account"]] != q["sessionToken"]
+            { "ok" => false, "reason" => "kicked", "message" => "Tài khoản đã đăng nhập trên thiết bị khác." }
+          else
+            { "ok" => true, "user" => rec, "lvMatrix" => sheet_matrix }
+          end
+        when "listAccounts"
+          { "ok" => true, "accounts" => sheet_accounts.values, "lvMatrix" => sheet_matrix }
+        end
+      else
+        case payload["action"]
+        when "upsertAccount"
+          ad = payload["accountData"]
+          sheet_accounts[ad["account"]] = ad
+          { "ok" => true, "action" => "updated", "message" => "Đã lưu lên Google Sheet." }
+        when "deleteAccount"
+          sheet_accounts.delete(payload["account"])
+          { "ok" => true, "deleted" => true, "message" => "Đã xóa tài khoản." }
+        when "saveMatrix"
+          sheet_matrix = payload["lvMatrix"]
+          { "ok" => true, "lvMatrix" => sheet_matrix, "message" => "Đã lưu MaTran_PhanQuyen." }
+        end
+      end
+    end
+
+    begin
+      # Test ping
+      ping = NB_TuBep_Pro.auth_ping_sheet
+      assert ping["ok"]
+      assert_equal "v174", ping["version"]
+
+      # Test trial mode (LV1)
+      tr = NB_TuBep_Pro.auth_enter_trial
+      assert tr["ok"]
+      assert NB_TuBep_Pro.feature_allowed?("cad_draw")
+      refute NB_TuBep_Pro.feature_allowed?("export_files")
+      refute NB_TuBep_Pro.feature_allowed?("quote_module")
+
+      # Test wrong password & locked account
+      bad = NB_TuBep_Pro.auth_login("0912345678", "wrong")
+      refute bad["ok"]
+      assert_equal "invalid", bad["reason"]
+
+      lck = NB_TuBep_Pro.auth_login("0900000111", "lock123")
+      refute lck["ok"]
+      assert_equal "locked", lck["reason"]
+
+      # Test expired account downgrades to LV1
+      exp = NB_TuBep_Pro.auth_login("0988777666", "exp123")
+      refute exp["ok"]
+      assert_equal "expired", exp["reason"]
+      assert NB_TuBep_Pro.feature_allowed?("cad_draw")
+      refute NB_TuBep_Pro.feature_allowed?("export_files")
+
+      # Test valid LV2 login (with +84 phone formatting!)
+      ok2 = NB_TuBep_Pro.auth_login("+84 912 345 678", "pass123")
+      assert ok2["ok"]
+      assert NB_TuBep_Pro.feature_allowed?("cad_draw")
+      assert NB_TuBep_Pro.feature_allowed?("export_files")
+      refute NB_TuBep_Pro.feature_allowed?("quote_module")
+      refute NB_TuBep_Pro.feature_allowed?("ai_assistant")
+
+      # Non-admin cannot call admin APIs
+      forb = NB_TuBep_Pro.auth_admin_list_accounts
+      refute forb["ok"]
+      assert_equal "forbidden", forb["reason"]
+
+      # Single-device kick detection via checkSession
+      active_sessions["0912345678"] = "another_device_token"
+      kick_res = NB_TuBep_Pro.auth_verify_session
+      refute kick_res["ok"]
+      assert_equal "kicked", kick_res["reason"]
+      assert_nil NB_TuBep_Pro.auth_current_session, "Kicked session must be cleared"
+
+      # Admin login + 2-way Sheet CRUD (upsert account, save matrix, delete account)
+      adm = NB_TuBep_Pro.auth_login("0900000000", "admin_test_pwd")
+      assert adm["ok"]
+      assert NB_TuBep_Pro.feature_allowed?("ai_assistant")
+      assert NB_TuBep_Pro.feature_allowed?("quote_module")
+
+      lst = NB_TuBep_Pro.auth_admin_list_accounts
+      assert lst["ok"]
+      assert_equal 4, lst["accounts"].size
+
+      ups = NB_TuBep_Pro.auth_admin_upsert_account({
+        "account" => "+84 977 111 222", "password" => "newpwd", "displayName" => "Khach Moi LV3",
+        "tier" => "lv3", "status" => "Active", "expiresAt" => "2027-12-31", "note" => "SketchUp V48"
+      })
+      assert ups["ok"]
+      assert sheet_accounts.key?("0977111222")
+      assert_equal "LV3", sheet_accounts["0977111222"]["plan"]
+
+      # Update MaTran_PhanQuyen so LV2 gets quote_module, then verify LV2 user gets it!
+      new_mat = sheet_matrix.merge("lv2" => sheet_matrix["lv2"].merge("quote_module" => true))
+      ms = NB_TuBep_Pro.auth_admin_save_matrix(new_mat)
+      assert ms["ok"]
+
+      del = NB_TuBep_Pro.auth_admin_delete_account("0977111222")
+      assert del["ok"]
+      refute sheet_accounts.key?("0977111222")
+
+      # Re-login as LV2 and confirm updated MaTran_PhanQuyen took effect
+      ok2b = NB_TuBep_Pro.auth_login("0912345678", "pass123")
+      assert ok2b["ok"]
+      assert NB_TuBep_Pro.feature_allowed?("quote_module"), "Updated MaTran_PhanQuyen on Sheet must immediately unlock quote_module for LV2"
+
+      NB_TuBep_Pro.auth_logout
+      assert_nil NB_TuBep_Pro.auth_current_session
+    ensure
+      NB_TuBep_Pro.auth_http_transport = nil
+      NB_TuBep_Pro.auth_clear_session!
+    end
   end
 end
