@@ -483,71 +483,48 @@ module NB_TuBep_Pro
           end
         end
       end
+      if pnl == "top"
+        xoff = [h["x_off"].to_f, 35.0].max
+        [x_left_inner + xoff, x_right_inner - xoff].uniq.each do |hx|
+          next if hx < x_left_inner || hx > x_right_inner
+          fh = ents.add_face(ents.add_circle([hx.mm, hy.mm, hz.mm], [0, 0, 1], rad.mm, 8))
+          if fh
+            fh.reverse! if fh.normal.z < 0
+            fh.pushpull(dep.mm)
+          end
+        end
+      end
     end
     paint_ents(ents, mat_cnc) if mat_cnc
     grp
   end
 
-  # ---------------- 5. DUNG 3D PHU KIEN CHUYEN BIET + PHU KIEN TUY CHINH + LO DINH VI CNC ----------------
+  # ---------------- 5. V50.2: BO PHU KIEN 3D -> CHI DINH VI LO CNC THEO THONG SO NGUOI DUNG TU SETUP ----------------
   def add_accessory_v50_3d(parent_ents, tags, mats, cfg, rong, sauthung, y0_thung, cao_chan, z_top, day_van, pk_loai, pk_dong, pull_mm, show_cnc)
-    tag_pk  = tags["07_Phu_Kien_3D"]
-    tag_cnc = tags["06_Ban_Le_CNC"]
-    mat_pk  = (pk_dong == 1) ? mats[:pk_inox] : mats[:pk_nhom]
+    tag_cnc   = tags["06_Ban_Le_CNC"]
     custom_hw = resolve_custom_hw_for_cabinet(cfg)
+    z_in0     = cao_chan + day_van
 
-    pk_w = [rong - 2.0 * day_van - 30.0, 80.0].max
-    pk_d = [sauthung - 75.0 - day_van, 180.0].max
-    z_in0 = cao_chan + day_van
-    h_in  = [z_top - day_van - z_in0, 150.0].max
-    pull_p = [7, 8, 9].include?(pk_loai) ? 0.0 : pull_mm
-
-    if pk_loai == 99 && custom_hw
-      # Phu kien TUY CHINH do nguoi dung tao moi!
-      tiers = [[custom_hw["tiers"].to_i, 1].max, 6].min
-      pk_d_c = [[custom_hw["depth"].to_f, pk_d].min, 160.0].max
-      each_h = [[(h_in - 40.0) / tiers.to_f * 0.45, 160.0].min, 75.0].max
-      tiers.times do |ti|
-        zt = z_in0 + 25.0 + ti * ((h_in - 50.0) / tiers.to_f)
-        add_basket(parent_ents, "PK_Custom_T#{ti + 1}", tag_pk, mat_pk, day_van + 15.0, y0_thung + 22.0 - pull_p, zt, pk_w, pk_d_c, each_h)
-      end
-      if show_cnc && custom_hw["holes"].is_a?(Array) && !custom_hw["holes"].empty?
-        add_cnc_mounting_holes_3d(parent_ents, "Lo_CNC_PK_Custom", tag_cnc, mats[:cup_cnc], day_van, rong - day_van, y0_thung, z_in0, custom_hw["holes"])
-      end
+    # V50.2: Khong dung hinh khoi ro/khay phu kien 3D — CHI khoan dinh vi lo CNC O5mm tren hoi/day theo cau hinh tu setup!
+    if custom_hw && custom_hw["holes"].is_a?(Array) && !custom_hw["holes"].empty?
+      add_cnc_mounting_holes_3d(parent_ents, "Lo_CNC_PK_Custom", tag_cnc, mats[:cup_cnc], day_van, rong - day_van, y0_thung, z_in0, custom_hw["holes"]) if show_cnc
       return custom_hw
     end
 
-    # Cac loai phu kien tieu chuan (1..13) kem lo dinh vi CNC tuong ung
+    return nil unless show_cnc
+
     case pk_loai
     when 3, 12, 13
-      # Gia dao thot / Gia vi chai lo / Ke duoi chau (2 tang nan inox + ray dan huong)
-      add_basket(parent_ents, "PK_GiaVi_Duoi", tag_pk, mat_pk, day_van + 15.0, y0_thung + 22.0 - pull_p, z_in0 + 28.0, pk_w, pk_d, 175.0)
-      add_basket(parent_ents, "PK_GiaVi_Tren", tag_pk, mat_pk, day_van + 15.0, y0_thung + 22.0 - pull_p, z_in0 + [h_in * 0.50, 290.0].min, pk_w, pk_d, 120.0)
-      add_cnc_mounting_holes_3d(parent_ents, "Lo_CNC_PK_GiaVi", tag_cnc, mats[:cup_cnc], day_van, rong - day_van, y0_thung, z_in0, CNC_HOLE_PRESETS["pk_gia_dao_thot"]["holes"]) if show_cnc
+      add_cnc_mounting_holes_3d(parent_ents, "Lo_CNC_PK_GiaVi", tag_cnc, mats[:cup_cnc], day_van, rong - day_van, y0_thung, z_in0, CNC_HOLE_PRESETS["pk_gia_dao_thot"]["holes"])
     when 4, 5
-      # Thung gao / Thung rac am tu + lo vit ray day
-      add_basket(parent_ents, (pk_loai == 4 ? "PK_ThungGao" : "PK_ThungRac"), tag_pk, mat_pk, day_van + 15.0, y0_thung + 22.0 - pull_p, z_in0 + 24.0, pk_w, pk_d, [h_in * 0.65, 420.0].min)
-      add_cnc_mounting_holes_3d(parent_ents, "Lo_CNC_PK_Day", tag_cnc, mats[:cup_cnc], day_van, rong - day_van, y0_thung, z_in0, CNC_HOLE_PRESETS["pk_thung_rac_day"]["holes"]) if show_cnc
+      add_cnc_mounting_holes_3d(parent_ents, "Lo_CNC_PK_Day", tag_cnc, mats[:cup_cnc], day_van, rong - day_van, y0_thung, z_in0, CNC_HOLE_PRESETS["pk_thung_rac_day"]["holes"])
     when 7, 8, 9
-      # Gia bat co dinh / nang ha / gia vi tu tren + lo bat hop tro luc tren 2 hoi
-      add_basket(parent_ents, "PK_GiaBat_T1", tag_pk, mat_pk, day_van + 15.0, y0_thung + 25.0, z_in0 + 40.0, pk_w, pk_d, 145.0)
-      add_basket(parent_ents, "PK_GiaBat_T2", tag_pk, mat_pk, day_van + 15.0, y0_thung + 25.0, z_in0 + h_in * 0.50, pk_w, pk_d, 145.0)
-      add_cnc_mounting_holes_3d(parent_ents, "Lo_CNC_PK_GiaBat", tag_cnc, mats[:cup_cnc], day_van, rong - day_van, y0_thung, z_in0, CNC_HOLE_PRESETS["pk_gia_bat_nang_ha"]["holes"]) if show_cnc
+      add_cnc_mounting_holes_3d(parent_ents, "Lo_CNC_PK_GiaBat", tag_cnc, mats[:cup_cnc], day_van, rong - day_van, y0_thung, z_in0, CNC_HOLE_PRESETS["pk_gia_bat_nang_ha"]["holes"])
     when 10
-      # Tu kho 6 tang
-      6.times do |ti|
-        zt = z_in0 + 35.0 + ti * ((h_in - 80.0) / 6.0)
-        add_basket(parent_ents, "PK_TuKho_T#{ti + 1}", tag_pk, mat_pk, day_van + 15.0, y0_thung + 25.0 - pull_p * 0.5, zt, pk_w, pk_d, 110.0)
-      end
+      # Tu kho 6 tang: dinh vi lo bat ray day & ray dan huong tren
+      add_cnc_mounting_holes_3d(parent_ents, "Lo_CNC_PK_TuKho", tag_cnc, mats[:cup_cnc], day_van, rong - day_van, y0_thung, z_in0, CNC_HOLE_PRESETS["pk_thung_rac_day"]["holes"])
     else
-      # Gia xoong noi 2 tang (1) / 3 tang (2) / Goc lien hoan (6)
-      add_basket(parent_ents, "PK_Tang1", tag_pk, mat_pk, day_van + 15.0, y0_thung + 25.0 - pull_p, z_in0 + 30.0, pk_w, pk_d, 165.0)
-      if [1, 2, 6].include?(pk_loai)
-        add_basket(parent_ents, "PK_Tang2", tag_pk, mat_pk, day_van + 15.0, y0_thung + 25.0 - pull_p, z_in0 + h_in * 0.48, pk_w, pk_d, 160.0)
-      end
-      if pk_loai == 2
-        add_basket(parent_ents, "PK_Tang3", tag_pk, mat_pk, day_van + 15.0, y0_thung + 25.0 - pull_p, z_in0 + h_in * 0.78, pk_w, pk_d, 85.0)
-      end
-      add_cnc_mounting_holes_3d(parent_ents, "Lo_CNC_PK_XoongNoi", tag_cnc, mats[:cup_cnc], day_van, rong - day_van, y0_thung, z_in0, CNC_HOLE_PRESETS["pk_gia_xoong_noi"]["holes"]) if show_cnc
+      add_cnc_mounting_holes_3d(parent_ents, "Lo_CNC_PK_XoongNoi", tag_cnc, mats[:cup_cnc], day_van, rong - day_van, y0_thung, z_in0, CNC_HOLE_PRESETS["pk_gia_xoong_noi"]["holes"])
     end
     nil
   end
@@ -575,13 +552,13 @@ module NB_TuBep_Pro
       end
     elsif spec[:has_pk]
       z_in0 = spec[:cao_chan].to_f + spec[:day_van].to_f
-      pk_holes = if spec[:pk_loai].to_i == 99 && custom_hw
-                   custom_hw["holes"] || []
+      pk_holes = if custom_hw && custom_hw["holes"].is_a?(Array) && !custom_hw["holes"].empty?
+                   custom_hw["holes"]
                  else
                    key = case spec[:pk_loai].to_i
                          when 3, 12, 13 then "pk_gia_dao_thot"
                          when 7, 8, 9   then "pk_gia_bat_nang_ha"
-                         when 4, 5      then "pk_thung_rac_day"
+                         when 4, 5, 10  then "pk_thung_rac_day"
                          else                "pk_gia_xoong_noi"
                          end
                    CNC_HOLE_PRESETS[key]["holes"]

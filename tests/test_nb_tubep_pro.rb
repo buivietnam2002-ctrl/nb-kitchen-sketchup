@@ -938,7 +938,7 @@ class TestNBTuBepPro < Minitest::Test
     w1_spec = specs.find { |sp| sp[:name] == "W1_Blum_HF" }
     assert_equal %w[Canh_BlumHF_Duoi Canh_BlumHF_Tren], w1_spec[:geom_local][:doors].map { |d| d[:name] }.sort, "Blum HF must detect only its 2 real doors, never hardware boxes"
     payload = NB_TuBep_Pro.drawing_studio_payload({ "scope" => "all" })
-    assert_equal "50.1", payload[:version]
+    assert_equal "50.2", payload[:version]
     assert_equal 5, payload[:all_count]
     refute_empty payload[:preview_svg]
 
@@ -987,8 +987,8 @@ class TestNBTuBepPro < Minitest::Test
     assert_includes csv, "CK53"
     assert_includes csv, "Piston thủy lực cánh lật"
 
-    # 6. Verify V50.1 version & default GitHub Auto-Updater config
-    assert_equal "50.1", NB_TuBep_Pro::VERSION
+    # 6. Verify V50.2 version & default GitHub Auto-Updater config
+    assert_equal "50.2", NB_TuBep_Pro::VERSION
     assert_equal "buivietnam2002-ctrl/nb-kitchen-sketchup", NB_TuBep_Pro.updater_config["repo"]
   end
 
@@ -1349,8 +1349,8 @@ class TestNBTuBepPro < Minitest::Test
         "n14_pk_loai" => 99, "n35_pk_custom_id" => chw["id"], "n36_pk_custom_json" => JSON.generate(chw), "n08_bl_hien" => 1
       ))
       pk_names = c_pk.definition.entities.grep(Sketchup::Group).map(&:name)
-      assert_includes pk_names, "PK_Custom_T1"
-      assert_includes pk_names, "PK_Custom_T2"
+      refute_includes pk_names, "PK_Custom_T1", "V50.2 must NOT build 3D accessory wire baskets"
+      refute_includes pk_names, "PK_Custom_T2", "V50.2 must NOT build 3D accessory wire baskets"
       assert_includes pk_names, "Lo_CNC_PK_Custom", "Custom accessory must drill 3D CNC mounting holes"
       sp_pk = NB_TuBep_Pro.extract_cabinet_spec(c_pk, 1)
       assert sp_pk[:bom][:hardware].any? { |h| h[:item].include?("Giá Dao Thớt Garis GD02.35") }
@@ -1559,5 +1559,110 @@ class TestNBTuBepPro < Minitest::Test
     ensure
       model.set_attribute(NB_TuBep_Pro::DICT_PLAN, "plan_json", "")
     end
+  end
+
+  # ---------------- V50.2 REGRESSION SUITE: LEG SETBACK/WALL CLEARANCE, CLADDING HEIGHT, NO 3D ACCESSORIES + USER-SETUP CNC, CREAM GLASS ----------------
+  def test_v50_2_leg_setback_cladding_height_no_3d_pk_and_cream_glass
+    model = Sketchup.active_model
+
+    # 1. Default glass color MUST be Cream (#EFECE4), NEVER Red (#AF1C1C)!
+    assert_equal "#EFECE4", NB_TuBep_Pro::DEFAULTS["c04_mau_kinh_canh"]
+    assert_equal "#EFECE4", NB_TuBep_Pro::DEFAULTS["c05_mau_kinh_phao"]
+    assert_equal "#EFECE4", NB_TuBep_Pro::DEFAULTS["t10_op_mau_kinh"]
+    assert_equal "#EFECE4", NB_TuBep_Pro::EXTRA_DEFAULTS["e17_mau_kinh"]
+
+    inst_glass, _ = build_cab("a01_ten_module" => "CanhKinh_Kem_V50_2", "n01_loai_canh" => 4)
+    glass_mat = model.materials["NB_Kinh_EFECE4"]
+    refute_nil glass_mat, "Default glass door must create Cream material NB_Kinh_EFECE4"
+    rgb = glass_mat.color.is_a?(Array) ? glass_mat.color[0, 3] : [glass_mat.color.red, glass_mat.color.green, glass_mat.color.blue]
+    assert_equal [239, 236, 228], rgb
+
+    panel_html = File.read(File.expand_path("../nb_tu_bep_pro/panel.html", __dir__), encoding: "UTF-8")
+    extra_html = File.read(File.expand_path("../nb_tu_bep_pro/extra_studio.html", __dir__), encoding: "UTF-8")
+    assert_includes panel_html, 'id="c04_mau_kinh_canh" class="color-pick" type="color" value="#EFECE4"'
+    assert_includes panel_html, 'id="c05_mau_kinh_phao" class="color-pick" type="color" value="#EFECE4"'
+    assert_includes panel_html, 'id="t10_op_mau_kinh" class="color-pick" type="color" value="#EFECE4"'
+    assert_includes extra_html, 'id="e17_mau_kinh" class="color-pick" type="color" value="#EFECE4"'
+
+    # 2. Customizable plastic leg setback (m12_chan_lui_truoc) & rear wall clearance (m13_chan_cach_tuong)
+    # 2a. Legacy default behavior (m12 = 0 -> Auto behind plinth + 8mm, m13 = 32 -> saupb - 84)
+    inst_leg_def, _ = build_cab("lenx" => 800.0, "leny" => 600.0, "lenz" => 840.0, "n01_loai_canh" => 1, "m01_cao_chan" => 100.0, "q02_lui_pchan" => 50.0, "q03_day_pchan" => 18.0)
+    y0_def = 20.0 # Wood door 18mm + 2mm gap
+    leg_ft_def = find_part(inst_leg_def, "Chan_Truoc_Trai")
+    leg_st_def = find_part(inst_leg_def, "Chan_Sau_Trai")
+    refute_nil leg_ft_def
+    refute_nil leg_st_def
+    assert_in_delta y0_def + 50.0 + 18.0 + 8.0, leg_ft_def.bounds.min.y.to_mm, 1.0, "Default front leg must sit behind plinth + 8mm"
+    assert_in_delta 600.0 - 84.0, leg_st_def.bounds.min.y.to_mm, 1.0, "Default rear leg must match legacy saupb - 84mm (32mm wall clearance)"
+
+    # 2b. Custom setback 120mm from front carcass edge & 80mm from back wall!
+    inst_leg_cus, _ = build_cab(
+      "a01_ten_module" => "Chan_TuyChinh_V50_2", "lenx" => 800.0, "leny" => 600.0, "lenz" => 840.0,
+      "n01_loai_canh" => 1, "m01_cao_chan" => 100.0,
+      "m12_chan_lui_truoc" => 120.0, "m13_chan_cach_tuong" => 80.0
+    )
+    leg_ft_cus = find_part(inst_leg_cus, "Chan_Truoc_Trai")
+    leg_st_cus = find_part(inst_leg_cus, "Chan_Sau_Trai")
+    refute_nil leg_ft_cus
+    refute_nil leg_st_cus
+    assert_in_delta y0_def + 120.0, leg_ft_cus.bounds.min.y.to_mm, 1.0, "Custom front leg must be recessed 120mm behind front carcass edge"
+    assert_in_delta 600.0 - 52.0 - 80.0, leg_st_cus.bounds.min.y.to_mm, 1.0, "Custom rear leg Y_min must be saupb - 52 - 80"
+    assert_in_delta 600.0 - 80.0, leg_st_cus.bounds.max.y.to_mm, 1.0, "Custom rear leg back face must be exactly 80mm from rear wall"
+    sp_leg = NB_TuBep_Pro.extract_cabinet_spec(inst_leg_cus, 1)
+    leg_bom = sp_leg[:bom][:hardware].find { |h| h[:item].include?("Chân nhựa") }
+    refute_nil leg_bom
+    assert_includes leg_bom[:note], "Thu trước 120"
+    assert_includes leg_bom[:note], "Cách tường 80"
+
+    # 3. Customizable integrated cladding height (t13_op_cao) — standard cabinet AND special module
+    inst_op_auto, _ = build_cab("lenz" => 840.0, "t01_op_hoi" => 1, "t03_op_loai" => 4, "t04_op_phu_chan" => 1, "t13_op_cao" => 0.0)
+    op_l_auto = find_part(inst_op_auto, "Op_Hoi_Trai")
+    refute_nil op_l_auto
+    assert_in_delta 840.0, (op_l_auto.bounds.max.z - op_l_auto.bounds.min.z).to_mm, 1.0, "t13_op_cao=0 must auto-fit full cabinet height"
+
+    inst_op_cus, _ = build_cab("lenz" => 840.0, "t01_op_hoi" => 3, "t03_op_loai" => 4, "t04_op_phu_chan" => 1, "t13_op_cao" => 920.0)
+    op_l_cus = find_part(inst_op_cus, "Op_Hoi_Trai")
+    op_r_cus = find_part(inst_op_cus, "Op_Hoi_Phai")
+    refute_nil op_l_cus
+    refute_nil op_r_cus
+    assert_in_delta 920.0, (op_l_cus.bounds.max.z - op_l_cus.bounds.min.z).to_mm, 1.0, "Op_Hoi_Trai must use custom height 920mm"
+    assert_in_delta 920.0, (op_r_cus.bounds.max.z - op_r_cus.bounds.min.z).to_mm, 1.0, "Op_Hoi_Phai must use custom height 920mm"
+    sp_op = NB_TuBep_Pro.extract_cabinet_spec(inst_op_cus, 1)
+    op_bom = sp_op[:bom][:moldings].find { |m| m[:part].include?("Ốp hồi ngoài") }
+    refute_nil op_bom
+    assert_in_delta 920.0, op_bom[:h], 0.5, "BOM must report custom cladding height 920mm"
+
+    inst_wine_op, _ = build_cab("a02_he_tu" => 3, "u01_loai_mod" => 5, "lenx" => 800.0, "leny" => 400.0, "lenz" => 2100.0, "t01_op_hoi" => 1, "t03_op_loai" => 4, "t04_op_phu_chan" => 1, "t13_op_cao" => 1850.0)
+    wine_op_l = find_part(inst_wine_op, "Op_Hoi_Trai")
+    refute_nil wine_op_l
+    assert_in_delta 1850.0, (wine_op_l.bounds.max.z - wine_op_l.bounds.min.z).to_mm, 1.0, "Special module cladding must honor t13_op_cao=1850mm"
+
+    # 4. Zero 3D accessory wire baskets — replaced with user-setup specs (n37_pk_ten, n38_pk_kt) + CNC mounting holes!
+    [
+      { "a01_ten_module" => "PK_XoongNoi_Setup", "a02_he_tu" => 1, "lenx" => 800.0, "n06_kieu_mo" => 7, "n14_pk_loai" => 1,  "n08_bl_hien" => 1, "n37_pk_ten" => "Giá xoong nồi Garis 800 tự đặt", "n38_pk_kt" => "764×475×180" },
+      { "a01_ten_module" => "PK_GiaVi_Setup",    "a02_he_tu" => 1, "lenx" => 350.0, "n06_kieu_mo" => 7, "n14_pk_loai" => 3,  "n08_bl_hien" => 1, "n37_pk_ten" => "Giá dao thớt 350",               "n38_pk_kt" => "314×475×480" },
+      { "a01_ten_module" => "PK_GiaBat_Setup",   "a02_he_tu" => 2, "lenx" => 800.0, "leny" => 350.0, "lenz" => 700.0, "n06_kieu_mo" => 10, "n14_pk_loai" => 8, "n08_bl_hien" => 1, "n37_pk_ten" => "Giá bát nâng hạ 800", "n38_pk_kt" => "764×280×560" },
+      { "a01_ten_module" => "PK_TuKho_Setup",    "a02_he_tu" => 3, "lenx" => 600.0, "leny" => 600.0, "lenz" => 2100.0, "n06_kieu_mo" => 6, "n14_pk_loai" => 10, "n08_bl_hien" => 1, "n37_pk_ten" => "Tủ kho 6 tầng Eurogold", "n38_pk_kt" => "564×500×1850" }
+    ].each do |ov|
+      inst_p, _ = build_cab(ov)
+      g_names = inst_p.definition.entities.grep(Sketchup::Group).map(&:name)
+      refute g_names.any? { |n| n =~ /^PK_|MagicCorner|LeMans/i }, "#{ov['a01_ten_module']} must NOT build any 3D wire-basket accessories (got #{g_names})"
+      assert g_names.any? { |n| n.start_with?("Lo_CNC_PK_") }, "#{ov['a01_ten_module']} must drill CNC mounting holes Lo_CNC_PK_*"
+      sp_p = NB_TuBep_Pro.extract_cabinet_spec(inst_p, 1)
+      hw_hit = sp_p[:bom][:hardware].find { |h| h[:item].include?(ov["n37_pk_ten"]) }
+      refute_nil hw_hit, "BOM must include user-setup hardware name '#{ov['n37_pk_ten']}'"
+      assert_includes hw_hit[:note], ov["n38_pk_kt"], "BOM note must include user-setup dimensions '#{ov['n38_pk_kt']}'"
+    end
+
+    # Corner MagicCorner (u21_goc_canh_pk = 3) & LeMans (u21_goc_canh_pk = 4): zero 3D baskets, CNC holes drilled!
+    inst_mc, _ = build_cab("u01_loai_mod" => 2, "u02_goc_kieu" => 3, "lenx" => 1050.0, "leny" => 600.0, "lenz" => 840.0, "u21_goc_canh_pk" => 3, "n08_bl_hien" => 1)
+    mc_names = inst_mc.definition.entities.grep(Sketchup::Group).map(&:name)
+    refute mc_names.any? { |n| n =~ /MagicCorner|Ro_Truoc|Ro_Sau/i }, "Blind corner MagicCorner must NOT draw 3D wire baskets"
+    assert_includes mc_names, "Lo_CNC_PK_GocLienHoan", "Blind corner MagicCorner must drill CNC floor holes"
+
+    inst_lm, _ = build_cab("u01_loai_mod" => 2, "u02_goc_kieu" => 3, "lenx" => 1050.0, "leny" => 600.0, "lenz" => 840.0, "u21_goc_canh_pk" => 4, "n08_bl_hien" => 1)
+    lm_names = inst_lm.definition.entities.grep(Sketchup::Group).map(&:name)
+    refute lm_names.any? { |n| n =~ /LeMans_3D|Khay_LeMans/i }, "Blind corner LeMans must NOT draw 3D trays"
+    assert_includes lm_names, "Lo_CNC_PK_LeMans", "Blind corner LeMans must drill CNC floor/top pivot holes"
   end
 end

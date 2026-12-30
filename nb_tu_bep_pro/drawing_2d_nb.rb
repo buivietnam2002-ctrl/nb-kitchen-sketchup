@@ -1211,7 +1211,9 @@ module NB_TuBep_Pro
     op_hoi = cfg["t01_op_hoi"].to_i
     if op_hoi > 0
       op_mat = { 1 => "Ốp kính #{fmt_mm(cfg['t06_op_day_kinh'])}mm", 2 => "Ốp khung nhôm 53", 3 => "Ốp khung nhôm 20×20", 4 => "Ốp ván gỗ đồng màu" }[cfg["t03_op_loai"].to_i] || "Ốp hồi"
-      moldings << { part: "Ốp hồi ngoài", w: s[:saupb], h: s[:cao], qty: (op_hoi == 3 ? 2 : 1), mat: op_mat }
+      op_z0  = (cfg["t04_op_phu_chan"].to_i == 1) ? 0.0 : s[:cao_chan]
+      h_op_b = (cfg["t13_op_cao"].to_f >= 30.0) ? cfg["t13_op_cao"].to_f : [s[:cao] - op_z0, 30.0].max
+      moldings << { part: "Ốp hồi ngoài", w: s[:saupb], h: h_op_b, qty: (op_hoi == 3 ? 2 : 1), mat: op_mat }
     end
 
     bl_per_door = (s[:h_canh] < 900.0) ? 2 : (s[:h_canh] < 1500.0 ? 3 : 4)
@@ -1221,15 +1223,15 @@ module NB_TuBep_Pro
     end
     if s[:is_piston2]
       bl_top = (s[:w_don] >= 900.0) ? 3 : 2
-      hardware << { item: "Piston thủy lực cánh lật (2 tầng độc lập)", qty: 4, unit: "Chiếc", note: "2 cặp trên/dưới" }
+      hardware << { item: "Piston thủy lực cánh lật (2 tầng độc lập)", qty: 4, unit: "Chiếc", note: "2 cặp trên/dưới • Định vị lỗ CNC" }
       hardware << { item: "Bản lề bật nóc/đợt (Lật đôi 2T)", qty: bl_top * 2, unit: "Chiếc", note: "#{bl_top}/tầng" }
     elsif s[:is_hf]
       bl_top = (s[:w_don] >= 900.0) ? 3 : 2
-      hardware << { item: "Bộ tay nâng Blum Aventos HF (Gập đôi)", qty: 1, unit: "Bộ", note: "Kèm 2 bản lề giữa" }
+      hardware << { item: "Bộ tay nâng Blum Aventos HF (Gập đôi)", qty: 1, unit: "Bộ", note: "Kèm 2 bản lề giữa • Định vị lỗ CNC" }
       hardware << { item: "Bản lề bật nóc Blum HF", qty: bl_top, unit: "Chiếc", note: "Đế bắt nóc 37/32mm" }
     elsif s[:has_lift]
       bl_top = (s[:w_don] >= 900.0) ? 3 : 2
-      hardware << { item: "Bộ tay nâng #{TAY_NANG_LABELS[s[:tn_type]] || 'Blum'} (Lật đơn)", qty: 1, unit: "Bộ", note: "2 bên trái/phải" }
+      hardware << { item: "Bộ tay nâng #{TAY_NANG_LABELS[s[:tn_type]] || 'Blum'} (Lật đơn)", qty: 1, unit: "Bộ", note: "Định vị lỗ CNC 2 hồi" }
       hardware << { item: "Bản lề bật nóc (Lật đơn)", qty: bl_top, unit: "Chiếc", note: "Đế bắt nóc" } if [2, 5, 6].include?(s[:tn_type])
     end
     if s[:nk_cnt] >= 1 && !s[:has_pk]
@@ -1241,14 +1243,25 @@ module NB_TuBep_Pro
     end
     if s[:has_pk]
       chw_pk = respond_to?(:resolve_custom_hw_for_cabinet) ? resolve_custom_hw_for_cabinet(cfg) : nil
-      if s[:pk_loai] == 99 && chw_pk
-        hardware << { item: "#{chw_pk['brand']} — #{chw_pk['name']} (Tự tạo)", qty: 1, unit: "Bộ", note: "#{chw_pk['tiers']} tầng • #{(chw_pk['holes'] || []).size} lỗ CNC" }
+      ten_u  = cfg["n37_pk_ten"].to_s.strip
+      kt_u   = cfg["n38_pk_kt"].to_s.strip
+      if !ten_u.empty?
+        n_holes = (chw_pk && chw_pk["holes"].is_a?(Array)) ? chw_pk["holes"].size : 0
+        note_u  = [kt_u.empty? ? nil : "KT #{kt_u}", (n_holes > 0 ? "#{n_holes} lỗ CNC" : "Định vị lỗ CNC")].compact.join(" • ")
+        hardware << { item: "#{PK_HANG_LABELS[s[:pk_hang]] || 'Tự chọn'} — #{ten_u}", qty: 1, unit: "Bộ", note: note_u }
+      elsif chw_pk
+        hardware << { item: "#{chw_pk['brand']} — #{chw_pk['name']} (Tự thiết lập)", qty: 1, unit: "Bộ", note: "#{chw_pk['tiers']} tầng • #{(chw_pk['holes'] || []).size} lỗ CNC" }
       else
-        hardware << { item: "#{PK_HANG_LABELS[s[:pk_hang]] || 'Eurogold'} — #{PK_LOAI_LABELS[s[:pk_loai]] || 'Phụ kiện khoang'}", qty: 1, unit: "Bộ", note: (cfg["n15_pk_dong"].to_i == 1 ? "Inox 304" : "Hộp nhôm") }
+        hardware << { item: "#{PK_HANG_LABELS[s[:pk_hang]] || 'Eurogold'} — #{PK_LOAI_LABELS[s[:pk_loai]] || 'Phụ kiện khoang'}", qty: 1, unit: "Bộ", note: (kt_u.empty? ? "Định vị lỗ CNC" : "KT #{kt_u} • CNC") }
       end
     end
     if s[:legs].any?
-      hardware << { item: "Chân nhựa tăng chỉnh H=#{fmt_mm(s[:cao_chan])}mm", qty: s[:legs].size, unit: "Chiếc", note: "4 lỗ vít Ø3mm/chân" }
+      l_in  = cfg["m12_chan_lui_truoc"].to_f
+      l_bk  = cfg["m13_chan_cach_tuong"].to_f
+      l_note = "4 lỗ vít Ø3mm/chân"
+      l_note += " • Thu trước #{fmt_mm(l_in)}" if l_in > 0.1
+      l_note += " • Cách tường #{fmt_mm(l_bk)}" if l_bk >= 0.0
+      hardware << { item: "Chân nhựa tăng chỉnh H=#{fmt_mm(s[:cao_chan])}mm", qty: s[:legs].size, unit: "Chiếc", note: l_note }
     end
     if s[:he_tu] == 2 && cfg["u30_treo_kieu"].to_i > 0
       hardware << { item: (cfg["u30_treo_kieu"].to_i == 1 ? "Bas treo tủ âm 3D + Thanh ray" : "Ke treo / Bắt nở tường"), qty: 2, unit: "Chiếc", note: "Trái & Phải" }

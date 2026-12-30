@@ -21,7 +21,7 @@ require 'json'
 module NB_TuBep_Pro
   extend self
 
-  VERSION             = "50.1".freeze
+  VERSION             = "50.2".freeze
   DEFAULT_GITHUB_REPO = "buivietnam2002-ctrl/nb-kitchen-sketchup".freeze
   PREF_SEC            = "NB_TuBep_Pro_Updater".freeze
   DICT       = "nb_tu_bep_v46".freeze
@@ -70,6 +70,8 @@ module NB_TuBep_Pro
     "m09_huong_xa_day" => 2,
     "m10_cao_xa_day"   => 74.0,
     "m11_lo_lien_ket"  => 1,
+    "m12_chan_lui_truoc"  => 0.0,
+    "m13_chan_cach_tuong" => 32.0,
     "n01_loai_canh"    => 4,
     "n02_tay_nam"      => 3,
     "n03_chieu_tay"    => 0,
@@ -102,8 +104,8 @@ module NB_TuBep_Pro
     "c01_mau_nhom_khung"    => "#232528",
     "c02_mau_nhom_tay"      => "#3E4248",
     "c03_mau_nhom_phao"     => "#232528",
-    "c04_mau_kinh_canh"     => "#AF1C1C",
-    "c05_mau_kinh_phao"     => "#AF1C1C",
+    "c04_mau_kinh_canh"     => "#EFECE4",
+    "c05_mau_kinh_phao"     => "#EFECE4",
     "c06_mau_go_canh"       => "#D7C3AA",
     "c07_tay_dong_mau"      => 1,
     "c08_phao_dong_mau"     => 1,
@@ -149,9 +151,10 @@ module NB_TuBep_Pro
     "t07_op_vat_kinh"   => 2.0,
     "t08_op_vien_53"    => 2.0,
     "t09_op_dong_mau"   => 1,
-    "t10_op_mau_kinh"   => "#AF1C1C",
+    "t10_op_mau_kinh"   => "#EFECE4",
     "t11_op_mau_nhom"   => "#232528",
     "t12_op_kieu_kinh"  => 1,
+    "t13_op_cao"        => 0.0,
     "k01_khoet_lo"      => "[]",
     "u01_loai_mod"      => 1,
     "u02_goc_kieu"      => 3,
@@ -198,7 +201,9 @@ module NB_TuBep_Pro
     "n33_nk_dai_ray"    => 0.0,
     "n34_nk_day_thanh"  => 0.0,
     "n35_pk_custom_id"  => "",
-    "n36_pk_custom_json"=> ""
+    "n36_pk_custom_json"=> "",
+    "n37_pk_ten"        => "",
+    "n38_pk_kt"         => ""
   }.freeze
 
   ATTR_KEYS = DEFAULTS.keys.freeze
@@ -208,7 +213,7 @@ module NB_TuBep_Pro
     c04_mau_kinh_canh  c05_mau_kinh_phao c06_mau_go_canh
     w01_hang_go w02_be_mat_go w03_cot_van w04_ma_mau_go w05_bien_dang w07_tay_go
     t10_op_mau_kinh t11_op_mau_nhom k01_khoet_lo
-    n35_pk_custom_id n36_pk_custom_json
+    n35_pk_custom_id n36_pk_custom_json n37_pk_ten n38_pk_kt
   ].freeze
 
   # Thong so cho he ve Phao roi & Tam op roi (Component doc lap, ho tro dong bo Scale S)
@@ -229,7 +234,7 @@ module NB_TuBep_Pro
     "e14_kinh_alpha" => 100.0,
     "e15_mau_chinh"  => "#D7C3AA",
     "e16_mau_nhom"   => "#232528",
-    "e17_mau_kinh"   => "#AF1C1C",
+    "e17_mau_kinh"   => "#EFECE4",
     "e18_ma_mau"     => "PARC 02",
     "e19_vat_kinh"   => 2.0,
     "e20_tru_kinh"   => 3.0
@@ -566,8 +571,8 @@ module NB_TuBep_Pro
                  else 1.0
                  end
                end
-    h_kinh_c = normalize_hex(cfg["c04_mau_kinh_canh"], (kieu_k == 1 ? "#AF1C1C" : "#41555F"))
-    mat_kinh_canh = ensure_hex_mat(model, "NB_Kinh", h_kinh_c, alpha_k, "#AF1C1C")
+    h_kinh_c = normalize_hex(cfg["c04_mau_kinh_canh"], (kieu_k == 1 ? "#EFECE4" : "#41555F"))
+    mat_kinh_canh = ensure_hex_mat(model, "NB_Kinh", h_kinh_c, alpha_k, "#EFECE4")
 
     # Mau kinh cho Phao nhom kinh 19x19 (0: dong bo canh | 1: kinh son kin rieng | 2: kinh trong rieng)
     pmk = cfg["s07_phao_mau_kinh"].to_i
@@ -577,7 +582,7 @@ module NB_TuBep_Pro
                     elsif pmk == 2
                       ensure_hex_mat(model, "NB_KinhPhao", h_kinh_p, 0.45, "#41555F")
                     else
-                      ensure_hex_mat(model, "NB_KinhPhao", h_kinh_p, 1.0, "#AF1C1C")
+                      ensure_hex_mat(model, "NB_KinhPhao", h_kinh_p, 1.0, "#EFECE4")
                     end
 
     lc_cur = cfg["n01_loai_canh"].to_i
@@ -615,7 +620,7 @@ module NB_TuBep_Pro
                     else
                       ok_type = cfg["t12_op_kieu_kinh"].to_i
                       ok_a = (ok_type == 2 ? 0.30 : (ok_type == 3 ? 0.48 : (ok_type == 4 ? 0.78 : 1.0)))
-                      ensure_hex_mat(model, "NB_OpKinh", normalize_hex(cfg["t10_op_mau_kinh"], "#AF1C1C"), ok_a, "#AF1C1C")
+                      ensure_hex_mat(model, "NB_OpKinh", normalize_hex(cfg["t10_op_mau_kinh"], "#EFECE4"), ok_a, "#EFECE4")
                     end
                   end,
       keo:        ensure_mat(model, "NB_Ngan_Keo",        [230, 225, 215], 1.0),
@@ -1026,6 +1031,19 @@ module NB_TuBep_Pro
     [526, 302, 300], [302, 526, 527], [536, 280, 281], [280, 536, 531], [537, 281, 282], [281, 537, 536], [519, 293, 292], [293, 519, 518],
     [538, 282, 283], [282, 538, 537], [524, 298, 297], [298, 524, 525]
   ].freeze
+
+  # Tinh toa do Y chan nhua truoc (ly_f) & sau (ly_b) theo thong so tuy chinh V50.2:
+  # - m12_chan_lui_truoc: 0 = Tu dong sau phao chan (y0_thung + lui_pc + day_pc_eff + 8), >0 = Thu vao tu mep truoc thung (mm).
+  # - m13_chan_cach_tuong: Khoang cach tu mep sau chan nhua (sau 52mm) toi mep sau thung/tuong (mac dinh 32mm -> ly_b = saupb - 84).
+  def compute_leg_y_positions(cfg, y0_thung, saupb, lui_pc, day_pc_eff)
+    lui_in = cfg["m12_chan_lui_truoc"].to_f
+    ly_f   = (lui_in > 0.1) ? (y0_thung + lui_in) : (y0_thung + lui_pc + day_pc_eff + 8.0)
+    ly_f   = [[ly_f, y0_thung + 5.0].max, saupb - 108.0].min
+    cach_t = cfg.key?("m13_chan_cach_tuong") ? [cfg["m13_chan_cach_tuong"].to_f, 0.0].max : 32.0
+    ly_b   = saupb - 52.0 - cach_t
+    ly_b   = [[ly_b, ly_f + 54.0].max, saupb - 52.0].min
+    [ly_f, ly_b]
+  end
 
   # Dung Chan nhua 3D that (86 x 52mm): giu nguyen de duoi 19mm & dau bat vit/tai do hoi 20mm,
   # chi co gian doan ong tru giua theo h_leg! rot_deg = 0 (tai do ben trai X=0), 180 (tai do ben phai X=86).
@@ -4211,7 +4229,15 @@ module NB_TuBep_Pro
         elsif is_kinh
           add_glass_door(ents, "Canh_Goc_LienHoan", tags, mats, :drawer, p_w, x_door_l, y_canh - pull_f, z_canh, w_door, h_canh, 0.0, cfg, [])
         end
-        add_magic_corner_3d(ents, tags["07_Phu_Kien_3D"], mats, huong, day_van, rong, y0_thung, sauthung, z_hoi_0, z_top, x_open0, x_open1, x_blind0, x_blind1, mo_cua, pk_dong)
+        # V50.2: Bo phu kien 3D goc lien hoan -> chi khoan dinh vi lo bat ray day CNC
+        if hien_bl && respond_to?(:add_cnc_mounting_holes_3d)
+          mc_holes = [
+            { "panel" => "bottom", "y" => 60.0,  "z" => 0.0, "d" => 5.0, "depth" => 12.0, "x_off" => 60.0, "note" => "Goc lien hoan T" },
+            { "panel" => "bottom", "y" => 260.0, "z" => 0.0, "d" => 5.0, "depth" => 12.0, "x_off" => 60.0, "note" => "Goc lien hoan G" },
+            { "panel" => "bottom", "y" => 440.0, "z" => 0.0, "d" => 5.0, "depth" => 12.0, "x_off" => 60.0, "note" => "Goc lien hoan S" }
+          ]
+          add_cnc_mounting_holes_3d(ents, "Lo_CNC_PK_GocLienHoan", tags["06_Ban_Le_CNC"], mats[:cup_cnc], day_van, rong - day_van, y0_thung, z_hoi_0, mc_holes)
+        end
       else
         if pk_mode == 1
           door_side = (huong == 1) ? :left : :right
@@ -4234,9 +4260,13 @@ module NB_TuBep_Pro
             add_hinge_plate(ents, "Lo_De_BL_Goc_#{idx+1}", tags["06_Ban_Le_CNC"], mats[:cup_cnc], plate_x, y0_thung + 37.0, z_canh + zh, plate_dir)
           end
         end
-        if pk_mode == 4
-          x_pole = (huong == 1) ? (x_xa_l - 25.0) : (x_xa_r + 25.0)
-          add_lemans_corner_3d(ents, tags["07_Phu_Kien_3D"], mats, huong, day_van, rong, y0_thung, sauthung, z_hoi_0, z_top, x_pole, mo_cua, pk_dong)
+        if pk_mode == 4 && hien_bl && respond_to?(:add_cnc_mounting_holes_3d)
+          # V50.2: Bo phu kien 3D LeMans -> chi khoan dinh vi lo truc xoay CNC
+          lm_holes = [
+            { "panel" => "bottom", "y" => 80.0, "z" => 0.0, "d" => 5.0, "depth" => 12.0, "x_off" => 80.0, "note" => "Truc LeMans Duoi" },
+            { "panel" => "top",    "y" => 80.0, "z" => [z_top - z_hoi_0 - day_van, 100.0].max, "d" => 5.0, "depth" => 12.0, "x_off" => 80.0, "note" => "Truc LeMans Tren" }
+          ]
+          add_cnc_mounting_holes_3d(ents, "Lo_CNC_PK_LeMans", tags["06_Ban_Le_CNC"], mats[:cup_cnc], day_van, rong - day_van, y0_thung, z_hoi_0, lm_holes)
         end
       end
 
@@ -4245,9 +4275,7 @@ module NB_TuBep_Pro
         h_pchan   = (cao_pc_in > 0.5) ? cao_pc_in : cao_chan
         pc_nk19   = is_kinh && (loai_pc == 1 || loai_pc == 4)
         day_pc_e  = pc_nk19 ? 19.0 : day_pc
-        ly_f = y0_thung + lui_pc + day_pc_e + 8.0
-        ly_b = [saupb - 84.0, ly_f + 60.0].max
-        ly_b = saupb - 54.0 if ly_b + 52.0 > saupb
+        ly_f, ly_b = compute_leg_y_positions(cfg, y0_thung, saupb, lui_pc, day_pc_e)
         leg_list = [
           ["Chan_TT", 0.0, ly_f, 0.0], ["Chan_TP", rong - 86.0, ly_f, 180.0],
           ["Chan_ST", 0.0, ly_b, 0.0], ["Chan_SP", rong - 86.0, ly_b, 180.0]
@@ -4556,17 +4584,21 @@ module NB_TuBep_Pro
       end
 
       if cao_chan > 0.5
-        ly_f1 = 32.0
-        ly_r_leg = (huong == 1) ? [saupb - sy + 40.0, saupb - 84.0].min : (saupb - sy + 40.0)
+        cach_t_g = cfg.key?("m13_chan_cach_tuong") ? [cfg["m13_chan_cach_tuong"].to_f, 0.0].max : 32.0
+        ly_b_g   = [[saupb - 52.0 - cach_t_g, 100.0].max, saupb - 52.0].min
+        lui_in_g = cfg["m12_chan_lui_truoc"].to_f
+        ly_f1    = (lui_in_g > 0.1) ? [lui_in_g, saupb - 110.0].min : 32.0
+        ly_r_off = (lui_in_g > 0.1) ? lui_in_g : 40.0
+        ly_r_leg = (huong == 1) ? [saupb - sy + ly_r_off, ly_b_g].min : (saupb - sy + ly_r_off)
         leg_list = if huong == 1
                      [
-                       ["Chan_1", 0.0, saupb - 84.0, 0.0], ["Chan_2", rong - 86.0, saupb - 84.0, 180.0],
-                       ["Chan_3", 0.0, ly_f1, 0.0],        ["Chan_4", rong - 86.0, [ly_r_leg, y2_in + 30.0].max, 180.0],
+                       ["Chan_1", 0.0, ly_b_g, 0.0], ["Chan_2", rong - 86.0, ly_b_g, 180.0],
+                       ["Chan_3", 0.0, ly_f1, 0.0],  ["Chan_4", rong - 86.0, [ly_r_leg, y2_in + 30.0].max, 180.0],
                        ["Chan_5", sx * 0.45 - 20.0, saupb * 0.45 - 26.0, 0.0]
                      ]
                    else
                      [
-                       ["Chan_1", 0.0, saupb - 84.0, 0.0], ["Chan_2", rong - 86.0, saupb - 84.0, 180.0],
+                       ["Chan_1", 0.0, ly_b_g, 0.0], ["Chan_2", rong - 86.0, ly_b_g, 180.0],
                        ["Chan_3", rong - 86.0, ly_f1, 180.0], ["Chan_4", 0.0, [ly_r_leg, y1_in + 30.0].max, 0.0],
                        ["Chan_5", rong - sx * 0.45 - 66.0, saupb * 0.45 - 26.0, 180.0]
                      ]
@@ -4667,10 +4699,15 @@ module NB_TuBep_Pro
       end
 
       if cao_chan > 0.5
+        cach_t_l = cfg.key?("m13_chan_cach_tuong") ? [cfg["m13_chan_cach_tuong"].to_f, 0.0].max : 32.0
+        ly_b_l   = [[saupb - 52.0 - cach_t_l, y_arm + 60.0].max, saupb - 52.0].min
+        lui_in_l = cfg["m12_chan_lui_truoc"].to_f
+        ly_f_l   = (lui_in_l > 0.1) ? [lui_in_l, saupb - 110.0].min : 32.0
+        ly_arm_l = (lui_in_l > 0.1) ? [y_arm + lui_in_l, ly_b_l - 54.0].min : (y_arm + 40.0)
         leg_list = [
-          ["Chan_1", 0.0, saupb - 84.0, 0.0],   ["Chan_2", rong - 86.0, saupb - 84.0, 180.0],
-          ["Chan_3", 0.0, 32.0, 0.0],           ["Chan_4", sx_t - 105.0, 32.0, 180.0],
-          ["Chan_5", rong - 86.0, y_arm + 40.0, 180.0]
+          ["Chan_1", 0.0, ly_b_l, 0.0],     ["Chan_2", rong - 86.0, ly_b_l, 180.0],
+          ["Chan_3", 0.0, ly_f_l, 0.0],     ["Chan_4", sx_t - 105.0, ly_f_l, 180.0],
+          ["Chan_5", rong - 86.0, ly_arm_l, 180.0]
         ]
         leg_list.each { |ln, lx, ly, lr| add_plastic_leg(ents, ln, tags["03_Chan_Nhua"], mats[:chan_nhua], lx, ly, cao_chan, lr) }
         carve_leg_holes_on_bottom(g_dy, cao_chan, leg_list, mats[:cup_cnc])
@@ -4765,10 +4802,15 @@ module NB_TuBep_Pro
       end
 
       if cao_chan > 0.5
+        cach_t_l = cfg.key?("m13_chan_cach_tuong") ? [cfg["m13_chan_cach_tuong"].to_f, 0.0].max : 32.0
+        ly_b_l   = [[saupb - 52.0 - cach_t_l, y_arm + 60.0].max, saupb - 52.0].min
+        lui_in_l = cfg["m12_chan_lui_truoc"].to_f
+        ly_f_l   = (lui_in_l > 0.1) ? [lui_in_l, saupb - 110.0].min : 32.0
+        ly_arm_l = (lui_in_l > 0.1) ? [y_arm + lui_in_l, ly_b_l - 54.0].min : (y_arm + 40.0)
         leg_list = [
-          ["Chan_1", 0.0, saupb - 84.0, 0.0],   ["Chan_2", rong - 86.0, saupb - 84.0, 180.0],
-          ["Chan_3", rong - 86.0, 32.0, 180.0], ["Chan_4", x_arm + 20.0, 32.0, 0.0],
-          ["Chan_5", 0.0, y_arm + 40.0, 0.0]
+          ["Chan_1", 0.0, ly_b_l, 0.0],       ["Chan_2", rong - 86.0, ly_b_l, 180.0],
+          ["Chan_3", rong - 86.0, ly_f_l, 180.0], ["Chan_4", x_arm + 20.0, ly_f_l, 0.0],
+          ["Chan_5", 0.0, ly_arm_l, 0.0]
         ]
         leg_list.each { |ln, lx, ly, lr| add_plastic_leg(ents, ln, tags["03_Chan_Nhua"], mats[:chan_nhua], lx, ly, cao_chan, lr) }
         carve_leg_holes_on_bottom(g_dy, cao_chan, leg_list, mats[:cup_cnc])
@@ -5345,7 +5387,7 @@ module NB_TuBep_Pro
               add_box(ents, "Phao_Chan", tags["03_Phao_Chan"], mat_pc, x_full, y0_thung + lui_pc, 0.0, rong_full, day_pc, h_pchan)
             end
           end
-          ly_f = y0_thung + lui_pc + day_pc_e + 8.0; ly_b = saupb - 84.0
+          ly_f, ly_b = compute_leg_y_positions(cfg, y0_thung, saupb, lui_pc, day_pc_e)
           legs_m45 = [["Chan_TT", 0.0, ly_f, 0.0], ["Chan_TP", rong - 86.0, ly_f, 180.0], ["Chan_ST", 0.0, ly_b, 0.0], ["Chan_SP", rong - 86.0, ly_b, 180.0]]
           legs_m45 = filter_legs_for_notches(legs_m45, cao_chan, ly_f + 56.0, ctx[:notch_regs]) if ctx[:notch_regs] && !ctx[:notch_regs].empty?
           legs_m45.each { |ln, lx, ly, lr| add_plastic_leg(ents, ln, tags["03_Chan_Nhua"], mats[:chan_nhua], lx, ly, cao_chan, lr) }
@@ -5378,8 +5420,9 @@ module NB_TuBep_Pro
           op_loai = cfg["t03_op_loai"].to_i; op_dk = [[cfg["t06_op_day_kinh"].to_f, 3.0].max, 19.0].min
           op_vat = [cfg["t07_op_vat_kinh"].to_f, 0.0].max; op_vien = cfg["t08_op_vien_53"].to_f
           tag_op = tags["09_Op_Tu_TichHop"]
-          z_op_0 = (cfg["t04_op_phu_chan"].to_i == 1) ? 0.0 : cao_chan
-          h_op   = [cao - z_op_0, 30.0].max
+          z_op_0   = (cfg["t04_op_phu_chan"].to_i == 1) ? 0.0 : cao_chan
+          op_c_in  = cfg["t13_op_cao"].to_f
+          h_op     = (op_c_in >= 30.0) ? op_c_in : [cao - z_op_0, 30.0].max
           y_op_0 = (cfg["t05_op_phu_canh"].to_i == 1) ? y_mat_canh : y0_thung
           w_op_s = [saupb - y_op_0, 30.0].max
           mk_op = lambda do |pn, pw, ph|
@@ -5610,9 +5653,7 @@ module NB_TuBep_Pro
     end
 
     if cao_chan > 0.5
-      ly_f = y0_thung + lui_pc + day_pc_eff + 8.0
-      ly_b = [saupb - 84.0, ly_f + 60.0].max
-      ly_b = saupb - 54.0 if ly_b + 52.0 > saupb
+      ly_f, ly_b = compute_leg_y_positions(cfg, y0_thung, saupb, lui_pc, day_pc_eff)
       legs = [
         ["Chan_Truoc_Trai", 0.0,         ly_f, 0.0],
         ["Chan_Truoc_Phai", rong - 86.0, ly_f, 180.0],
@@ -5672,7 +5713,8 @@ module NB_TuBep_Pro
       tag_op      = tags["09_Op_Tu_TichHop"]
 
       z_op_0  = op_phu_chan ? 0.0 : cao_chan
-      h_op    = [cao - z_op_0, 30.0].max
+      op_c_in = cfg["t13_op_cao"].to_f
+      h_op    = (op_c_in >= 30.0) ? op_c_in : [cao - z_op_0, 30.0].max
       y_op_0  = op_phu_canh ? y_mat_canh : y0_thung
       w_op_s  = [saupb - y_op_0, 30.0].max
 
@@ -5824,23 +5866,16 @@ module NB_TuBep_Pro
       end
     end
 
-    # ==================== 7. PHU KIEN 3D + PHU KIEN TUY CHINH + LO DINH VI CNC (V50.0) ====================
+    # ==================== 7. PHU KIEN TU SETUP THONG SO & LO DINH VI CNC (V50.2 — BO PHU KIEN 3D) ====================
     if has_pk && pk_loai != 11
       if respond_to?(:add_accessory_v50_3d)
         add_accessory_v50_3d(ents, tags, mats, cfg, rong, sauthung, y0_thung, cao_chan, z_top, day_van, pk_loai, pk_dong, pull_mm, hien_bl)
-      else
-        mat_pk = (pk_dong == 1) ? mats[:pk_inox] : mats[:pk_nhom]
-        pk_w   = rong - 2.0 * day_van - 30.0
-        pk_d   = sauthung - 80.0 - day_van
-        pull_p = [7, 8, 9].include?(pk_loai) ? 0.0 : pull_mm
-        h1 = [4, 5].include?(pk_loai) ? 420.0 : 160.0
-        add_basket(ents, "PK_Tang1", tags["07_Phu_Kien_3D"], mat_pk, day_van + 15.0, y0_thung + 25.0 - pull_p, cao_chan + day_van + 30.0, pk_w, pk_d, h1)
       end
     end
 
     # Ghi chu gon trong Component Options (neu nguoi dung lo mo)
     defn.set_attribute("dynamic_attributes", "_lengthunits", "CENTIMETERS")
-    defn.set_attribute("dynamic_attributes", "a00_info", "Dung Bang Dieu Khien NB Tu Bep Pro V47.0 (Toolbar / Chuot phai)")
+    defn.set_attribute("dynamic_attributes", "a00_info", "Dung Bang Dieu Khien NB Tu Bep Pro V#{VERSION} (Toolbar / Chuot phai)")
     defn.set_attribute("dynamic_attributes", "_a00_info_label", "a00_info")
     defn.set_attribute("dynamic_attributes", "_a00_info_formlabel", "Bang dieu khien")
     defn.set_attribute("dynamic_attributes", "_a00_info_access", "VIEW")
@@ -6364,13 +6399,13 @@ module NB_TuBep_Pro
 
     h_chinh   = normalize_hex(cfg["e15_mau_chinh"], "#D7C3AA")
     h_nhom    = normalize_hex(cfg["e16_mau_nhom"],  "#232528")
-    h_kinh    = normalize_hex(cfg["e17_mau_kinh"],  "#AF1C1C")
+    h_kinh    = normalize_hex(cfg["e17_mau_kinh"],  "#EFECE4")
     code_slug = cfg["e18_ma_mau"].to_s.gsub(/[^a-zA-Z0-9]/, "")
     pref_go   = code_slug.empty? ? "NB_OpRoi" : "NB_OpRoi_#{code_slug}"
 
     mat_go    = ensure_hex_mat(model, pref_go,      h_chinh, 1.0,     "#D7C3AA")
     mat_nhom  = ensure_hex_mat(model, "NB_OpNhom",  h_nhom,  1.0,     "#232528")
-    mat_kinh  = ensure_hex_mat(model, "NB_OpKinh",  h_kinh,  alpha_k, "#AF1C1C")
+    mat_kinh  = ensure_hex_mat(model, "NB_OpKinh",  h_kinh,  alpha_k, "#EFECE4")
 
     body = ents.add_group
     body.name = "Noi_Dung_Phao_Op"
