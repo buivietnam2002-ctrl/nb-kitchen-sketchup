@@ -1,6 +1,6 @@
 {
-  "version": "50.2",
-  "notes": "NB Tu Bep Pro V50.2: (1) Chan nhua cho phep tuy chinh do thu vao phia truoc (m12) va khoang cach tuong phia sau (m13); (2) Op hoi / Op lung tich hop cho phep tuy chinh chieu cao rieng (t13); (3) Bo toan bo ro/khay phu kien 3D, chuyen sang he Phu kien tu setup thong so (ten goi, kich thuoc lap dat, thu vien & dinh vi lo khoan CNC); (4) Doi mau kinh mac dinh canh kinh / phao / op kinh tu do sang trang kem (#EFECE4) de nhin.",
+  "version": "51.0",
+  "notes": "NB Tu Bep Pro V51.0: (1) Phan tich & tich hop chuan 7 he ray ngan keo Blum (TANDEM 560H/560F, MOVENTO 760H/766H, LEGRABOX 750/753, TANDEMBOX Antaro) & Hafele (Matrix Runner UM A/S, Matrix Box Slim A30, Ray bi 494.02); (2) Ve 3D chi tiet phu kien day hop & ngan keo Blum: khoa cam T51.1700.04 / T51.7601 + 298.7600, ray am + giam chan BLUMOTION/S + chot moc hau O6, thanh on dinh ngang day hop ZS7M (truc LW-315), bo nhan mo TIP-ON BLUMOTION T60L7 + T60.1125W, thanh thep LEGRABOX 12.8mm + bas ZSF.35A2/ZB7; (3) Tu dong tich hop to ban ve ky thuat Blum 4 o (Mat cat A-A, Mat day nhin tu duoi len, Gia cong hau 33x15 + O6 / ZSF + Lo System 32, Bang cat van & ma phu kien Blum) va boc tach BOM chinh xac khi dung phu kien Blum.",
   "files": [
     {
       "remote": "nb_tu_bep_pro/main.rb",

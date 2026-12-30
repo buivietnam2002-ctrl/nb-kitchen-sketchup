@@ -21,7 +21,7 @@ require 'json'
 module NB_TuBep_Pro
   extend self
 
-  VERSION             = "50.2".freeze
+  VERSION             = "51.0".freeze
   DEFAULT_GITHUB_REPO = "buivietnam2002-ctrl/nb-kitchen-sketchup".freeze
   PREF_SEC            = "NB_TuBep_Pro_Updater".freeze
   DICT       = "nb_tu_bep_v46".freeze
@@ -203,7 +203,10 @@ module NB_TuBep_Pro
     "n35_pk_custom_id"  => "",
     "n36_pk_custom_json"=> "",
     "n37_pk_ten"        => "",
-    "n38_pk_kt"         => ""
+    "n38_pk_kt"         => "",
+    "n39_nk_blum_tipon" => 0,
+    "n40_nk_blum_stab"  => 0,
+    "n41_nk_legrabox_h" => 0
   }.freeze
 
   ATTR_KEYS = DEFAULTS.keys.freeze
@@ -635,7 +638,10 @@ module NB_TuBep_Pro
       dot_kinh:   ensure_mat(model, "NB_Dot_Kinh_8mm",    [182, 214, 222], 0.36),
       khoet_lo:   ensure_mat(model, "NB_Khoet_Lo_CNC",    [214, 92, 62],   1.0),
       lien_ket:   ensure_mat(model, "NB_Lo_LienKet_D55",  [36, 132, 198],  1.0),
-      bas_treo:   ensure_mat(model, "NB_Bas_Treo_Tu",     [130, 138, 148], 1.0)
+      bas_treo:   ensure_mat(model, "NB_Bas_Treo_Tu",     [130, 138, 148], 1.0),
+      blum_cam:   ensure_mat(model, "NB_Blum_Cam",        [242, 101, 34],  1.0),
+      blum_orion: ensure_mat(model, "NB_Blum_OrionGrey",  [76, 80, 86],    1.0),
+      blum_steel: ensure_mat(model, "NB_Blum_ThepKem",    [198, 204, 210], 1.0)
     }
   end
 

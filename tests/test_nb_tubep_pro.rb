@@ -938,7 +938,7 @@ class TestNBTuBepPro < Minitest::Test
     w1_spec = specs.find { |sp| sp[:name] == "W1_Blum_HF" }
     assert_equal %w[Canh_BlumHF_Duoi Canh_BlumHF_Tren], w1_spec[:geom_local][:doors].map { |d| d[:name] }.sort, "Blum HF must detect only its 2 real doors, never hardware boxes"
     payload = NB_TuBep_Pro.drawing_studio_payload({ "scope" => "all" })
-    assert_equal "50.2", payload[:version]
+    assert_equal "51.0", payload[:version]
     assert_equal 5, payload[:all_count]
     refute_empty payload[:preview_svg]
 
@@ -987,8 +987,8 @@ class TestNBTuBepPro < Minitest::Test
     assert_includes csv, "CK53"
     assert_includes csv, "Piston thủy lực cánh lật"
 
-    # 6. Verify V50.2 version & default GitHub Auto-Updater config
-    assert_equal "50.2", NB_TuBep_Pro::VERSION
+    # 6. Verify V51.0 version & default GitHub Auto-Updater config
+    assert_equal "51.0", NB_TuBep_Pro::VERSION
     assert_equal "buivietnam2002-ctrl/nb-kitchen-sketchup", NB_TuBep_Pro.updater_config["repo"]
   end
 
@@ -1664,5 +1664,152 @@ class TestNBTuBepPro < Minitest::Test
     lm_names = inst_lm.definition.entities.grep(Sketchup::Group).map(&:name)
     refute lm_names.any? { |n| n =~ /LeMans_3D|Khay_LeMans/i }, "Blind corner LeMans must NOT draw 3D trays"
     assert_includes lm_names, "Lo_CNC_PK_LeMans", "Blind corner LeMans must drill CNC floor/top pivot holes"
+  end
+
+  # ---------------- V51.0 BLUM (TANDEM / MOVENTO / LEGRABOX / TANDEMBOX) & HAFELE MATRIX 3D + 2D INTEGRATION ----------------
+  def test_v51_blum_tandem_movento_legrabox_hafele_3d_and_2d_integration
+    model = Sketchup.active_model
+
+    # Helper to recursively collect all group names inside a container
+    collect_names = lambda do |container, acc = []|
+      ents = container.respond_to?(:definition) ? container.definition.entities : container.entities
+      ents.grep(Sketchup::Group).each do |g|
+        acc << g.name
+        collect_names.call(g, acc)
+      end
+      acc
+    end
+
+    # 1. BLUM TANDEM 560H (n30=2, 30kg, SKW=LW-42, SKL=NL-10, recessed 13mm, locking T51.1700.04)
+    inst_td, _ = build_cab(
+      "a01_ten_module" => "NK_Blum_TANDEM_560H", "lenx" => 800.0, "leny" => 600.0, "lenz" => 840.0,
+      "m02_day_van" => 18.0, "n06_kieu_mo" => 3, "n30_nk_ray_loai" => 2, "n33_nk_dai_ray" => 450.0, "n08_bl_hien" => 1
+    )
+    nk1_td = find_part(inst_td, "Hop_NK1")
+    refute_nil nk1_td
+    td_names = collect_names.call(nk1_td)
+    %w[
+      Thanh_Trai Thanh_Phai Thanh_Truoc Thanh_Sau_Tren Thanh_Sau_Giua_Khau Day_NK_RayAm_Thut13
+      Lo_Moc_Hau_O6 Khoa_Cam_RayAm_T Khoa_Cam_RayAm_P De_Khoa_T51_1700
+      Ray_Am_Trai Ray_Am_Phai GiamChan_BLUMOTION Chot_Moc_Hau_O6 Bas_Chinh_Canh_Blum_T Bas_Chinh_Canh_Blum_P
+    ].each do |part|
+      assert_includes td_names, part, "Blum TANDEM 560H 3D box must include #{part}"
+    end
+    refute_nil model.materials["NB_Blum_Cam"], "Blum Orange material must be created"
+    refute_nil model.materials["NB_Blum_OrionGrey"], "Blum Orion Grey material must be created"
+    refute_nil model.materials["NB_Blum_ThepKem"], "Blum Zinc Steel material must be created"
+
+    sp_td = NB_TuBep_Pro.extract_cabinet_spec(inst_td, 1)
+    # LW = 800 - 36 = 764 -> SKW = 764 - 42 = 722mm, SKL = 450 - 10 = 440mm
+    td_front_bom = sp_td[:bom][:panels].find { |p| p[:part].include?("Thành hộp NK1 (Trước/Sau)") }
+    td_side_bom  = sp_td[:bom][:panels].find { |p| p[:part].include?("Thành hộp NK1 (Trái/Phải)") }
+    assert_in_delta 722.0, td_front_bom[:w], 0.5, "Blum TANDEM 560H SKW must equal LW - 42 = 722mm"
+    assert_in_delta 440.0, td_side_bom[:w],  0.5, "Blum TANDEM 560H SKL must equal NL - 10 = 440mm"
+    td_hw_txt = sp_td[:bom][:hardware].map { |h| "#{h[:item]} #{h[:note]}" }.join(" | ")
+    assert_includes td_hw_txt, "560H4500B"
+    assert_includes td_hw_txt, "T51.1700.04"
+    assert_includes td_hw_txt, "295.1000"
+
+    # 2. BLUM MOVENTO 760H (n30=4, W=800mm -> auto ZS7M side stabiliser LW-315=449mm + TIP-ON BLUMOTION)
+    inst_mv, _ = build_cab(
+      "a01_ten_module" => "NK_Blum_MOVENTO_760H", "lenx" => 800.0, "leny" => 600.0, "lenz" => 840.0,
+      "m02_day_van" => 18.0, "n06_kieu_mo" => 3, "n30_nk_ray_loai" => 4, "n33_nk_dai_ray" => 500.0,
+      "n39_nk_blum_tipon" => 1, "n40_nk_blum_stab" => 0, "n08_bl_hien" => 1
+    )
+    nk1_mv = find_part(inst_mv, "Hop_NK1")
+    refute_nil nk1_mv
+    mv_names = collect_names.call(nk1_mv)
+    %w[
+      Khoa_Cam_Movento_4D_T Khoa_Cam_Movento_4D_P De_Khoa_T51_7601 BanhXe_ChinhNgang_4D Chinh_Sau_298_7600
+      Ray_Movento_Trai Ray_Movento_Phai GiamChan_BLUMOTION_S Chinh_Nghieng_Movento
+      Thanh_OnDinh_Ngang_Movento Truc_DongBo_ZS7M Bo_TIPON_Blumotion Truc_DongBo_TIPON Lo_Moc_Hau_O6
+    ].each do |part|
+      assert_includes mv_names, part, "Blum MOVENTO 760H 3D box must include #{part}"
+    end
+    sp_mv = NB_TuBep_Pro.extract_cabinet_spec(inst_mv, 2)
+    mv_hw_txt = sp_mv[:bom][:hardware].map { |h| "#{h[:item]} #{h[:note]}" }.join(" | ")
+    assert_includes mv_hw_txt, "760H5000S"
+    assert_includes mv_hw_txt, "T51.7601"
+    assert_includes mv_hw_txt, "298.7600"
+    assert_includes mv_hw_txt, "ZS7M"
+    assert_includes mv_hw_txt, "449mm" # LW(764) - 315 = 449mm
+    assert_includes mv_hw_txt, "T60L7"
+    assert_includes mv_hw_txt, "T60.1125W"
+
+    # 3. BLUM LEGRABOX 750 (n30=3, 12.8mm steel side, System C: side=177, back=148, bottom=LW-35=729, back=LW-38=726)
+    inst_lg, _ = build_cab(
+      "a01_ten_module" => "NK_Blum_LEGRABOX_C", "lenx" => 800.0, "leny" => 600.0, "lenz" => 840.0,
+      "m02_day_van" => 18.0, "n06_kieu_mo" => 3, "n30_nk_ray_loai" => 3, "n33_nk_dai_ray" => 450.0,
+      "n41_nk_legrabox_h" => 4, "n08_bl_hien" => 1
+    )
+    nk1_lg = find_part(inst_lg, "Hop_NK1")
+    refute_nil nk1_lg
+    lg_names = collect_names.call(nk1_lg)
+    %w[
+      ThanhKimLoai_Trai ThanhKimLoai_Phai Day_NK_RayHop Thanh_Sau_RayHop
+      Bas_MatCanh_ZSF_T Bas_MatCanh_ZSF_P Bas_Hau_ZB7_T Bas_Hau_ZB7_P
+      Khoa_Gai_Day_Legrabox_T Khoa_Gai_Day_Legrabox_P Ray_Hop_Trai Ray_Hop_Phai
+    ].each do |part|
+      assert_includes lg_names, part, "Blum LEGRABOX 3D box must include #{part}"
+    end
+    lg_side_l = nk1_lg.entities.grep(Sketchup::Group).find { |g| g.name == "ThanhKimLoai_Trai" }
+    lg_bot_g  = nk1_lg.entities.grep(Sketchup::Group).find { |g| g.name == "Day_NK_RayHop" }
+    lg_bk_g   = nk1_lg.entities.grep(Sketchup::Group).find { |g| g.name == "Thanh_Sau_RayHop" }
+    assert_in_delta 12.8,  (lg_side_l.bounds.max.x - lg_side_l.bounds.min.x).to_mm, 0.3, "LEGRABOX metal side must be 12.8mm thick"
+    assert_in_delta 729.0, (lg_bot_g.bounds.max.x  - lg_bot_g.bounds.min.x).to_mm,  0.5, "LEGRABOX bottom width must be LW - 35 = 729mm"
+    assert_in_delta 726.0, (lg_bk_g.bounds.max.x   - lg_bk_g.bounds.min.x).to_mm,   0.5, "LEGRABOX back width must be LW - 38 = 726mm"
+    sp_lg = NB_TuBep_Pro.extract_cabinet_spec(inst_lg, 3)
+    lg_hw_txt = sp_lg[:bom][:hardware].map { |h| "#{h[:item]} #{h[:note]}" }.join(" | ")
+    assert_includes lg_hw_txt, "750.4501S"
+    assert_includes lg_hw_txt, "770C4500S"
+    assert_includes lg_hw_txt, "ZSF.35A2"
+    assert_includes lg_hw_txt, "ZB7C000S"
+
+    # 4. HAFELE MATRIX RUNNER UM (n30=6) & MATRIX BOX SLIM A30 (n30=7)
+    inst_hum, _ = build_cab("a01_ten_module" => "NK_Hafele_UM", "lenx" => 800.0, "leny" => 600.0, "m02_day_van" => 18.0, "n06_kieu_mo" => 3, "n30_nk_ray_loai" => 6, "n33_nk_dai_ray" => 450.0)
+    sp_hum = NB_TuBep_Pro.extract_cabinet_spec(inst_hum, 4)
+    assert_includes sp_hum[:bom][:hardware].map { |h| h[:item] }.join(" "), "433.09.504"
+
+    inst_hslim, _ = build_cab("a01_ten_module" => "NK_Hafele_Slim", "lenx" => 800.0, "leny" => 600.0, "m02_day_van" => 18.0, "n06_kieu_mo" => 3, "n30_nk_ray_loai" => 7, "n33_nk_dai_ray" => 450.0)
+    sp_hslim = NB_TuBep_Pro.extract_cabinet_spec(inst_hslim, 5)
+    hslim_bot = sp_hslim[:bom][:panels].find { |p| p[:part].include?("Matrix Slim") && p[:part].include?("Đáy") }
+    hslim_bk  = sp_hslim[:bom][:panels].find { |p| p[:part].include?("Matrix Slim") && p[:part].include?("Thành sau") }
+    assert_in_delta 733.0, hslim_bot[:w], 0.5, "Hafele Matrix Box Slim bottom must be LW - 31 = 733mm"
+    assert_in_delta 722.0, hslim_bk[:w],  0.5, "Hafele Matrix Box Slim back must be LW - 42 = 722mm"
+
+    # 5. 2D DRAWING INTEGRATION: Blum cabinets auto-append 4-quadrant Blum Technical Sheet in ALL 3 drawing modes & 4 templates!
+    blum_specs = [sp_td, sp_mv, sp_lg]
+    %w[assembly technical both].each do |dtype|
+      html_b = NB_TuBep_Pro.generate_drawing_html(blum_specs, { "drawing_type" => dtype, "template_style" => "workshop_spec" })
+      assert_includes html_b, "NGĂN KÉO &amp; PHỤ KIỆN ĐÁY HỘP BLUM", "Drawing type #{dtype} must auto-include Blum detail sheet"
+      assert_includes html_b, "T51.1700.04"
+      assert_includes html_b, "T51.7601"
+      assert_includes html_b, "ZS7M"
+      assert_includes html_b, "ZSF.35A2"
+      assert_includes html_b, "33×15"
+      assert_includes html_b, "Ø6×10"
+      svgs_b = html_b.scan(%r{<svg\b.*?</svg>}m)
+      expected_cnt = case dtype
+                     when "assembly"  then 3 * 3 # assembly_4quad + gable + blum_drawer
+                     when "technical" then 2 + 3 * 2 # tech_plan + tech_elev + (carcass + blum_drawer)*3
+                     else                  2 + 3 * 4 # tech_plan + tech_elev + (assembly_4quad + gable + carcass + blum_drawer)*3
+                     end
+      assert_equal expected_cnt, svgs_b.size, "Unexpected SVG count for Blum drawing_type=#{dtype}"
+      svgs_b.each_with_index do |svg_str, si|
+        doc = REXML::Document.new(svg_str)
+        assert_equal "svg", doc.root.name, "Blum #{dtype} SVG ##{si + 1} invalid XML"
+        refute_match(/height="-\d/, svg_str, "Blum #{dtype} SVG ##{si + 1} negative rect height")
+        refute_match(/width="-\d/,  svg_str, "Blum #{dtype} SVG ##{si + 1} negative rect width")
+      end
+    end
+
+    # Gable CNC sheet for Blum MOVENTO must include Blum runner code & System 32 coords
+    gable_mv_svg = NB_TuBep_Pro.render_gable_cnc_sheet(sp_mv, NB_TuBep_Pro::DRAWING_DEFAULTS, 1, 1)
+    assert_includes gable_mv_svg, "Blum 760H5000S"
+    assert_equal "svg", REXML::Document.new(gable_mv_svg).root.name
+
+    # Non-Blum cabinets (Hafele UM & Matrix Slim) must NOT inject the Blum-specific detail sheet
+    html_hf = NB_TuBep_Pro.generate_drawing_html([sp_hum, sp_hslim], { "drawing_type" => "both" })
+    refute_includes html_hf, "NGĂN KÉO &amp; PHỤ KIỆN ĐÁY HỘP BLUM", "Non-Blum drawers must not emit Blum-only sheet"
   end
 end

@@ -228,7 +228,7 @@ module NB_TuBep_Pro
     ly = layer_name.to_s
 
     return :cnc        if tn =~ /Lo_CNC_|De_BL|De_Canh|Ban_Le|Chen_BL/i || ly == "06_Ban_Le_CNC"
-    return :hardware   if tn =~ /PK_|Piston|De_Piston|Hop_Blum|Can_Tay_Nang|Bas_Treo|Truc_Xoay|Khay_|Gia_Treo_Ly|Dia_Thuy_Tinh|Lo_Nuong|Vi_Song|May_Rua_Bat|Tu_Lanh/i || ln.include?("Ray_Truot") || ly == "07_Phu_Kien_3D"
+    return :hardware   if tn =~ /PK_|Piston|De_Piston|Hop_Blum|Can_Tay_Nang|Bas_Treo|Truc_Xoay|Khay_|Gia_Treo_Ly|Dia_Thuy_Tinh|Lo_Nuong|Vi_Song|May_Rua_Bat|Tu_Lanh/i || ln =~ /Ray_Truot|Khoa_Cam|Khoa_Gai|De_Khoa|Can_Bop|BanhXe_Chinh|Chinh_Sau|Chot_Nang|Ray_Am|Ray_Movento|Ray_Hop|Thanh_Bat_Hoi|GiamChan_BLUMOTION|Chot_Moc_Hau|Chinh_Nghieng|Thanh_OnDinh|ThanhRang_OnDinh|BanhRang_OnDinh|Truc_DongBo|Bo_TIPON|Cum_TIPON|Chot_Kich|Bas_MatCanh|Bas_Hau|Bas_Chinh|LanCan_/i || ly == "07_Phu_Kien_3D"
     if is_door_panel_group?(tn) || ly.start_with?("04_Canh")
       return :door_cnc    if ln.include?("Chen_BL") || ly == "06_Ban_Le_CNC"
       return :door_handle if ln =~ /Tay_|BienDang_TayAm/i
@@ -1119,23 +1119,39 @@ module NB_TuBep_Pro
     if s[:nk_cnt] >= 1 && !s[:has_pk]
       chw_nk = respond_to?(:resolve_custom_hw_for_cabinet) ? resolve_custom_hw_for_cabinet(cfg) : nil
       dspec  = respond_to?(:resolve_drawer_slide_spec) ? resolve_drawer_slide_spec(cfg, st, dv, chw_nk) : nil
-      st_t   = dspec ? dspec[:slide_type] : 1
+      fam    = dspec ? dspec[:family] : :ball
       w_lot  = [rw - 2.0 * dv, 80.0].max
       d_nk   = dspec ? dspec[:d_box] : [st - 60.0 - dv, 120.0].max
       dv_nk  = dspec ? dspec[:box_thk] : dv
       db_nk  = dspec ? dspec[:bot_thk] : 9.0
       s[:nk_heights].each_with_index do |ht, idx|
         bh = (s[:nk_cnt] == 1 && ht > 360.0) ? [[ht * 0.36, 160.0].max, 220.0].min : (ht > 180.0 ? 140.0 : [ht - 35.0, 45.0].max)
-        if st_t == 3
-          panels << { part: "Đáy hộp NK#{idx + 1} (Ray hộp #{fmt_mm(db_nk)}mm)", w: [w_lot - 75.0, 60.0].max, h: [d_nk - 10.0, 80.0].max, t: db_nk, qty: 1, mat: "Ván thùng #{fmt_mm(db_nk)}mm", note: "Cắt lọt lòng Ray hộp (W−75)" }
-          panels << { part: "Thành sau NK#{idx + 1} (Ray hộp)", w: [w_lot - 87.0, 50.0].max, h: [bh - db_nk, 40.0].max, t: dv_nk, qty: 1, mat: "Ván thùng #{fmt_mm(dv_nk)}mm", note: "Thành sau Ray hộp (W−87)" }
+        case fam
+        when :legrabox
+          lg_p = respond_to?(:resolve_legrabox_profile) ? resolve_legrabox_profile(cfg, bh) : { code: "M", side_h: 90.5, back_h: 63.0 }
+          panels << { part: "Đáy hộp NK#{idx + 1} (Ray hộp LEGRABOX #{fmt_mm(db_nk)}mm)", w: [w_lot - 35.0, 60.0].max, h: [d_nk, 80.0].max, t: db_nk, qty: 1, mat: "Ván thùng #{fmt_mm(db_nk)}mm", note: "Blum LEGRABOX #{lg_p[:code]}: Đáy LW−35 × NL−10" }
+          panels << { part: "Thành sau NK#{idx + 1} (Ray hộp LEGRABOX #{lg_p[:code]})", w: [w_lot - 38.0, 50.0].max, h: lg_p[:back_h], t: dv_nk, qty: 1, mat: "Ván thùng #{fmt_mm(dv_nk)}mm", note: "Blum LEGRABOX #{lg_p[:code]}: Hậu LW−38 × #{fmt_mm(lg_p[:back_h])}mm" }
+        when :tandembox
+          panels << { part: "Đáy hộp NK#{idx + 1} (Ray hộp TANDEMBOX #{fmt_mm(db_nk)}mm)", w: [w_lot - 75.0, 60.0].max, h: [d_nk - 10.0, 80.0].max, t: db_nk, qty: 1, mat: "Ván thùng #{fmt_mm(db_nk)}mm", note: "Blum TANDEMBOX Antaro: Đáy LW−75 × NL−20" }
+          panels << { part: "Thành sau NK#{idx + 1} (Ray hộp TANDEMBOX)", w: [w_lot - 87.0, 50.0].max, h: [bh - db_nk, 40.0].max, t: dv_nk, qty: 1, mat: "Ván thùng #{fmt_mm(dv_nk)}mm", note: "Blum TANDEMBOX Antaro: Hậu LW−87" }
+        when :hafele_slim
+          panels << { part: "Đáy hộp NK#{idx + 1} (Ray hộp Matrix Slim #{fmt_mm(db_nk)}mm)", w: [w_lot - 31.0, 60.0].max, h: [d_nk, 80.0].max, t: db_nk, qty: 1, mat: "Ván thùng #{fmt_mm(db_nk)}mm", note: "Häfele Matrix Box Slim A30: Đáy LW−31 × NL−10" }
+          panels << { part: "Thành sau NK#{idx + 1} (Ray hộp Matrix Slim)", w: [w_lot - 42.0, 50.0].max, h: [bh - db_nk, 40.0].max, t: dv_nk, qty: 1, mat: "Ván thùng #{fmt_mm(dv_nk)}mm", note: "Häfele Matrix Box Slim: Hậu LW−42" }
+        when :tandem, :movento, :hafele_um
+          gap_s   = dspec[:side_gap]
+          w_nk_in = [w_lot - 2.0 * gap_s, 80.0].max
+          skw     = [w_nk_in - 2.0 * dv_nk, 40.0].max
+          deduct  = fmt_mm(2.0 * (gap_s + dv_nk))
+          sys_tag = (fam == :movento) ? "Blum MOVENTO" : (fam == :tandem ? "Blum TANDEM" : "Häfele Matrix UM")
+          panels << { part: "Thành hộp NK#{idx + 1} (Trái/Phải)", w: d_nk, h: bh, t: dv_nk, qty: 2, mat: "Ván thùng #{fmt_mm(dv_nk)}mm", note: "#{sys_tag}: SKL=NL−10 • Thụt đáy 13mm" }
+          panels << { part: "Thành hộp NK#{idx + 1} (Trước/Sau)", w: skw, h: bh, t: dv_nk, qty: 2, mat: "Ván thùng #{fmt_mm(dv_nk)}mm", note: "SKW=LW−#{deduct} • Hậu khấu 33×15 + Ø6×10" }
+          panels << { part: "Đáy hộp NK#{idx + 1} (#{fmt_mm(db_nk)}mm)", w: skw, h: [d_nk - 2.0 * dv_nk, 40.0].max, t: db_nk, qty: 1, mat: "Ván đáy #{fmt_mm(db_nk)}mm", note: "Thụt lên 13mm chứa ray & khóa #{dspec[:lock_code]}" }
         else
           gap_s   = dspec ? dspec[:side_gap] : 12.7
           w_nk_in = [w_lot - 2.0 * gap_s, 80.0].max
-          nk_note = (st_t == 2) ? "Ray âm: Thụt đáy 13mm + Khấu hậu 33×15" : "Ray bi 3 tầng (Khe #{fmt_mm(gap_s)}mm/bên)"
-          panels << { part: "Thành hộp NK#{idx + 1} (Trái/Phải)", w: d_nk, h: bh, t: dv_nk, qty: 2, mat: "Ván thùng #{fmt_mm(dv_nk)}mm", note: nk_note }
-          panels << { part: "Thành hộp NK#{idx + 1} (Trước/Sau)", w: [w_nk_in - 2.0 * dv_nk, 40.0].max, h: bh, t: dv_nk, qty: 2, mat: "Ván thùng #{fmt_mm(dv_nk)}mm", note: (st_t == 2 ? "Hậu khấu góc 33×15 + Ø6" : "Hộp ngăn kéo") }
-          panels << { part: "Đáy hộp NK#{idx + 1} (#{fmt_mm(db_nk)}mm)", w: [w_nk_in - 2.0 * dv_nk, 40.0].max, h: [d_nk - 2.0 * dv_nk, 40.0].max, t: db_nk, qty: 1, mat: "Ván đáy #{fmt_mm(db_nk)}mm", note: (st_t == 2 ? "Thụt lên 13mm chứa ray âm" : "Đáy ngăn kéo") }
+          panels << { part: "Thành hộp NK#{idx + 1} (Trái/Phải)", w: d_nk, h: bh, t: dv_nk, qty: 2, mat: "Ván thùng #{fmt_mm(dv_nk)}mm", note: "Ray bi 3 tầng (Khe #{fmt_mm(gap_s)}mm/bên)" }
+          panels << { part: "Thành hộp NK#{idx + 1} (Trước/Sau)", w: [w_nk_in - 2.0 * dv_nk, 40.0].max, h: bh, t: dv_nk, qty: 2, mat: "Ván thùng #{fmt_mm(dv_nk)}mm", note: "Hộp ngăn kéo" }
+          panels << { part: "Đáy hộp NK#{idx + 1} (#{fmt_mm(db_nk)}mm)", w: [w_nk_in - 2.0 * dv_nk, 40.0].max, h: [d_nk - 2.0 * dv_nk, 40.0].max, t: db_nk, qty: 1, mat: "Ván đáy #{fmt_mm(db_nk)}mm", note: "Đáy ngăn kéo" }
         end
       end
     end
@@ -1237,9 +1253,49 @@ module NB_TuBep_Pro
     if s[:nk_cnt] >= 1 && !s[:has_pk]
       chw_nk = respond_to?(:resolve_custom_hw_for_cabinet) ? resolve_custom_hw_for_cabinet(cfg) : nil
       dspec  = respond_to?(:resolve_drawer_slide_spec) ? resolve_drawer_slide_spec(cfg, st, dv, chw_nk) : nil
+      fam    = dspec ? dspec[:family] : :ball
+      w_lot  = [rw - 2.0 * dv, 80.0].max
       ray_nm = dspec ? dspec[:slide_label] : "Bộ ray trượt giảm chấn"
       ray_ln = dspec ? fmt_mm(dspec[:slide_len]) : fmt_mm([st - 60.0 - dv, 300.0].max)
-      hardware << { item: "#{ray_nm} (L=#{ray_ln}mm)", qty: s[:nk_cnt], unit: "Bộ", note: (s[:nk_cnt] == 1 ? "Ngăn kéo mở đơn • #{(dspec && dspec[:holes] ? dspec[:holes].size : 0)} lỗ CNC/bên" : "#{s[:nk_cnt]} tầng • CNC 32mm") }
+      rc_tag = (dspec && !dspec[:runner_code].to_s.empty?) ? " [#{dspec[:runner_code]}]" : ""
+      ld_tag = (dspec && !dspec[:load_kg].to_s.empty?) ? " • Tải #{dspec[:load_kg]}" : ""
+      n_h    = (dspec && dspec[:holes].is_a?(Array)) ? dspec[:holes].size : 0
+      hardware << { item: "#{ray_nm}#{rc_tag} (L=#{ray_ln}mm)", qty: s[:nk_cnt], unit: "Bộ", note: (s[:nk_cnt] == 1 ? "Ngăn kéo mở đơn#{ld_tag} • #{n_h} lỗ CNC/bên" : "#{s[:nk_cnt]} tầng#{ld_tag} • CNC 32mm") }
+
+      if dspec && dspec[:is_blum]
+        case fam
+        when :tandem
+          hardware << { item: "Khóa ray đáy hộp Blum TANDEM T51.1700.04 (Trái + Phải)", qty: s[:nk_cnt], unit: "Cặp", note: "Bắt dưới đáy thụt 13mm • Chỉnh cao +3mm" }
+          hardware << { item: "Bas chỉnh mặt cánh ngăn kéo Blum 295.1000", qty: s[:nk_cnt], unit: "Cặp", note: "Chỉnh khe mặt cánh 2D (±2mm)" }
+          if dspec[:stab_mode] == 1 && w_lot >= 360.0
+            shaft_c = [w_lot - 315.0, 80.0].max
+            hardware << { item: "Thanh ổn định ngang đáy hộp Blum ZS7M (Trục cắt #{fmt_mm(shaft_c)}mm)", qty: s[:nk_cnt], unit: "Bộ", note: "Bắt dưới đáy hộp • Công thức LW−315mm" }
+          end
+          if dspec[:tipon_on]
+            hardware << { item: "Bộ nhấn mở TIP-ON BLUMOTION T60L7 + Thanh đồng bộ T60.1125W", qty: s[:nk_cnt], unit: "Bộ", note: "Lắp dưới đáy hộp • Nhấn mở không tay nắm" }
+          end
+        when :movento
+          hardware << { item: "Khóa ray đáy hộp 4D Blum MOVENTO T51.7601 + Chỉnh sâu 298.7600", qty: s[:nk_cnt], unit: "Cặp", note: "Bắt dưới đáy thụt 13mm • Chỉnh 4D (Cao/Ngang/Nghiêng/Sâu)" }
+          hardware << { item: "Bas chỉnh mặt cánh ngăn kéo Blum 295.1000", qty: s[:nk_cnt], unit: "Cặp", note: "Chỉnh khe mặt cánh 2D (±2mm)" }
+          use_stab = (dspec[:stab_mode] == 1) || (dspec[:stab_mode] == 0 && w_lot >= 560.0)
+          if use_stab && w_lot >= 360.0
+            shaft_c = [w_lot - 315.0, 80.0].max
+            hardware << { item: "Thanh ổn định ngang đáy hộp Blum MOVENTO ZS7M (Trục cắt #{fmt_mm(shaft_c)}mm)", qty: s[:nk_cnt], unit: "Bộ", note: "Khuyên dùng tủ ≥600mm • Cắt trục LW−315mm" }
+          end
+          if dspec[:tipon_on]
+            hardware << { item: "Bộ nhấn mở TIP-ON BLUMOTION MOVENTO T60L7 + Thanh đồng bộ T60.1125W", qty: s[:nk_cnt], unit: "Bộ", note: "Lắp dưới đáy hộp • Nhấn mở & đóng giảm chấn" }
+          end
+        when :legrabox
+          lg_p = respond_to?(:resolve_legrabox_profile) ? resolve_legrabox_profile(cfg, 140.0) : { code: "K", side_h: 128.5, back_h: 101.0 }
+          hardware << { item: "Thành thép siêu mảnh Blum LEGRABOX 12.8mm (770#{lg_p[:code]}#{ray_ln}0S • Orion Grey)", qty: s[:nk_cnt], unit: "Cặp", note: "Cao #{fmt_mm(lg_p[:side_h])}mm • Kèm khóa gài đáy hộp" }
+          hardware << { item: "Bas bắt mặt cánh Blum ZSF.35A2 + Bas bắt hậu gỗ ZB7#{lg_p[:code]}000S", qty: s[:nk_cnt], unit: "Bộ", note: "Khoan mặt cánh 14+FA (Ø10×12) • Bắt hậu LW−38" }
+          if dspec[:tipon_on]
+            hardware << { item: "Bộ nhấn mở TIP-ON BLUMOTION LEGRABOX T60L7 + Thanh đồng bộ T60.1125W", qty: s[:nk_cnt], unit: "Bộ", note: "Lắp dưới đáy hộp LEGRABOX" }
+          end
+        when :tandembox
+          hardware << { item: "Thành kim loại Blum TANDEMBOX Antaro + Bas cánh ZSF.35A2 + Bas hậu Z30B", qty: s[:nk_cnt], unit: "Bộ", note: "Đáy LW−75 • Hậu LW−87 • Kèm thanh lan can" }
+        end
+      end
     end
     if s[:has_pk]
       chw_pk = respond_to?(:resolve_custom_hw_for_cabinet) ? resolve_custom_hw_for_cabinet(cfg) : nil
@@ -2139,12 +2195,380 @@ module NB_TuBep_Pro
         end
       end
 
-      zy = cy + ch - 78.0
-      out << %(<rect x="#{format('%.1f', kx3 + 10)}" y="#{format('%.1f', zy)}" width="#{format('%.1f', col_w - 20)}" height="68" rx="5" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1"/>)
+      chw_g  = respond_to?(:resolve_custom_hw_for_cabinet) ? resolve_custom_hw_for_cabinet(s[:cfg] || {}) : nil
+      dspec_g = (s[:nk_cnt].to_i >= 1 && !s[:has_pk] && respond_to?(:resolve_drawer_slide_spec)) ? resolve_drawer_slide_spec(s[:cfg] || {}, s[:sauthung], s[:day_van], chw_g) : nil
+      is_blum_g = dspec_g && respond_to?(:blum_drawer_slide?) && blum_drawer_slide?(dspec_g)
+      box_h = is_blum_g ? 82.0 : 68.0
+      zy = cy + ch - (box_h + 10.0)
+      out << %(<rect x="#{format('%.1f', kx3 + 10)}" y="#{format('%.1f', zy)}" width="#{format('%.1f', col_w - 20)}" height="#{format('%.1f', box_h)}" rx="5" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1"/>)
       out << %(<text x="#{format('%.1f', kx3 + 18)}" y="#{format('%.1f', zy + 16)}" font-size="8.5" font-weight="800" fill="#0f172a">CHUẨN KHOAN BẢN LỀ &amp; KẾT CẤU</text>)
       out << %(<text x="#{format('%.1f', kx3 + 18)}" y="#{format('%.1f', zy + 31)}" font-size="8" fill="#334155">• Đế bản lề: Lùi 37mm • Tâm 2 vít cách 32mm (Ø5×10)</text>)
       out << %(<text x="#{format('%.1f', kx3 + 18)}" y="#{format('%.1f', zy + 45)}" font-size="8" fill="#334155">• Chén cánh: #{s[:is_go] || s[:is_ck53] ? 'Ø35mm sâu 12mm (tâm 21.5mm)' : 'Ø15mm khung 20×20'}</text>)
       out << %(<text x="#{format('%.1f', kx3 + 18)}" y="#{format('%.1f', zy + 59)}" font-size="8" fill="#334155">• Kết cấu: #{xml_esc(s[:ket_cau_label])}</text>)
+      if is_blum_g
+        ys_str = (dspec_g[:holes] || []).select { |h| h["panel"] == "both_sides" }.map { |h| fmt_mm(h["y"]) }.join(",")
+        z_str  = (dspec_g[:holes] || []).find { |h| h["panel"] == "both_sides" }
+        z_val  = z_str ? fmt_mm(z_str["z"]) : "37"
+        out << %(<text x="#{format('%.1f', kx3 + 18)}" y="#{format('%.1f', zy + 73)}" font-size="7.8" font-weight="700" fill="#c2410c">• Blum #{xml_esc(dspec_g[:runner_code])}: Z=#{z_val} • Y=#{xml_esc(ys_str[0, 34])}</text>)
+      end
+      out.join("\n")
+    end)
+  end
+
+  def render_blum_drawer_detail_sheet(s, opts, sheet_no, total_sheets)
+    cfg    = s[:cfg] || {}
+    dv     = s[:day_van].to_f
+    rw     = s[:rong].to_f
+    st     = s[:sauthung].to_f
+    w_lot  = [rw - 2.0 * dv, 80.0].max
+    chw    = respond_to?(:resolve_custom_hw_for_cabinet) ? resolve_custom_hw_for_cabinet(cfg) : nil
+    dspec  = resolve_drawer_slide_spec(cfg, st, dv, chw)
+    fam    = dspec[:family]
+    nl     = dspec[:slide_len].to_f
+    d_box  = dspec[:d_box].to_f
+    dv_nk  = dspec[:box_thk].to_f
+    db_nk  = dspec[:bot_thk].to_f
+    gap    = dspec[:side_gap].to_f
+    recess = dspec[:bot_recess].to_f
+    ht0    = (s[:nk_heights] && s[:nk_heights].first) ? s[:nk_heights].first.to_f : 180.0
+    bh     = (s[:nk_cnt].to_i == 1 && ht0 > 360.0) ? [[ht0 * 0.36, 160.0].max, 220.0].min : (ht0 > 180.0 ? 140.0 : [ht0 - 35.0, 45.0].max)
+    lg_p   = respond_to?(:resolve_legrabox_profile) ? resolve_legrabox_profile(cfg, bh) : { code: "K", side_h: 128.5, back_h: 101.0 }
+
+    is_movento   = (fam == :movento)
+    is_tandem    = (fam == :tandem)
+    is_legrabox  = (fam == :legrabox)
+    is_tandembox = (fam == :tandembox)
+    is_concealed = dspec[:is_concealed]
+    use_stab     = (is_movento && ((dspec[:stab_mode] == 1) || (dspec[:stab_mode] == 0 && w_lot >= 560.0))) || (is_tandem && dspec[:stab_mode] == 1)
+    use_stab     = false if w_lot < 360.0
+    shaft_cut    = [w_lot - 315.0, 80.0].max
+
+    fam_title = case fam
+                when :movento   then "BLUM MOVENTO #{dspec[:runner_code]} (40/70kg • 4D)"
+                when :tandem    then "BLUM TANDEM #{dspec[:runner_code]} (30kg • RAY ÂM)"
+                when :legrabox  then "BLUM LEGRABOX #{dspec[:runner_code]} (THÀNH MẢNH 12.8mm • HỆ #{lg_p[:code]})"
+                else                 "BLUM TANDEMBOX ANTARO #{dspec[:runner_code]}"
+                end
+
+    title = "NGĂN KÉO & PHỤ KIỆN ĐÁY HỘP BLUM [#{s[:code]}]"
+    sub   = "#{s[:name]} • #{fam_title} • LW=#{fmt_mm(w_lot)}mm • NL=#{fmt_mm(nl)}mm"
+
+    wrap_cad_sheet(opts, sheet_no, total_sheets, title, sub, lambda do |cx, cy, cw, ch|
+      out = []
+      gap_q = 10.0
+      qw = (cw - gap_q) * 0.5
+      qh = (ch - gap_q) * 0.5
+      q1x, q1y = cx, cy
+      q2x, q2y = cx + qw + gap_q, cy
+      q3x, q3y = cx, cy + qh + gap_q
+      q4x, q4y = cx + qw + gap_q, cy + qh + gap_q
+
+      q_boxes = [
+        [q1x, q1y, "1. MẶT CẮT NGANG A-A (HỘP NGĂN KÉO & PHỤ KIỆN ĐÁY HỘP)", "#ea580c"],
+        [q2x, q2y, "2. MẶT ĐÁY HỘP NHÌN TỪ DƯỚI LÊN (KHÓA RAY · ỔN ĐỊNH · TIP-ON)", "#0284c7"],
+        [q3x, q3y, is_concealed ? "3. GIA CÔNG HẬU (KHẤU 33×15 + Ø6) & KHOAN HỒI SYSTEM 32" : "3. KHOAN MẶT CÁNH ZSF.35A2 & LỖ BẮT RAY SYSTEM 32", "#1e3a8a"],
+        [q4x, q4y, "4. BẢNG CẮT VÁN NGĂN KÉO & MÃ PHỤ KIỆN BLUM CHÍNH HÃNG", "#0f766e"]
+      ]
+      q_boxes.each do |bx, by, lbl, accent|
+        out << %(<rect x="#{format('%.1f', bx)}" y="#{format('%.1f', by)}" width="#{format('%.1f', qw)}" height="#{format('%.1f', qh)}" fill="#ffffff" stroke="#64748b" stroke-width="1"/>)
+        out << %(<rect x="#{format('%.1f', bx)}" y="#{format('%.1f', by)}" width="#{format('%.1f', qw)}" height="21" fill="#f8fafc" stroke="#cbd5e1" stroke-width="0.8"/>)
+        out << %(<rect x="#{format('%.1f', bx)}" y="#{format('%.1f', by)}" width="4" height="21" fill="#{accent}"/>)
+        out << %(<text x="#{format('%.1f', bx + 10)}" y="#{format('%.1f', by + 14)}" font-size="8.6" font-weight="800" fill="#0f172a">#{xml_esc(lbl)}</text>)
+      end
+
+      # ===================== QUAD 1: MAT CAT NGANG A-A =====================
+      # Ve hinh chieu ngang thung + hop ngan keo + phu kien duoi day hop Blum
+      inner_w1 = qw - 86.0
+      inner_h1 = qh - 76.0
+      draw_w_mm = rw
+      draw_h_mm = [is_legrabox ? (lg_p[:side_h] + 72.0) : (bh + 72.0), 185.0].max
+      sc1 = [inner_w1 / draw_w_mm, inner_h1 / draw_h_mm].min
+      ox1 = q1x + (qw - draw_w_mm * sc1) * 0.5
+      oy1_bot = q1y + qh - 32.0
+
+      # 2 tam hoi tu trai / phai
+      wall_h_px = draw_h_mm * sc1
+      dv_px     = [dv * sc1, 4.0].max
+      out << %(<rect x="#{format('%.1f', ox1)}" y="#{format('%.1f', oy1_bot - wall_h_px)}" width="#{format('%.1f', dv_px)}" height="#{format('%.1f', wall_h_px)}" fill="#e2e8f0" stroke="#334155" stroke-width="1"/>)
+      out << %(<rect x="#{format('%.1f', ox1 + rw * sc1 - dv_px)}" y="#{format('%.1f', oy1_bot - wall_h_px)}" width="#{format('%.1f', dv_px)}" height="#{format('%.1f', wall_h_px)}" fill="#e2e8f0" stroke="#334155" stroke-width="1"/>)
+      x_lw0 = ox1 + dv_px
+      x_lw1 = ox1 + rw * sc1 - dv_px
+      out << svg_dim_ext_h(x_lw0, x_lw1, oy1_bot - wall_h_px - 10.0, oy1_bot - wall_h_px, "LW = #{fmt_mm(w_lot)}", "#0f172a", 8.5)
+
+      z_base_px = oy1_bot - 28.0 * sc1
+      if is_concealed
+        gap_px = [gap * sc1, 3.0].max
+        sd_px  = [dv_nk * sc1, 5.0].max
+        bh_px  = [bh * sc1, 40.0].max
+        rec_px = [recess * sc1, 7.0].max
+        db_px  = [db_nk * sc1, 4.0].max
+        x_bl0  = x_lw0 + gap_px
+        x_br1  = x_lw1 - gap_px
+        x_in0  = x_bl0 + sd_px
+        x_in1  = x_br1 - sd_px
+        skw    = [w_lot - 2.0 * (gap + dv_nk), 40.0].max
+
+        # Thanh go trai & phai
+        out << %(<rect x="#{format('%.1f', x_bl0)}" y="#{format('%.1f', z_base_px - bh_px)}" width="#{format('%.1f', sd_px)}" height="#{format('%.1f', bh_px)}" fill="#fef3c7" stroke="#78350f" stroke-width="1.1"/>)
+        out << %(<rect x="#{format('%.1f', x_br1 - sd_px)}" y="#{format('%.1f', z_base_px - bh_px)}" width="#{format('%.1f', sd_px)}" height="#{format('%.1f', bh_px)}" fill="#fef3c7" stroke="#78350f" stroke-width="1.1"/>)
+        # Day hop thut len 13mm
+        y_bot_under = z_base_px - rec_px
+        out << %(<rect x="#{format('%.1f', x_in0)}" y="#{format('%.1f', y_bot_under - db_px)}" width="#{format('%.1f', [x_in1 - x_in0, 8.0].max)}" height="#{format('%.1f', db_px)}" fill="#fde68a" stroke="#78350f" stroke-width="1.0"/>)
+        # 2 ray am Blum chu L + giam chan BLUMOTION
+        r_fl_w = [3.5 * sc1, 2.5].max
+        r_fl_h = [35.0 * sc1, 16.0].max
+        r_tr_w = [22.0 * sc1, 12.0].max
+        r_tr_h = [11.0 * sc1, 5.0].max
+        # Left runner
+        out << %(<rect x="#{format('%.1f', x_lw0)}" y="#{format('%.1f', z_base_px - r_fl_h * 0.45)}" width="#{format('%.1f', r_fl_w)}" height="#{format('%.1f', r_fl_h)}" fill="#cbd5e1" stroke="#334155" stroke-width="0.9"/>)
+        out << %(<rect x="#{format('%.1f', x_lw0 + r_fl_w)}" y="#{format('%.1f', z_base_px - r_tr_h)}" width="#{format('%.1f', r_tr_w)}" height="#{format('%.1f', r_tr_h)}" fill="#94a3b8" stroke="#1e293b" stroke-width="0.9"/>)
+        # Right runner
+        out << %(<rect x="#{format('%.1f', x_lw1 - r_fl_w)}" y="#{format('%.1f', z_base_px - r_fl_h * 0.45)}" width="#{format('%.1f', r_fl_w)}" height="#{format('%.1f', r_fl_h)}" fill="#cbd5e1" stroke="#334155" stroke-width="0.9"/>)
+        out << %(<rect x="#{format('%.1f', x_lw1 - r_fl_w - r_tr_w)}" y="#{format('%.1f', z_base_px - r_tr_h)}" width="#{format('%.1f', r_tr_w)}" height="#{format('%.1f', r_tr_h)}" fill="#94a3b8" stroke="#1e293b" stroke-width="0.9"/>)
+        # Khoa cam mau cam Blum duoi day hop (T51.1700.04 / T51.7601)
+        lk_w = [(is_movento ? 34.0 : 28.0) * sc1, 14.0].max
+        lk_h = [11.0 * sc1, 6.0].max
+        out << %(<rect x="#{format('%.1f', x_in0 + 1.0)}" y="#{format('%.1f', y_bot_under)}" width="#{format('%.1f', lk_w)}" height="#{format('%.1f', lk_h)}" rx="1.5" fill="#f97316" stroke="#9a3412" stroke-width="0.9"/>)
+        out << %(<rect x="#{format('%.1f', x_in1 - 1.0 - lk_w)}" y="#{format('%.1f', y_bot_under)}" width="#{format('%.1f', lk_w)}" height="#{format('%.1f', lk_h)}" rx="1.5" fill="#f97316" stroke="#9a3412" stroke-width="0.9"/>)
+
+        # Thanh on dinh ngang ZS7M duoi day hop
+        if use_stab
+          st_y = y_bot_under + lk_h + 2.0
+          out << %(<rect x="#{format('%.1f', x_in0 + lk_w + 4.0)}" y="#{format('%.1f', st_y)}" width="#{format('%.1f', [x_in1 - x_in0 - 2.0 * lk_w - 8.0, 14.0].max)}" height="4.0" fill="#475569" stroke="#0f172a" stroke-width="0.7"/>)
+        end
+        if dspec[:tipon_on]
+          tp_y = y_bot_under + 3.0
+          out << %(<line x1="#{format('%.1f', x_in0 + lk_w + 2.0)}" y1="#{format('%.1f', tp_y)}" x2="#{format('%.1f', x_in1 - lk_w - 2.0)}" y2="#{format('%.1f', tp_y)}" stroke="#ea580c" stroke-width="2.0" stroke-dasharray="5,2"/>)
+        end
+
+        # Dimensions & Leader Notes
+        out << svg_dim_h(x_in0, x_in1, y_bot_under - db_px - 10.0, "SKW = #{fmt_mm(skw)} (LW−#{fmt_mm(2.0 * (gap + dv_nk))})", 3.5, "#1d4ed8", 8.0)
+        out << svg_dim_v(x_br1 + 14.0, z_base_px - bh_px, z_base_px, "H=#{fmt_mm(bh)}", 3.2, "#0f172a", 7.8)
+        out << svg_leader_note(x_in0 + lk_w * 0.5, y_bot_under + lk_h * 0.5, q1x + 18.0, oy1_bot - 6.0, "Khóa cam #{dspec[:lock_code]} (dưới đáy)", "start", "#c2410c", 7.5)
+        out << svg_leader_note(x_in1 - 8.0, y_bot_under - db_px * 0.5, q1x + qw - 14.0, oy1_bot - 6.0, "Thụt đáy #{fmt_mm(recess)}mm · Khe #{fmt_mm(gap)}mm", "end", "#dc2626", 7.5)
+        if use_stab
+          out << %(<text x="#{format('%.1f', (x_in0 + x_in1) * 0.5)}" y="#{format('%.1f', oy1_bot + 9.0)}" text-anchor="middle" font-size="7.4" font-weight="700" fill="#334155">Thanh ổn định ZS7M (Trục cắt #{fmt_mm(shaft_cut)}mm)#{dspec[:tipon_on] ? ' + TIP-ON T60L7' : ''}</text>)
+        elsif dspec[:tipon_on]
+          out << %(<text x="#{format('%.1f', (x_in0 + x_in1) * 0.5)}" y="#{format('%.1f', oy1_bot + 9.0)}" text-anchor="middle" font-size="7.4" font-weight="700" fill="#c2410c">Có bộ nhấn mở TIP-ON BLUMOTION T60L7 + T60.1125W dưới đáy</text>)
+        end
+      else
+        # LEGRABOX (12.8mm Orion Grey) / TANDEMBOX Antaro
+        s_thk   = is_legrabox ? 12.8 : 14.0
+        s_h_mm  = is_legrabox ? lg_p[:side_h] : [bh, 92.0].min
+        w_bot_m = [w_lot - (is_legrabox ? 35.0 : 75.0), 60.0].max
+        s_px    = [s_thk * sc1, 5.0].max
+        sh_px   = [s_h_mm * sc1, 36.0].max
+        db_px   = [db_nk * sc1, 5.5].max
+        off_px  = [(is_legrabox ? 7.2 : 14.0) * sc1, 4.0].max
+        x_sl0   = x_lw0 + off_px
+        x_sr1   = x_lw1 - off_px
+        w_b_px  = [w_bot_m * sc1, 20.0].max
+        x_b0    = (x_lw0 + x_lw1 - w_b_px) * 0.5
+
+        out << %(<rect x="#{format('%.1f', x_sl0)}" y="#{format('%.1f', z_base_px - sh_px)}" width="#{format('%.1f', s_px)}" height="#{format('%.1f', sh_px)}" fill="#4b5563" stroke="#111827" stroke-width="1.1"/>)
+        out << %(<rect x="#{format('%.1f', x_sr1 - s_px)}" y="#{format('%.1f', z_base_px - sh_px)}" width="#{format('%.1f', s_px)}" height="#{format('%.1f', sh_px)}" fill="#4b5563" stroke="#111827" stroke-width="1.1"/>)
+        out << %(<rect x="#{format('%.1f', x_b0)}" y="#{format('%.1f', z_base_px - db_px - 3.0)}" width="#{format('%.1f', w_b_px)}" height="#{format('%.1f', db_px)}" fill="#fde68a" stroke="#78350f" stroke-width="1.0"/>)
+        # Ray tu 750/753 & khoa gai day
+        out << %(<rect x="#{format('%.1f', x_lw0)}" y="#{format('%.1f', z_base_px - 3.0)}" width="#{format('%.1f', [24.0 * sc1, 12.0].max)}" height="7.5" fill="#94a3b8" stroke="#1e293b" stroke-width="0.9"/>)
+        out << %(<rect x="#{format('%.1f', x_lw1 - [24.0 * sc1, 12.0].max)}" y="#{format('%.1f', z_base_px - 3.0)}" width="#{format('%.1f', [24.0 * sc1, 12.0].max)}" height="7.5" fill="#94a3b8" stroke="#1e293b" stroke-width="0.9"/>)
+        out << %(<rect x="#{format('%.1f', x_b0 + 3.0)}" y="#{format('%.1f', z_base_px - 2.0)}" width="12.0" height="6.0" fill="#f97316" stroke="#9a3412" stroke-width="0.8"/>)
+        out << %(<rect x="#{format('%.1f', x_b0 + w_b_px - 15.0)}" y="#{format('%.1f', z_base_px - 2.0)}" width="12.0" height="6.0" fill="#f97316" stroke="#9a3412" stroke-width="0.8"/>)
+        if dspec[:tipon_on]
+          out << %(<line x1="#{format('%.1f', x_b0 + 16.0)}" y1="#{format('%.1f', z_base_px + 2.0)}" x2="#{format('%.1f', x_b0 + w_b_px - 16.0)}" y2="#{format('%.1f', z_base_px + 2.0)}" stroke="#ea580c" stroke-width="2.0" stroke-dasharray="5,2"/>)
+        end
+        ded_lbl = is_legrabox ? "LW−35" : "LW−75"
+        out << svg_dim_h(x_b0, x_b0 + w_b_px, z_base_px - db_px - 14.0, "Đáy 16mm = #{fmt_mm(w_bot_m)} (#{ded_lbl})", 3.5, "#1d4ed8", 8.0)
+        out << svg_dim_v(x_sr1 + 14.0, z_base_px - sh_px, z_base_px, "H=#{fmt_mm(s_h_mm)}", 3.2, "#0f172a", 7.8)
+        out << svg_leader_note(x_sl0 + s_px * 0.5, z_base_px - sh_px * 0.5, q1x + 16.0, oy1_bot - 4.0, "Thành thép #{fmt_mm(s_thk)}mm (#{is_legrabox ? "LEGRABOX #{lg_p[:code]}" : 'TANDEMBOX'})", "start", "#1e293b", 7.5)
+        out << svg_leader_note(x_b0 + w_b_px - 9.0, z_base_px + 1.0, q1x + qw - 14.0, oy1_bot - 4.0, "Ray #{dspec[:runner_code]} + Khóa đáy", "end", "#c2410c", 7.5)
+      end
+
+      # ===================== QUAD 2: MAT DAY HOP NHIN TU DUOI LEN =====================
+      inner_w2 = qw - 104.0
+      inner_h2 = qh - 76.0
+      w_plan_m = is_concealed ? [w_lot - 2.0 * gap, 80.0].max : w_lot
+      d_plan_m = d_box
+      sc2 = [inner_w2 / w_plan_m, inner_h2 / d_plan_m].min
+      pw2 = w_plan_m * sc2
+      ph2 = d_plan_m * sc2
+      ox2 = q2x + (qw - pw2) * 0.5
+      oy2 = q2y + 34.0 + (inner_h2 - ph2) * 0.5
+
+      # Khung day hop (Bottom-Up View: Tren = MAT HAU, Duoi = MAT TRUOC)
+      out << %(<rect x="#{format('%.1f', ox2)}" y="#{format('%.1f', oy2)}" width="#{format('%.1f', pw2)}" height="#{format('%.1f', ph2)}" fill="#fffbeb" stroke="#78350f" stroke-width="1.2"/>)
+      sd2 = [(is_concealed ? dv_nk : (is_legrabox ? 12.8 : 14.0)) * sc2, 4.0].max
+      out << %(<rect x="#{format('%.1f', ox2)}" y="#{format('%.1f', oy2)}" width="#{format('%.1f', sd2)}" height="#{format('%.1f', ph2)}" fill="#{is_concealed ? '#fde68a' : '#64748b'}" stroke="#334155" stroke-width="0.8"/>)
+      out << %(<rect x="#{format('%.1f', ox2 + pw2 - sd2)}" y="#{format('%.1f', oy2)}" width="#{format('%.1f', sd2)}" height="#{format('%.1f', ph2)}" fill="#{is_concealed ? '#fde68a' : '#64748b'}" stroke="#334155" stroke-width="0.8"/>)
+      # Thanh ray 2 ben
+      tr2 = [20.0 * sc2, 8.0].max
+      out << %(<rect x="#{format('%.1f', ox2 + sd2 * 0.3)}" y="#{format('%.1f', oy2 + 4.0)}" width="#{format('%.1f', tr2)}" height="#{format('%.1f', [ph2 - 8.0, 14.0].max)}" fill="#cbd5e1" fill-opacity="0.72" stroke="#475569" stroke-width="0.8" stroke-dasharray="3,2"/>)
+      out << %(<rect x="#{format('%.1f', ox2 + pw2 - sd2 * 0.3 - tr2)}" y="#{format('%.1f', oy2 + 4.0)}" width="#{format('%.1f', tr2)}" height="#{format('%.1f', [ph2 - 8.0, 14.0].max)}" fill="#cbd5e1" fill-opacity="0.72" stroke="#475569" stroke-width="0.8" stroke-dasharray="3,2"/>)
+
+      # Khoa cam mau cam goc truoc (phia duoi oy2 + ph2)
+      lk2_w = [(is_movento ? 34.0 : 28.0) * sc2, 14.0].max
+      lk2_h = [(is_movento ? 56.0 : 46.0) * sc2, 18.0].max
+      out << %(<rect x="#{format('%.1f', ox2 + sd2 + 1.0)}" y="#{format('%.1f', oy2 + ph2 - sd2 - lk2_h)}" width="#{format('%.1f', lk2_w)}" height="#{format('%.1f', lk2_h)}" rx="2" fill="#f97316" stroke="#9a3412" stroke-width="1"/>)
+      out << %(<rect x="#{format('%.1f', ox2 + pw2 - sd2 - 1.0 - lk2_w)}" y="#{format('%.1f', oy2 + ph2 - sd2 - lk2_h)}" width="#{format('%.1f', lk2_w)}" height="#{format('%.1f', lk2_h)}" rx="2" fill="#f97316" stroke="#9a3412" stroke-width="1"/>)
+      out << %(<text x="#{format('%.1f', ox2 + pw2 * 0.5)}" y="#{format('%.1f', oy2 + ph2 - sd2 - lk2_h * 0.45)}" text-anchor="middle" font-size="7.3" font-weight="800" fill="#c2410c">#{xml_esc(is_concealed ? "Khóa #{dspec[:lock_code]} (T/P)" : "Khóa gài đáy + Bas ZSF.35A2")}</text>)
+
+      # Khau hau 33x15 + Lo moc O6 (phia tren oy2)
+      if is_concealed
+        nw2 = [33.0 * sc2, 10.0].max
+        out << %(<rect x="#{format('%.1f', ox2 + sd2)}" y="#{format('%.1f', oy2)}" width="#{format('%.1f', nw2)}" height="#{format('%.1f', [sd2 + 4.0, 9.0].max)}" fill="#fecaca" stroke="#dc2626" stroke-width="0.9"/>)
+        out << %(<rect x="#{format('%.1f', ox2 + pw2 - sd2 - nw2)}" y="#{format('%.1f', oy2)}" width="#{format('%.1f', nw2)}" height="#{format('%.1f', [sd2 + 4.0, 9.0].max)}" fill="#fecaca" stroke="#dc2626" stroke-width="0.9"/>)
+        out << %(<circle cx="#{format('%.1f', ox2 + sd2 + 7.0 * sc2)}" cy="#{format('%.1f', oy2 + 3.0)}" r="2.2" fill="#dc2626"/>)
+        out << %(<circle cx="#{format('%.1f', ox2 + pw2 - sd2 - 7.0 * sc2)}" cy="#{format('%.1f', oy2 + 3.0)}" r="2.2" fill="#dc2626"/>)
+        out << %(<text x="#{format('%.1f', ox2 + pw2 * 0.5)}" y="#{format('%.1f', oy2 + 12.0)}" text-anchor="middle" font-size="7.1" font-weight="700" fill="#dc2626">MẶT HẬU • Khấu 33×15 + Chốt móc Ø6</text>)
+      else
+        out << %(<text x="#{format('%.1f', ox2 + pw2 * 0.5)}" y="#{format('%.1f', oy2 + 12.0)}" text-anchor="middle" font-size="7.1" font-weight="700" fill="#334155">MẶT HẬU (Bas ZB7 • Rộng #{fmt_mm(w_lot - (is_legrabox ? 38.0 : 87.0))})</text>)
+      end
+
+      # Thanh on dinh ngang ZS7M duoi day (phia gan hau)
+      if use_stab
+        sy2 = oy2 + ph2 * 0.28
+        out << %(<rect x="#{format('%.1f', ox2 + sd2 + 4.0)}" y="#{format('%.1f', oy2 + 16.0)}" width="5.5" height="#{format('%.1f', [ph2 - lk2_h - 30.0, 20.0].max)}" fill="#475569"/>)
+        out << %(<rect x="#{format('%.1f', ox2 + pw2 - sd2 - 9.5)}" y="#{format('%.1f', oy2 + 16.0)}" width="5.5" height="#{format('%.1f', [ph2 - lk2_h - 30.0, 20.0].max)}" fill="#475569"/>)
+        out << %(<rect x="#{format('%.1f', ox2 + sd2 + 10.0)}" y="#{format('%.1f', sy2 - 5.0)}" width="12.0" height="10.0" rx="1.5" fill="#1e293b"/>)
+        out << %(<rect x="#{format('%.1f', ox2 + pw2 - sd2 - 22.0)}" y="#{format('%.1f', sy2 - 5.0)}" width="12.0" height="10.0" rx="1.5" fill="#1e293b"/>)
+        out << %(<line x1="#{format('%.1f', ox2 + sd2 + 22.0)}" y1="#{format('%.1f', sy2)}" x2="#{format('%.1f', ox2 + pw2 - sd2 - 22.0)}" y2="#{format('%.1f', sy2)}" stroke="#0f172a" stroke-width="3.2"/>)
+        out << %(<text x="#{format('%.1f', ox2 + pw2 * 0.5)}" y="#{format('%.1f', sy2 - 6.0)}" text-anchor="middle" font-size="7.2" font-weight="800" fill="#0f172a">ZS7M • Trục cắt LW−315 = #{fmt_mm(shaft_cut)}mm</text>)
+      end
+
+      # Bo TIP-ON BLUMOTION duoi day (phia truoc)
+      if dspec[:tipon_on]
+        ty2 = oy2 + ph2 - sd2 - lk2_h - 16.0
+        out << %(<rect x="#{format('%.1f', ox2 + sd2 + 4.0)}" y="#{format('%.1f', ty2 - 6.0)}" width="16.0" height="12.0" rx="1.5" fill="#334155" stroke="#ea580c" stroke-width="0.9"/>)
+        out << %(<rect x="#{format('%.1f', ox2 + pw2 - sd2 - 20.0)}" y="#{format('%.1f', ty2 - 6.0)}" width="16.0" height="12.0" rx="1.5" fill="#334155" stroke="#ea580c" stroke-width="0.9"/>)
+        out << %(<line x1="#{format('%.1f', ox2 + sd2 + 20.0)}" y1="#{format('%.1f', ty2)}" x2="#{format('%.1f', ox2 + pw2 - sd2 - 20.0)}" y2="#{format('%.1f', ty2)}" stroke="#ea580c" stroke-width="2.4"/>)
+        out << %(<text x="#{format('%.1f', ox2 + pw2 * 0.5)}" y="#{format('%.1f', ty2 - 6.0)}" text-anchor="middle" font-size="7.2" font-weight="800" fill="#c2410c">TIP-ON BLUMOTION T60L7 + Thanh đồng bộ T60.1125W</text>)
+      end
+
+      out << svg_dim_ext_v(ox2 - 14.0, oy2, oy2 + ph2, ox2, "SKL = #{fmt_mm(d_box)} (NL−10)", "#dc2626", 8.0)
+      out << svg_dim_ext_h(ox2, ox2 + pw2, oy2 + ph2 + 13.0, oy2 + ph2, "MẶT TRƯỚC • Rộng #{fmt_mm(w_plan_m)}", "#0f172a", 8.0)
+
+      # ===================== QUAD 3: GIA CONG HAU / ZSF + HE LO SYSTEM 32 =====================
+      # Nua tren Q3: Chi tiet khau hau 33x15 + Lo moc O6 (hoac Khoan mat canh ZSF.35A2)
+      top3_y = q3y + 26.0
+      top3_h = (qh - 30.0) * 0.50
+      if is_concealed
+        # Ve chi tiet tam hau phia duoi (goc trai & phai khau 33x15 + lo O6 @ Z=11, X=7)
+        bw3 = qw - 92.0
+        bh3 = top3_h - 36.0
+        bx3 = q3x + 46.0
+        by3 = top3_y + 18.0
+        nw_px = [bw3 * 0.14, 24.0].max
+        nh_px = [bh3 * 0.34, 18.0].max
+        # Hinh da giac tam hau bi khau 2 goc duoi
+        pts_back = [
+          [bx3, by3], [bx3 + bw3, by3], [bx3 + bw3, by3 + bh3 - nh_px],
+          [bx3 + bw3 - nw_px, by3 + bh3 - nh_px], [bx3 + bw3 - nw_px, by3 + bh3],
+          [bx3 + nw_px, by3 + bh3], [bx3 + nw_px, by3 + bh3 - nh_px], [bx3, by3 + bh3 - nh_px]
+        ].map { |px, py| "#{format('%.1f', px)},#{format('%.1f', py)}" }.join(" ")
+        out << %(<polygon points="#{pts_back}" fill="#fef3c7" stroke="#78350f" stroke-width="1.2"/>)
+        # 2 lo khoan O6 x 10mm (cach mep duoi 11mm, cach mep trong 7mm)
+        px_l6 = bx3 + nw_px * 0.45
+        px_r6 = bx3 + bw3 - nw_px * 0.45
+        py_6  = by3 + bh3 - nh_px - 8.0
+        out << %(<circle cx="#{format('%.1f', px_l6)}" cy="#{format('%.1f', py_6)}" r="3.6" fill="#ffffff" stroke="#dc2626" stroke-width="1.3"/>)
+        out << %(<circle cx="#{format('%.1f', px_r6)}" cy="#{format('%.1f', py_6)}" r="3.6" fill="#ffffff" stroke="#dc2626" stroke-width="1.3"/>)
+        out << %(<text x="#{format('%.1f', bx3 + bw3 * 0.5)}" y="#{format('%.1f', by3 + bh3 * 0.36)}" text-anchor="middle" font-size="8.2" font-weight="800" fill="#78350f">TẤM HẬU NGĂN KÉO (SKW = #{fmt_mm([w_lot - 2.0 * (gap + dv_nk), 40.0].max)}mm)</text>)
+        out << %(<text x="#{format('%.1f', bx3 + bw3 * 0.5)}" y="#{format('%.1f', by3 + bh3 * 0.58)}" text-anchor="middle" font-size="7.5" fill="#dc2626">Khấu 2 góc dưới: 33×15mm • Khoan 2 lỗ móc Ø6 sâu 10mm (Z=11mm, X=7mm)</text>)
+        out << svg_dim_h(bx3, bx3 + nw_px, by3 + bh3 + 9.0, "33", 2.8, "#dc2626", 7.6)
+        out << svg_dim_v(bx3 - 10.0, by3 + bh3 - nh_px, by3 + bh3, "15", 2.8, "#dc2626", 7.6)
+        out << svg_leader_note(px_r6, py_6, bx3 + bw3 - 6.0, by3 + 8.0, "Ø6×10 (Z=11, X=7)", "end", "#dc2626", 7.4)
+      else
+        # Khoan mat canh LEGRABOX / TANDEMBOX ZSF.35A2
+        bx3 = q3x + 30.0
+        by3 = top3_y + 12.0
+        bw3 = qw - 60.0
+        bh3 = top3_h - 24.0
+        out << %(<rect x="#{format('%.1f', bx3)}" y="#{format('%.1f', by3)}" width="#{format('%.1f', bw3)}" height="#{format('%.1f', bh3)}" fill="#f8fafc" stroke="#334155" stroke-width="1.1"/>)
+        [bx3 + 28.0, bx3 + bw3 - 28.0].each do |hx3|
+          out << %(<circle cx="#{format('%.1f', hx3)}" cy="#{format('%.1f', by3 + bh3 * 0.35)}" r="3.8" fill="#fee2e2" stroke="#dc2626" stroke-width="1.2"/>)
+          out << %(<circle cx="#{format('%.1f', hx3)}" cy="#{format('%.1f', by3 + bh3 * 0.68)}" r="3.8" fill="#fee2e2" stroke="#dc2626" stroke-width="1.2"/>)
+        end
+        out << %(<text x="#{format('%.1f', bx3 + bw3 * 0.5)}" y="#{format('%.1f', by3 + bh3 * 0.34)}" text-anchor="middle" font-size="8.2" font-weight="800" fill="#0f172a">KHOAN MẶT SAU CÁNH — BAS BLUM ZSF.35A2</text>)
+        out << %(<text x="#{format('%.1f', bx3 + bw3 * 0.5)}" y="#{format('%.1f', by3 + bh3 * 0.56)}" text-anchor="middle" font-size="7.6" fill="#dc2626">Tâm ngang: 14 + FA (trùm cạnh) • Pitch đứng: 32mm • Mũi Ø10 × sâu 12mm</text>)
+        out << %(<text x="#{format('%.1f', bx3 + bw3 * 0.5)}" y="#{format('%.1f', by3 + bh3 * 0.78)}" text-anchor="middle" font-size="7.5" fill="#334155">Chiều cao hậu gỗ #{is_legrabox ? "LEGRABOX #{lg_p[:code]} = #{fmt_mm(lg_p[:back_h])}mm (N:39/M:63/K:101/C:148/F:212)" : "TANDEMBOX = H − 16mm"}</text>)
+      end
+
+      # Nua duoi Q3: So do lo bat ray System 32 tren mat trong Hoi tu
+      bot3_y = q3y + 24.0 + top3_h + 6.0
+      bot3_h = qh - 32.0 - top3_h - 6.0
+      out << %(<line x1="#{format('%.1f', q3x + 8.0)}" y1="#{format('%.1f', bot3_y - 3.0)}" x2="#{format('%.1f', q3x + qw - 8.0)}" y2="#{format('%.1f', bot3_y - 3.0)}" stroke="#cbd5e1" stroke-width="0.9"/>)
+      side_holes = (dspec[:holes] || []).select { |h| h["panel"] == "both_sides" }
+      z_rail_mm  = side_holes.first ? side_holes.first["z"].to_f : 37.0
+      out << %(<text x="#{format('%.1f', q3x + 12.0)}" y="#{format('%.1f', bot3_y + 11.0)}" font-size="8.0" font-weight="800" fill="#1e3a8a">TỌA ĐỘ KHOAN HỒI TỦ SYSTEM 32 (Ø5×12 · Z=#{fmt_mm(z_rail_mm)}mm · LT min = #{fmt_mm(nl + 3.0)}mm)</text>)
+
+      rx0 = q3x + 28.0
+      rx1 = q3x + qw - 24.0
+      ry_rail = bot3_y + bot3_h * 0.54
+      max_y_mm = [st, nl + 40.0].max
+      out << %(<rect x="#{format('%.1f', rx0)}" y="#{format('%.1f', ry_rail - 12.0)}" width="#{format('%.1f', rx1 - rx0)}" height="24.0" rx="2" fill="#f1f5f9" stroke="#475569" stroke-width="1"/>)
+      out << %(<line x1="#{format('%.1f', rx0)}" y1="#{format('%.1f', ry_rail - 18.0)}" x2="#{format('%.1f', rx0)}" y2="#{format('%.1f', ry_rail + 18.0)}" stroke="#dc2626" stroke-width="1.4"/>)
+      out << %(<text x="#{format('%.1f', rx0)}" y="#{format('%.1f', ry_rail + 28.0)}" font-size="7.0" font-weight="700" fill="#dc2626">Y=0 (Mép trước)</text>)
+      side_holes.each_with_index do |h, hi|
+        hy_mm = h["y"].to_f
+        hx_px = rx0 + (hy_mm / max_y_mm) * (rx1 - rx0)
+        out << %(<circle cx="#{format('%.1f', hx_px)}" cy="#{format('%.1f', ry_rail)}" r="3.2" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.4"/>)
+        lbl_y = hi.even? ? (ry_rail - 16.0) : (ry_rail + 22.0)
+        out << %(<text x="#{format('%.1f', hx_px)}" y="#{format('%.1f', lbl_y)}" text-anchor="middle" font-size="7.1" font-weight="700" fill="#1e3a8a">#{fmt_mm(hy_mm)}</text>)
+      end
+
+      # ===================== QUAD 4: BANG CAT VAN & MA PHU KIEN BLUM =====================
+      ty4 = q4y + 28.0
+      tx4 = q4x + 10.0
+      tw4 = qw - 20.0
+      out << %(<rect x="#{format('%.1f', tx4)}" y="#{format('%.1f', ty4)}" width="#{format('%.1f', tw4)}" height="22" rx="3" fill="#fff7ed" stroke="#fdba74" stroke-width="0.9"/>)
+      out << %(<text x="#{format('%.1f', tx4 + 8.0)}" y="#{format('%.1f', ty4 + 14.0)}" font-size="8.0" font-weight="800" fill="#9a3412">#{xml_esc(fam_title)}  •  SL: #{s[:nk_cnt]} ngăn  •  Tải: #{dspec[:load_kg]}</text>)
+
+      rows4 = []
+      if is_concealed
+        skw_v = [w_lot - 2.0 * (gap + dv_nk), 40.0].max
+        rows4 << ["Thành Trái / Phải (#{fmt_mm(dv_nk)}mm)", "#{fmt_mm(d_box)} × #{fmt_mm(bh)} mm", "SL: #{s[:nk_cnt] * 2} • SKL = NL−10"]
+        rows4 << ["Thành Trước / Sau (#{fmt_mm(dv_nk)}mm)", "#{fmt_mm(skw_v)} × #{fmt_mm(bh)} mm", "SKW = LW−#{fmt_mm(2.0 * (gap + dv_nk))} • Khấu 33×15"]
+        rows4 << ["Đáy hộp thụt 13mm (#{fmt_mm(db_nk)}mm)", "#{fmt_mm(skw_v)} × #{fmt_mm([d_box - 2.0 * dv_nk, 40.0].max)} mm", "Thụt lên #{fmt_mm(recess)}mm chứa khóa & ray"]
+        rows4 << ["Ray âm Blum (Chính hãng)", dspec[:runner_code], "NL=#{fmt_mm(nl)}mm • LT min=#{fmt_mm(nl + 3.0)}mm"]
+        rows4 << ["Khóa đáy hộp Blum (Cam)", is_movento ? "T51.7601 + 298.7600" : "T51.1700.04", is_movento ? "Chỉnh 4D (Cao/Ngang/Nghiêng/Sâu)" : "Chỉnh cao +3mm (Trái+Phải)"]
+        rows4 << ["Bas chỉnh mặt cánh", "295.1000", "Căn khe mặt cánh 2D (±2mm)"]
+        rows4 << ["Thanh ổn định ngang đáy", use_stab ? "ZS7M (Trục #{fmt_mm(shaft_cut)}mm)" : "Không kích hoạt", use_stab ? "LW−315mm • Chống lắc tủ rộng" : "Khuyên bật khi rộng ≥600mm"]
+        rows4 << ["Nhấn mở TIP-ON BLUMOTION", dspec[:tipon_on] ? "T60L7 + T60.1125W" : "BLUMOTION tiêu chuẩn", dspec[:tipon_on] ? "Đặt dưới đáy hộp không tay nắm" : "Giảm chấn tích hợp sẵn trong ray"]
+      elsif is_legrabox
+        rows4 << ["Đáy hộp gỗ 16mm", "#{fmt_mm([w_lot - 35.0, 60.0].max)} × #{fmt_mm(d_box)} mm", "Công thức Blum: LW−35 × NL−10"]
+        rows4 << ["Thành hậu gỗ 16mm", "#{fmt_mm([w_lot - 38.0, 50.0].max)} × #{fmt_mm(lg_p[:back_h])} mm", "Hệ #{lg_p[:code]} (LW−38 × #{fmt_mm(lg_p[:back_h])}mm)"]
+        rows4 << ["Ray tủ Blum LEGRABOX", dspec[:runner_code], "NL=#{fmt_mm(nl)}mm • Tải #{dspec[:load_kg]}"]
+        rows4 << ["Thành thép mảnh 12.8mm", "770#{lg_p[:code]}#{fmt_mm(nl)}0S (Orion Grey)", "Cao #{fmt_mm(lg_p[:side_h])}mm • Kèm khóa gài đáy"]
+        rows4 << ["Bas bắt mặt cánh", "ZSF.35A2 (Trái + Phải)", "Khoan cánh 14+FA • Ø10×12mm"]
+        rows4 << ["Bas bắt hậu gỗ", "ZB7#{lg_p[:code]}000S (Trái + Phải)", "Bắt liên kết hậu gỗ & thành thép"]
+        rows4 << ["Nhấn mở TIP-ON BLUMOTION", dspec[:tipon_on] ? "T60L7 + T60.1125W" : "BLUMOTION S tiêu chuẩn", dspec[:tipon_on] ? "Lắp dưới đáy hộp LEGRABOX" : "Giảm chấn đồng bộ tích hợp"]
+      else
+        rows4 << ["Đáy hộp gỗ 16mm", "#{fmt_mm([w_lot - 75.0, 60.0].max)} × #{fmt_mm([d_box - 10.0, 80.0].max)} mm", "Công thức: LW−75 × NL−20"]
+        rows4 << ["Thành hậu gỗ 16mm", "#{fmt_mm([w_lot - 87.0, 50.0].max)} × #{fmt_mm([bh - db_nk, 40.0].max)} mm", "Công thức: LW−87"]
+        rows4 << ["Ray TANDEMBOX Antaro", dspec[:runner_code], "NL=#{fmt_mm(nl)}mm • Tải #{dspec[:load_kg]}"]
+        rows4 << ["Bas cánh + Bas hậu", "ZSF.35A2 + Z30B", "Kèm thành kim loại & lan can tròn"]
+      end
+
+      ry4 = ty4 + 28.0
+      row_h4 = 24.0
+      c1_w = tw4 * 0.34
+      c2_w = tw4 * 0.30
+      out << %(<rect x="#{format('%.1f', tx4)}" y="#{format('%.1f', ry4)}" width="#{format('%.1f', tw4)}" height="19" fill="#0f172a"/>)
+      out << %(<text x="#{format('%.1f', tx4 + 6)}" y="#{format('%.1f', ry4 + 13)}" font-size="7.6" font-weight="800" fill="#ffffff">HẠNG MỤC / PHỤ KIỆN</text>)
+      out << %(<text x="#{format('%.1f', tx4 + c1_w + 6)}" y="#{format('%.1f', ry4 + 13)}" font-size="7.6" font-weight="800" fill="#ffffff">KÍCH THƯỚC / MÃ BLUM</text>)
+      out << %(<text x="#{format('%.1f', tx4 + c1_w + c2_w + 6)}" y="#{format('%.1f', ry4 + 13)}" font-size="7.6" font-weight="800" fill="#ffffff">GHI CHÚ LẮP ĐẶT &amp; GIA CÔNG</text>)
+      ry4 += 19.0
+
+      rows4.each_with_index do |(col1, col2, col3), ridx|
+        bg = ridx.even? ? "#ffffff" : "#f8fafc"
+        out << %(<rect x="#{format('%.1f', tx4)}" y="#{format('%.1f', ry4)}" width="#{format('%.1f', tw4)}" height="#{format('%.1f', row_h4)}" fill="#{bg}" stroke="#e2e8f0" stroke-width="0.7"/>)
+        out << %(<line x1="#{format('%.1f', tx4 + c1_w)}" y1="#{format('%.1f', ry4)}" x2="#{format('%.1f', tx4 + c1_w)}" y2="#{format('%.1f', ry4 + row_h4)}" stroke="#e2e8f0" stroke-width="0.7"/>)
+        out << %(<line x1="#{format('%.1f', tx4 + c1_w + c2_w)}" y1="#{format('%.1f', ry4)}" x2="#{format('%.1f', tx4 + c1_w + c2_w)}" y2="#{format('%.1f', ry4 + row_h4)}" stroke="#e2e8f0" stroke-width="0.7"/>)
+        out << %(<text x="#{format('%.1f', tx4 + 6)}" y="#{format('%.1f', ry4 + 15)}" font-size="7.6" font-weight="700" fill="#0f172a">#{xml_esc(col1)}</text>)
+        out << %(<text x="#{format('%.1f', tx4 + c1_w + 6)}" y="#{format('%.1f', ry4 + 15)}" font-size="7.6" font-weight="800" fill="#c2410c">#{xml_esc(col2)}</text>)
+        out << %(<text x="#{format('%.1f', tx4 + c1_w + c2_w + 6)}" y="#{format('%.1f', ry4 + 15)}" font-size="7.4" fill="#334155">#{xml_esc(col3)}</text>)
+        ry4 += row_h4
+      end
+
       out.join("\n")
     end)
   end
@@ -2177,11 +2601,20 @@ module NB_TuBep_Pro
       end
     end
 
+    has_blum_drawer_fn = lambda do |s|
+      next false unless s && s[:nk_cnt].to_i >= 1 && !s[:has_pk]
+      cfg_s   = s[:cfg] || {}
+      chw_s   = respond_to?(:resolve_custom_hw_for_cabinet) ? resolve_custom_hw_for_cabinet(cfg_s) : nil
+      dspec_s = respond_to?(:resolve_drawer_slide_spec) ? resolve_drawer_slide_spec(cfg_s, s[:sauthung], s[:day_van], chw_s) : nil
+      dspec_s && respond_to?(:blum_drawer_slide?) && blum_drawer_slide?(dspec_s)
+    end
+
     sheet_jobs = []
     if dtype == "assembly"
       specs.each do |s|
         sheet_jobs << [:assembly_4quad, s] if cfg["include_carcass"]
         sheet_jobs << [:gable, s]          if cfg["include_gable"]
+        sheet_jobs << [:blum_drawer, s]    if cfg["include_carcass"] && has_blum_drawer_fn.call(s)
       end
       sheet_jobs << [:bom, nil] if cfg["include_bom"]
     elsif dtype == "technical"
@@ -2191,7 +2624,10 @@ module NB_TuBep_Pro
         sheet_jobs << [:tech_elev, nil]
       end
       if cfg["include_carcass"]
-        specs.each { |s| sheet_jobs << [:carcass, s] }
+        specs.each do |s|
+          sheet_jobs << [:carcass, s]
+          sheet_jobs << [:blum_drawer, s] if has_blum_drawer_fn.call(s)
+        end
       end
       sheet_jobs << [:bom, nil] if cfg["include_bom"]
     else
@@ -2204,6 +2640,7 @@ module NB_TuBep_Pro
         sheet_jobs << [:assembly_4quad, s] if cfg["include_carcass"]
         sheet_jobs << [:gable, s]          if cfg["include_gable"]
         sheet_jobs << [:carcass, s]        if cfg["include_carcass"]
+        sheet_jobs << [:blum_drawer, s]    if cfg["include_carcass"] && has_blum_drawer_fn.call(s)
       end
       sheet_jobs << [:bom, nil] if cfg["include_bom"]
     end
@@ -2226,6 +2663,8 @@ module NB_TuBep_Pro
         sheets_html << %(<section class="print-page" data-sheet="#{sno}">#{render_carcass_4quad_sheet(s, cfg, sno, total)}</section>)
       when :gable
         sheets_html << %(<section class="print-page" data-sheet="#{sno}">#{render_gable_cnc_sheet(s, cfg, sno, total)}</section>)
+      when :blum_drawer
+        sheets_html << %(<section class="print-page" data-sheet="#{sno}">#{render_blum_drawer_detail_sheet(s, cfg, sno, total)}</section>)
       when :bom
         sheets_html << render_bom_html_page(specs, cfg, sno, total)
       end

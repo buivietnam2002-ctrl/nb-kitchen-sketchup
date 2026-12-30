@@ -888,7 +888,15 @@ module NB_TuBep_Pro
     end
 
     # Ve tung module tu kem net dut chieu mo canh + nhan Ray / Phu kien / MRB / Tu lanh
-    ray_tags = { 1 => "Ray Bi", 2 => "Ray Âm", 3 => "Ray Hộp" }
+    ray_tags = {
+      1 => "Ray Bi",
+      2 => "Ray Âm Tandem",
+      3 => "LEGRABOX",
+      4 => "MOVENTO",
+      5 => "TANDEMBOX",
+      6 => "Häfele UM",
+      7 => "Matrix Slim"
+    }
     segs_w = []
     mods.each do |m|
       he = m["he_tu"].to_i
