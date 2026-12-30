@@ -1,6 +1,6 @@
 {
-  "version": "50.0",
-  "notes": "NB Tu Bep Pro V50.0: (1) Bo Dung Mat Bang & Mat Dung -> Tu dong dung Model 3D (Hatch gach/be tong/thach cao/san + 12 loai Cua di/Cua so/Cot/M&E + Tu chia khoang); (2) He Ngan keo Ray Bi / Ray Am (thut day 13mm + khau hau 33x15 + cam khoa) / Ray Hop kim loai kem lo khoan CNC 32mm; (3) Trinh Tao moi Phu kien & Bo Ray tuy chinh (Ten goi + Ket cau + Dinh vi lo CNC).",
+  "version": "50.1",
+  "notes": "NB Tu Bep Pro V50.1: (1) Fix loi tu bung modal Tao moi Ray & giam lag Bang dieu khien; (2) Plan Builder: them tuy chon tu dong dung Tu bep hay chi dung Mat bang kien truc; (3) Fix triet de loi goc L/U 1 nhanh ho tuong & quay nguoc mat canh, them Tu goc L 90 do khit tuong; (4) Bo sung May rua bat am tu (MRB) & Tu bao Tu lanh SBS (2D + 3D); (5) Phu kien tay nang Blum/Piston bo hinh ve 3D, chi giu lo khoan dinh vi CNC O5mm.",
   "files": [
     {
       "remote": "nb_tu_bep_pro/main.rb",

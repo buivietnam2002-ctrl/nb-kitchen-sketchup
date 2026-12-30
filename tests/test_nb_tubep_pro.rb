@@ -167,6 +167,7 @@ module Geom
       translation([p0.x, p0.y, p0.z]) * r * translation([-p0.x, -p0.y, -p0.z])
     end
     def *(other)
+      return other.transform(self) if other.is_a?(Point3d)
       a = @m; b = other.m
       out = Array.new(16, 0.0)
       4.times do |col|
@@ -364,9 +365,9 @@ module Sketchup
   class Entities
     include Enumerable
     def initialize; @list = []; end
-    def each(&b); @list.each(&b); end
+    def each(&b); @list.select(&:valid?).each(&b); end
     def clear!; @list.clear; end
-    def size; @list.size; end
+    def size; @list.count(&:valid?); end
     def add_group
       g = Group.new
       @list << g
@@ -861,31 +862,41 @@ class TestNBTuBepPro < Minitest::Test
     refute_nil find_part(inst_2d, "Canh_Trai")
     refute_nil find_part(inst_2d, "Canh_Phai")
 
-    # 2. Single flip-up door (n06 = 8) with Blum HK top (tn=2) & Piston (tn=6) + CNC top hinge plates
+    # 2. Single flip-up door (n06 = 8) with Blum HK top (tn=2) & Piston (tn=6) -> CNC positioning holes ONLY (no 3D lift body!)
     [2, 6].each do |tn|
       inst_fl, _ = build_cab("a02_he_tu" => 2, "lenx" => 800.0, "leny" => 350.0, "lenz" => 450.0, "n01_loai_canh" => 1, "n06_kieu_mo" => 8, "n26_tay_nang" => tn, "n08_bl_hien" => 1, "n07_mo_cua" => 50.0)
       refute_nil find_part(inst_fl, "Canh_Lat_Blum"), "Wall n06=8 tn=#{tn} missing Canh_Lat_Blum"
       assert find_parts(inst_fl, "Canh_De_BL_Lat_").size >= 2, "Wall n06=8 tn=#{tn} missing top CNC hinge plates"
+      all_names = inst_fl.definition.entities.grep(Sketchup::Group).map(&:name)
+      refute all_names.any? { |n| n =~ /Hop_Blum|Can_Tay_Nang|De_Piston/i }, "V50.1 must NOT draw 3D Blum/Piston hardware bodies (got #{all_names})"
       if tn == 6
-        assert find_part(inst_fl, "Canh_Piston_Trai"), "tn=6 missing 3D Canh_Piston_Trai"
-        assert find_part(inst_fl, "Canh_Piston_Phai"), "tn=6 missing 3D Canh_Piston_Phai"
+        assert find_part(inst_fl, "Canh_Lo_CNC_Piston_Trai"), "tn=6 missing Canh_Lo_CNC_Piston_Trai CNC holes"
+        assert find_part(inst_fl, "Canh_Lo_CNC_Piston_Phai"), "tn=6 missing Canh_Lo_CNC_Piston_Phai CNC holes"
+      else
+        assert find_part(inst_fl, "Canh_Lo_CNC_Blum_Trai"), "tn=#{tn} missing Canh_Lo_CNC_Blum_Trai CNC holes"
+        assert find_part(inst_fl, "Canh_Lo_CNC_Blum_Phai"), "tn=#{tn} missing Canh_Lo_CNC_Blum_Phai CNC holes"
       end
     end
 
-    # 3. Blum Aventos HF bifold double-flip (n06 = 9)
+    # 3. Blum Aventos HF bifold double-flip (n06 = 9) -> CNC holes only, no 3D Blum box/arm
     inst_hf, _ = build_cab("a02_he_tu" => 2, "lenx" => 900.0, "leny" => 350.0, "lenz" => 700.0, "n01_loai_canh" => 4, "n06_kieu_mo" => 9, "n08_bl_hien" => 1, "n07_mo_cua" => 60.0)
     refute_nil find_part(inst_hf, "Canh_BlumHF_Tren")
     refute_nil find_part(inst_hf, "Canh_BlumHF_Duoi")
     assert find_parts(inst_hf, "Canh_Ban_Le_Giua_HF_").size == 2, "Blum HF missing 2 middle hinges"
     assert find_parts(inst_hf, "Canh_De_BL_Tren_HF_").size >= 2, "Blum HF missing CNC top hinge plates"
+    assert find_part(inst_hf, "Canh_Lo_CNC_Blum_Trai"), "Blum HF missing Canh_Lo_CNC_Blum_Trai CNC holes"
+    assert find_part(inst_hf, "Canh_Lo_CNC_Blum_Phai"), "Blum HF missing Canh_Lo_CNC_Blum_Phai CNC holes"
+    assert_nil find_part(inst_hf, "Canh_Hop_Blum_Trai"), "Blum HF must NOT draw 3D Hop_Blum body"
+    assert_nil find_part(inst_hf, "Canh_Can_Tay_Nang_Trai"), "Blum HF must NOT draw 3D Can_Tay_Nang arm"
 
-    # 4. 2-tier independent Piston double-flip with divider shelf (n06 = 14)
+    # 4. 2-tier independent Piston double-flip with divider shelf (n06 = 14) -> CNC holes only
     inst_p2, _ = build_cab("a02_he_tu" => 2, "lenx" => 800.0, "leny" => 350.0, "lenz" => 720.0, "n01_loai_canh" => 1, "n06_kieu_mo" => 14, "n28_ty_le_hf" => 50.0, "n08_bl_hien" => 1, "n07_mo_cua" => 45.0)
     refute_nil find_part(inst_p2, "Dot_Ngan_Lat_2Tang"), "n06=14 missing Dot_Ngan_Lat_2Tang divider shelf"
     refute_nil find_part(inst_p2, "Canh_LatDoi_Duoi"), "n06=14 missing Canh_LatDoi_Duoi"
     refute_nil find_part(inst_p2, "Canh_LatDoi_Tren"), "n06=14 missing Canh_LatDoi_Tren"
-    assert find_part(inst_p2, "Canh_T1_Piston_Trai"), "n06=14 missing tier-1 piston"
-    assert find_part(inst_p2, "Canh_T2_Piston_Phai"), "n06=14 missing tier-2 piston"
+    assert find_part(inst_p2, "Canh_T1_Lo_CNC_Piston_Trai"), "n06=14 missing tier-1 piston CNC holes"
+    assert find_part(inst_p2, "Canh_T2_Lo_CNC_Piston_Phai"), "n06=14 missing tier-2 piston CNC holes"
+    assert_nil find_part(inst_p2, "Canh_T1_Piston_Trai"), "n06=14 must NOT draw 3D piston cylinder"
     assert find_parts(inst_p2, "De_BL_Lat_T1_").size >= 2, "n06=14 missing tier-1 top hinge plates"
     assert find_parts(inst_p2, "De_BL_Lat_T2_").size >= 2, "n06=14 missing tier-2 top hinge plates"
   end
@@ -927,7 +938,7 @@ class TestNBTuBepPro < Minitest::Test
     w1_spec = specs.find { |sp| sp[:name] == "W1_Blum_HF" }
     assert_equal %w[Canh_BlumHF_Duoi Canh_BlumHF_Tren], w1_spec[:geom_local][:doors].map { |d| d[:name] }.sort, "Blum HF must detect only its 2 real doors, never hardware boxes"
     payload = NB_TuBep_Pro.drawing_studio_payload({ "scope" => "all" })
-    assert_equal "50.0", payload[:version]
+    assert_equal "50.1", payload[:version]
     assert_equal 5, payload[:all_count]
     refute_empty payload[:preview_svg]
 
@@ -976,8 +987,8 @@ class TestNBTuBepPro < Minitest::Test
     assert_includes csv, "CK53"
     assert_includes csv, "Piston thủy lực cánh lật"
 
-    # 6. Verify V48.1 version & default GitHub Auto-Updater config
-    assert_equal "50.0", NB_TuBep_Pro::VERSION
+    # 6. Verify V50.1 version & default GitHub Auto-Updater config
+    assert_equal "50.1", NB_TuBep_Pro::VERSION
     assert_equal "buivietnam2002-ctrl/nb-kitchen-sketchup", NB_TuBep_Pro.updater_config["repo"]
   end
 
@@ -1398,6 +1409,155 @@ class TestNBTuBepPro < Minitest::Test
     ensure
       model.set_attribute(NB_TuBep_Pro::DICT_PLAN, "plan_json", "")
       File.delete(NB_TuBep_Pro.custom_hw_store_path) if File.exist?(NB_TuBep_Pro.custom_hw_store_path)
+    end
+  end
+
+  # ---------------- V50.1 REGRESSION SUITE: MODAL HIDDEN FIX, L-CORNER ALIGNMENT, AUTO-BUILD TOGGLE, MRB, FRIDGE & BLUM CNC-ONLY ----------------
+  def test_v50_1_modal_fix_l_corner_alignment_toggle_mrb_fridge_and_blum_cnc_only
+    model = Sketchup.active_model
+    begin
+      # 1. Verify panel.html hides #customHwModal by default and toggles .hidden (never unstyled .show!)
+      panel_html = File.read(File.expand_path("../nb_tu_bep_pro/panel.html", __dir__), encoding: "UTF-8")
+      assert_match(/<div[^>]+id="customHwModal"[^>]+class="modal-bg hidden"/, panel_html, "#customHwModal MUST have class='modal-bg hidden' so it stays hidden on panel open")
+      assert_includes panel_html, 'el("customHwModal").classList.remove("hidden")'
+      assert_includes panel_html, 'el("customHwModal").classList.add("hidden")'
+      refute_includes panel_html, 'el("customHwModal").classList.add("show")'
+
+      # 2. Verify auto_build_cabinets = false builds ONLY architecture (NB_KienTruc_Bep) and 0 cabinets!
+      cfg_arch = NB_TuBep_Pro.default_plan_config.merge(
+        "layout" => "L_left", "wall_a" => 3600.0, "wall_b" => 2400.0,
+        "auto_build_cabinets" => false, "replace_old" => true
+      )
+      res_arch = NB_TuBep_Pro.build_kitchen_3d_from_plan(cfg_arch)
+      assert res_arch["ok"], "Arch-only build failed: #{res_arch['message']}"
+      assert_equal 0, res_arch["cabinets_count"], "auto_build_cabinets=false must build 0 cabinets"
+      assert_equal true, res_arch["arch_only"]
+      assert model.active_entities.grep(Sketchup::Group).any? { |g| g.name == "NB_KienTruc_Bep" }
+      plan_svg_arch = NB_TuBep_Pro.render_plan_builder_plan_svg(cfg_arch)
+      assert_includes plan_svg_arch, "CHẾ ĐỘ CHỈ DỰNG MẶT BẰNG KIẾN TRÚC"
+      assert_equal "svg", REXML::Document.new(plan_svg_arch).root.name
+
+      # 3. Verify L_left, L_right, AND U layouts: EVERY Wall B & Wall C cabinet is mathematically FLUSH on its wall
+      #    and its door front faces STRICTLY INTO THE ROOM (never backward into the wall or detached)!
+      [
+        ["L_left",  3600.0, 2400.0, 2000.0],
+        ["L_right", 3600.0, 2400.0, 2000.0],
+        ["U",       3800.0, 2400.0, 2400.0]
+      ].each do |lay, wa, wb, wc|
+        cfg_l = NB_TuBep_Pro.default_plan_config.merge(
+          "layout" => lay, "wall_a" => wa, "wall_b" => wb, "wall_c" => wc,
+          "auto_build_cabinets" => true, "include_dishwasher" => true, "include_fridge" => true,
+          "replace_old" => true, "openings" => []
+        )
+        cfg_l["modules"] = NB_TuBep_Pro.auto_generate_plan_modules(cfg_l)
+        res_l = NB_TuBep_Pro.build_kitchen_3d_from_plan(cfg_l)
+        assert res_l["ok"], "#{lay} build failed: #{res_l['message']}"
+        assert res_l["cabinets_count"] >= 6, "#{lay} expected >= 6 cabinets"
+
+        cabs = model.active_entities.grep(Sketchup::ComponentInstance).select { |c| c.get_attribute(NB_TuBep_Pro::DICT_PLAN, "from_plan") == 1 }
+        base_d = cfg_l["base_d"].to_f
+
+        # Verify Wall A cabinets back flush at Y = base_d & doors face -Y
+        cabs_a = cabs.select { |c| c.get_attribute(NB_TuBep_Pro::DICT_PLAN, "plan_wall") == "A" }
+        assert cabs_a.any?, "#{lay} must have Wall A cabinets"
+        cabs_a.each do |c|
+          p = NB_TuBep_Pro.read_params(c)
+          tr = c.transformation
+          back_pt = tr * Geom::Point3d.new(0, p["leny"].mm, 0)
+          front_pt = tr * Geom::Point3d.new(0, 0, 0)
+          assert_in_delta base_d, back_pt.y.to_mm, 0.5, "#{lay} Wall A #{p['a01_ten_module']} back must touch Y=#{base_d}"
+          assert front_pt.y.to_mm < back_pt.y.to_mm, "#{lay} Wall A #{p['a01_ten_module']} doors must face -Y into room"
+        end
+
+        # Verify Wall B Left cabinets back flush at X = 0.0 & doors face +X INTO ROOM!
+        if lay == "L_left" || lay == "U"
+          cabs_bl = cabs.select { |c| c.get_attribute(NB_TuBep_Pro::DICT_PLAN, "plan_wall") == "B" }
+          assert cabs_bl.any?, "#{lay} must have Wall B Left cabinets"
+          cabs_bl.each do |c|
+            p = NB_TuBep_Pro.read_params(c)
+            tr = c.transformation
+            back_l  = tr * Geom::Point3d.new(0, p["leny"].mm, 0)
+            back_r  = tr * Geom::Point3d.new(p["lenx"].mm, p["leny"].mm, 0)
+            front_l = tr * Geom::Point3d.new(0, 0, 0)
+            assert_in_delta 0.0, back_l.x.to_mm, 0.5, "#{lay} Wall B Left #{p['a01_ten_module']} back-left must be flush on X=0 (was #{back_l.x.to_mm})"
+            assert_in_delta 0.0, back_r.x.to_mm, 0.5, "#{lay} Wall B Left #{p['a01_ten_module']} back-right must be flush on X=0 (was #{back_r.x.to_mm})"
+            assert_in_delta p["leny"], front_l.x.to_mm, 0.5, "#{lay} Wall B Left #{p['a01_ten_module']} front doors must be at X=+depth facing INTO room (+X)!"
+          end
+        end
+
+        # Verify Wall B Right (L_right) / Wall C Right (U) cabinets back flush at X = wa & doors face -X INTO ROOM!
+        if lay == "L_right" || lay == "U"
+          rw_id = (lay == "U") ? "C" : "B"
+          cabs_r = cabs.select { |c| c.get_attribute(NB_TuBep_Pro::DICT_PLAN, "plan_wall") == rw_id }
+          assert cabs_r.any?, "#{lay} must have right-wall (#{rw_id}) cabinets"
+          cabs_r.each do |c|
+            p = NB_TuBep_Pro.read_params(c)
+            tr = c.transformation
+            back_l  = tr * Geom::Point3d.new(0, p["leny"].mm, 0)
+            back_r  = tr * Geom::Point3d.new(p["lenx"].mm, p["leny"].mm, 0)
+            front_l = tr * Geom::Point3d.new(0, 0, 0)
+            assert_in_delta wa, back_l.x.to_mm, 0.5, "#{lay} Wall #{rw_id} Right #{p['a01_ten_module']} back-left must be flush on X=#{wa} (was #{back_l.x.to_mm})"
+            assert_in_delta wa, back_r.x.to_mm, 0.5, "#{lay} Wall #{rw_id} Right #{p['a01_ten_module']} back-right must be flush on X=#{wa} (was #{back_r.x.to_mm})"
+            assert_in_delta(wa - p["leny"], front_l.x.to_mm, 0.5, "#{lay} Wall #{rw_id} Right #{p['a01_ten_module']} front doors must face INTO room (-X)!")
+          end
+        end
+
+        # Verify genuine 90-degree L-corner cabinet is built flush in the corner!
+        corner_cabs = cabs.select { |c| c.get_attribute(NB_TuBep_Pro::DICT_PLAN, "plan_role") == "corner_l" }
+        assert corner_cabs.any?, "#{lay} must generate true 90-deg L-corner base cabinet"
+        assert find_part(corner_cabs.first, "Day_Goc_L"), "#{lay} corner cabinet must build Day_Goc_L"
+      end
+
+      # 4. Verify Dishwasher (MRB) & Refrigerator (Tu lanh) in BOTH 2D Plan/Elevation SVGs AND 3D SketchUp model!
+      cfg_app = NB_TuBep_Pro.default_plan_config.merge(
+        "layout" => "L_left", "wall_a" => 3600.0, "wall_b" => 2400.0,
+        "include_dishwasher" => true, "include_fridge" => true, "auto_build_cabinets" => true, "replace_old" => true
+      )
+      cfg_app["modules"] = NB_TuBep_Pro.auto_generate_plan_modules(cfg_app)
+      assert cfg_app["modules"].any? { |m| m["role"] == "dishwasher" }, "Auto-layout must include Dishwasher (MRB)"
+      assert cfg_app["modules"].any? { |m| m["role"] == "fridge" }, "Auto-layout must include Refrigerator (Tu lanh)"
+
+      svg_p = NB_TuBep_Pro.render_plan_builder_plan_svg(cfg_app)
+      svg_e = NB_TuBep_Pro.render_plan_builder_elev_svg(cfg_app, "A")
+      assert_includes svg_p, "MRB", "Plan SVG must show MRB symbol"
+      assert_includes svg_p, "TỦ LẠNH", "Plan SVG must show TỦ LẠNH symbol"
+      assert_includes svg_p, "GÓC L", "Plan SVG must show L-corner polygon"
+      assert_includes svg_e, "MÁY RỬA BÁT", "Elevation SVG must show MÁY RỬA BÁT symbol"
+      assert_includes svg_e, "TỦ LẠNH", "Elevation SVG must show TỦ LẠNH symbol"
+      assert_equal "svg", REXML::Document.new(svg_p).root.name
+      assert_equal "svg", REXML::Document.new(svg_e).root.name
+
+      res_app = NB_TuBep_Pro.build_kitchen_3d_from_plan(cfg_app)
+      assert res_app["ok"]
+      all_cabs = model.active_entities.grep(Sketchup::ComponentInstance).select { |c| c.get_attribute(NB_TuBep_Pro::DICT_PLAN, "from_plan") == 1 }
+      mrb_inst = all_cabs.find { |c| c.get_attribute(NB_TuBep_Pro::DICT_PLAN, "plan_role") == "dishwasher" }
+      frg_inst = all_cabs.find { |c| c.get_attribute(NB_TuBep_Pro::DICT_PLAN, "plan_role") == "fridge" }
+      refute_nil mrb_inst, "3D model must create Dishwasher component"
+      refute_nil frg_inst, "3D model must create Fridge component"
+      refute_nil find_part(mrb_inst, "May_Rua_Bat_3D"), "Dishwasher 3D cabinet must contain May_Rua_Bat_3D"
+      refute_nil(find_part(mrb_inst, "Canh_MRB_Trai") || find_part(mrb_inst, "Canh_MRB"), "Dishwasher 3D cabinet must contain Canh_MRB door")
+      refute_nil find_part(frg_inst, "Tu_Lanh_3D"), "Fridge 3D cabinet must contain Tu_Lanh_3D"
+      refute_nil(find_part(frg_inst, "Canh_Tren_TL_Trai") || find_part(frg_inst, "Canh_Tren_TL"), "Fridge 3D cabinet must contain upper cabinet door(s)")
+
+      # Verify Wall B Left slab outer face is at X = -wall_t and inner face is at X = 0.0 (never protruding into room!)
+      arch_app = model.active_entities.grep(Sketchup::Group).find { |g| g.name == "NB_KienTruc_Bep" }
+      tuong_b  = arch_app.entities.grep(Sketchup::Group).find { |g| g.name == "Tuong_B" }
+      refute_nil tuong_b
+      wt = cfg_app["wall_t"].to_f
+      wb_inner = tuong_b.transformation * Geom::Point3d.new(0, 0, 0)
+      wb_outer = tuong_b.transformation * Geom::Point3d.new(0, wt.mm, 0)
+      assert_in_delta 0.0, wb_inner.x.to_mm, 0.5, "Wall B Left inner face must sit at X=0.0"
+      assert_in_delta(-wt, wb_outer.x.to_mm, 0.5, "Wall B Left thickness must extend OUTWARD to X=-#{wt}")
+
+      # 5. Verify Blum Aventos HF gable CNC drawing includes CNC hole coordinates & zero 3D Blum boxes!
+      inst_blum, _ = build_cab("a02_he_tu" => 2, "lenx" => 800.0, "leny" => 350.0, "lenz" => 700.0, "n01_loai_canh" => 1, "n06_kieu_mo" => 9, "n08_bl_hien" => 1)
+      sp_blum = NB_TuBep_Pro.extract_cabinet_spec(inst_blum, 1)
+      cnc_holes_blum = NB_TuBep_Pro.collect_drawer_and_hw_cnc_holes(sp_blum)
+      assert cnc_holes_blum.any? { |h| h[:label].include?("Blum") }, "Gable CNC holes list must include Blum mounting holes"
+      gable_blum_svg = NB_TuBep_Pro.render_gable_cnc_sheet(sp_blum, NB_TuBep_Pro::DRAWING_DEFAULTS, 1, 1)
+      assert_equal "svg", REXML::Document.new(gable_blum_svg).root.name
+    ensure
+      model.set_attribute(NB_TuBep_Pro::DICT_PLAN, "plan_json", "")
     end
   end
 end

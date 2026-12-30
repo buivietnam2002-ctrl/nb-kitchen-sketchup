@@ -21,7 +21,7 @@ require 'json'
 module NB_TuBep_Pro
   extend self
 
-  VERSION             = "50.0".freeze
+  VERSION             = "50.1".freeze
   DEFAULT_GITHUB_REPO = "buivietnam2002-ctrl/nb-kitchen-sketchup".freeze
   PREF_SEC            = "NB_TuBep_Pro_Updater".freeze
   DICT       = "nb_tu_bep_v46".freeze
@@ -3241,51 +3241,46 @@ module NB_TuBep_Pro
   end
 
   def add_blum_lift_hardware(ents, tags, mats, prefix, y0_thung, z_top_zone, rong, day_van, h_zone, z_zone, tn_type, mo_cua_pct, goc_lat_deg, is_bifold)
-    tag_pk = tags["07_Phu_Kien_3D"]
-    mat_b  = mats[:pk_nhom] || mats[:pk_inox]
-    mat_a  = mats[:pk_inox]
-    ang_r  = [[mo_cua_pct.to_f / 100.0, 0.0].max, 1.0].min
-    ang_d  = ang_r * [[goc_lat_deg.to_f, 45.0].max, 110.0].min
+    # V50.1: Bo hinh ve 3D hop/tay don tay nang Blum & Piston — CHI DINH VI LO KHOAN CNC O5mm TREN 2 HOI TU!
+    tag_cnc = tags["06_Ban_Le_CNC"]
+    mat_cnc = mats[:cup_cnc]
+    z_in_top = z_top_zone - day_van
+    z_min_ok = z_zone + 20.0
 
-    box_w = 24.0; box_d = 128.0; box_h = 84.0
-    if tn_type == 5
-      box_w = 20.0; box_d = 98.0; box_h = 62.0
-    elsif tn_type == 6
-      box_w = 14.0; box_d = 26.0; box_h = 20.0
-    end
-    bz = [z_top_zone - day_van - box_h - 14.0, z_zone + 20.0].max
-    by = y0_thung + 22.0
-    [[day_van, "Trai"], [rong - day_van - box_w, "Phai"]].each do |bx, side_lbl|
-      if tn_type == 6
-        # Piston thuy luc 3D: De gan hoi + Ong xi-lanh + Ty inox
-        p_z0 = [z_top_zone - day_van - [h_zone * 0.58, 170.0].min, z_zone + 28.0].max
-        p_y0 = y0_thung + [h_zone * 0.34, 110.0].min
-        add_box(ents, "#{prefix}_De_Piston_#{side_lbl}", tag_pk, mat_b, bx, p_y0 - 13.0, p_z0 - 10.0, box_w, box_d, box_h)
-        cyl_len = [[h_zone * 0.42, 115.0].max, 175.0].min
-        rod_len = [[h_zone * (0.28 + 0.22 * ang_r), 65.0].max, 165.0].min
-        ga = ents.add_group
-        ga.name  = "#{prefix}_Piston_#{side_lbl}"
-        ga.layer = tag_pk
-        cx = bx + box_w * 0.5
-        add_box(ga.entities, "Ong_Piston", tag_pk, mat_b, cx - 6.5, p_y0 - cyl_len, p_z0 - 6.5, 13.0, cyl_len, 13.0)
-        add_box(ga.entities, "Ty_Piston",  tag_pk, mat_a, cx - 3.5, p_y0 - cyl_len - rod_len, p_z0 - 3.5, 7.0, rod_len, 7.0)
-        rot_p = 28.0 - (ang_d * 0.52)
-        ga.transformation = Geom::Transformation.rotation([cx.mm, p_y0.mm, p_z0.mm], [1, 0, 0], rot_p.degrees)
-      else
-        add_box(ents, "#{prefix}_Hop_Blum_#{side_lbl}", tag_pk, mat_b, bx, by, bz, box_w, box_d, box_h)
-        arm_len = [h_zone * (is_bifold ? 0.56 : 0.48), 140.0].max
-        ax_base = bx + (box_w * 0.5) - 3.5
-        ay_base = by + 14.0
-        az_base = bz + box_h * 0.55
-        ga = ents.add_group
-        ga.name  = "#{prefix}_Can_Tay_Nang_#{side_lbl}"
-        ga.layer = tag_pk
-        add_box(ga.entities, "Thanh_Can", tag_pk, mat_a, ax_base, ay_base - arm_len, az_base - 6.0, 7.0, arm_len, 12.0)
-        if ang_r > 0.01
-          rot_a = is_bifold ? -(25.0 + 48.0 * ang_r) : -(20.0 + (ang_d * 0.55))
-          ga.transformation = Geom::Transformation.rotation([ax_base.mm, ay_base.mm, az_base.mm], [1, 0, 0], rot_a.degrees)
+    # Tinh toa do (Y, Z) cac lo khoan CNC chuan 32mm tren 2 tam hoi
+    holes_yz = if tn_type == 6
+                 # Piston thuy luc: 2 lo bat de hoi O5x10mm (cach nhau 32mm)
+                 p_z0 = [z_in_top - [h_zone * 0.45, 165.0].min, z_min_ok + 20.0].max
+                 p_y0 = y0_thung + [h_zone * 0.34, 105.0].min
+                 [[p_y0, p_z0], [p_y0, [p_z0 - 32.0, z_min_ok].max]]
+               else
+                 # Blum Aventos HF / HK / HL / HS / HK-S: 3-4 lo dinh vi O5x12mm chuan 37mm / +32mm / +128mm
+                 z1 = [z_in_top - 38.5, z_min_ok + 36.0].max
+                 z2 = [z1 - 32.0, z_min_ok].max
+                 y_front = y0_thung + 37.0
+                 y_back  = y0_thung + (tn_type == 5 ? 133.0 : 165.0)
+                 pts = [[y_front, z1], [y_front, z2], [y_back, z1]]
+                 pts << [y_front, z1 - 192.0] if (z1 - 192.0) >= z_min_ok
+                 pts
+               end
+
+    grp_tag = (tn_type == 6) ? "Lo_CNC_Piston" : "Lo_CNC_Blum"
+    depth_mm = (tn_type == 6) ? 10.2 : 12.2
+
+    [[day_van, -1, "Trai"], [rong - day_van, 1, "Phai"]].each do |x_face, dir_x, side_lbl|
+      grp = ents.add_group
+      grp.name  = "#{prefix}_#{grp_tag}_#{side_lbl}"
+      grp.layer = tag_cnc
+      ge = grp.entities
+      x_s = x_face + (dir_x > 0 ? -0.2 : 0.2)
+      holes_yz.each do |hy, hz|
+        fh = ge.add_face(ge.add_circle([x_s.mm, hy.mm, hz.mm], [dir_x, 0, 0], 2.5.mm, 8))
+        if fh
+          fh.reverse! if (fh.normal.x * dir_x) < 0
+          fh.pushpull(depth_mm.mm)
         end
       end
+      paint_ents(ge, mat_cnc) if mat_cnc
     end
   end
 

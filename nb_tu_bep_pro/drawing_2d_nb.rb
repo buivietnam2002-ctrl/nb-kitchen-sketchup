@@ -219,7 +219,7 @@ module NB_TuBep_Pro
 
   def is_door_panel_group?(gname)
     n = gname.to_s
-    n.start_with?("Canh_") && !(n =~ /Hop_Blum|Can_Tay_Nang|Piston|De_Piston|Ban_Le|De_BL|Chen_BL/i)
+    n.start_with?("Canh_") && !(n =~ /Lo_CNC_|Hop_Blum|Can_Tay_Nang|Piston|De_Piston|Ban_Le|De_BL|Chen_BL/i)
   end
 
   def classify_sketchup_entity(top_grp, leaf_grp, layer_name, alpha)
@@ -227,7 +227,7 @@ module NB_TuBep_Pro
     ln = leaf_grp.to_s
     ly = layer_name.to_s
 
-    return :cnc        if tn =~ /De_BL|De_Canh|Ban_Le|Chen_BL/i || ly == "06_Ban_Le_CNC"
+    return :cnc        if tn =~ /Lo_CNC_|De_BL|De_Canh|Ban_Le|Chen_BL/i || ly == "06_Ban_Le_CNC"
     return :hardware   if tn =~ /PK_|Piston|De_Piston|Hop_Blum|Can_Tay_Nang|Bas_Treo|Truc_Xoay|Khay_|Gia_Treo_Ly|Dia_Thuy_Tinh|Lo_Nuong|Vi_Song|May_Rua_Bat|Tu_Lanh/i || ln.include?("Ray_Truot") || ly == "07_Phu_Kien_3D"
     if is_door_panel_group?(tn) || ly.start_with?("04_Canh")
       return :door_cnc    if ln.include?("Chen_BL") || ly == "06_Ban_Le_CNC"
@@ -2034,8 +2034,8 @@ module NB_TuBep_Pro
       gap = 10.0
       col_w = (cw - 2 * gap) / 3.0
       cols = [
-        [cx,                   "1. HỒI TRÁI (CHIẾU THẬT SKETCHUP)", :gable_left,  /\A(Hoi_Trai|Hoi_Truoc_Trai|De_BL_Trai|.*Piston_Trai|.*Hop_Blum_Trai|Bas_Treo_Trai)/i, "hoi_trai", s[:has_l], s[:conn_cache]["left"]],
-        [cx + col_w + gap,     "2. HỒI PHẢI (CHIẾU THẬT SKETCHUP)", :gable_right, /\A(Hoi_Phai|Hoi_Truoc_Phai|De_BL_Phai|.*Piston_Phai|.*Hop_Blum_Phai|Bas_Treo_Phai)/i, "hoi_phai", s[:has_r], s[:conn_cache]["right"]],
+        [cx,                   "1. HỒI TRÁI (CHIẾU THẬT SKETCHUP)", :gable_left,  /\A(Hoi_Trai|Hoi_Truoc_Trai|De_BL_Trai|.*Lo_CNC_Blum_Trai|.*Lo_CNC_Piston_Trai|.*Piston_Trai|.*Hop_Blum_Trai|Bas_Treo_Trai)/i, "hoi_trai", s[:has_l], s[:conn_cache]["left"]],
+        [cx + col_w + gap,     "2. HỒI PHẢI (CHIẾU THẬT SKETCHUP)", :gable_right, /\A(Hoi_Phai|Hoi_Truoc_Phai|De_BL_Phai|.*Lo_CNC_Blum_Phai|.*Lo_CNC_Piston_Phai|.*Piston_Phai|.*Hop_Blum_Phai|Bas_Treo_Phai)/i, "hoi_phai", s[:has_r], s[:conn_cache]["right"]],
         [cx + 2*(col_w + gap), "3. TẤM HẬU THẬT & DANH SÁCH CNC",   :gable_back,  /\A(Hau_|Xa_Hau)/i, "hau", false, false]
       ]
       out = []
@@ -2478,7 +2478,7 @@ module NB_TuBep_Pro
 
       # 3. Hoi Trai CNC (chieu that Hoi_Trai)
       gx = sec_x + [sec_w.to_f, sp].max + 300.0
-      geom_hl = filter_geometry(geom_all, include_re: /\A(Hoi_Trai|Hoi_Truoc_Trai|De_BL_Trai|.*Piston_Trai|.*Hop_Blum_Trai)/i)
+      geom_hl = filter_geometry(geom_all, include_re: /\A(Hoi_Trai|Hoi_Truoc_Trai|De_BL_Trai|.*Lo_CNC_Blum_Trai|.*Lo_CNC_Piston_Trai|.*Piston_Trai|.*Hop_Blum_Trai)/i)
       _, _, _, hl_w, _ = emit_projected_edges.call(geom_hl, :gable_left, gx, cursor_y)
       add_text.call("TEXT", gx, cursor_y + [span_h.to_f, ch].max + 45.0, 24.0, "HOI TRAI CNC (CHIEU THUC)")
 

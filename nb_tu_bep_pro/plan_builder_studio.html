@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
-<title>NB Plan Builder V50.0 — Dựng Mặt Bằng &amp; Mặt Đứng → Tự Dựng 3D</title>
+<title>NB Plan Builder V50.1 — Dựng Mặt Bằng &amp; Mặt Đứng → Tự Dựng 3D</title>
 <style>
   :root {
     color-scheme: dark;
@@ -69,12 +69,12 @@
   <header class="topbar">
     <div class="brand">
       <span>🏗 NB PLAN BUILDER — DỰNG MẶT BẰNG &amp; MẶT ĐỨNG → TỰ DỰNG 3D</span>
-      <span class="badge" id="verBadge">V50.0</span>
+      <span class="badge" id="verBadge">V50.1</span>
     </div>
     <div class="top-actions">
       <button type="button" class="btn btn-ghost" onclick="refreshPreview()">↻ Cập nhật xem trước</button>
       <button type="button" class="btn btn-blue" onclick="openDrawingStudio()">📐 Xuất Bản Vẽ 2D</button>
-      <button type="button" class="btn btn-primary" onclick="build3DNow()">🏗 DỰNG MODEL 3D VÀO SKETCHUP</button>
+      <button type="button" class="btn btn-primary" id="btnTopBuild" onclick="build3DNow()">🏗 DỰNG MODEL 3D VÀO SKETCHUP</button>
     </div>
   </header>
 
@@ -199,19 +199,23 @@
                   </select>
                 </div>
               </div>
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:2px;">
-                <label class="chk"><input type="checkbox" id="has_top_cab" checked onchange="refreshPreview()"> Tự dựng tủ kịch trần</label>
+              <div class="grid2" style="margin-top:2px;">
+                <label class="chk"><input type="checkbox" id="has_top_cab" checked onchange="autoGenerateModules()"> Tự dựng tủ kịch trần</label>
                 <label class="chk"><input type="checkbox" id="replace_old" checked> Thay thế bếp cũ khi dựng</label>
+                <label class="chk"><input type="checkbox" id="include_dishwasher" checked onchange="autoGenerateModules()"> Có Máy rửa bát (600mm)</label>
+                <label class="chk"><input type="checkbox" id="include_fridge" checked onchange="autoGenerateModules()"> Có Tủ lạnh SBS (850mm)</label>
               </div>
             </div>
           </section>
 
           <section class="card">
-            <div class="card-hd">
-              <span>B. Danh sách Khoang Tủ (Mở cửa / Ray / Phụ kiện)</span>
-              <div style="display:flex;gap:5px;">
-                <button type="button" class="btn btn-blue" style="padding:4px 8px;font-size:10.5px;" onclick="autoGenerateModules()">⚡ Tự chia khoang</button>
-                <button type="button" class="btn btn-ghost" onclick="addModule()">+ Thêm</button>
+            <div class="card-hd" style="flex-wrap:wrap;">
+              <span>B. Danh sách Khoang Tủ &amp; Thiết Bị</span>
+              <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-blue" style="padding:4px 7px;font-size:10.3px;" onclick="autoGenerateModules()">⚡ Tự chia</button>
+                <button type="button" class="btn btn-ghost" style="padding:4px 7px;font-size:10.3px;border-color:#6366f1;color:#c7d2fe;" onclick="addAppliance('dishwasher')">+ MRB</button>
+                <button type="button" class="btn btn-ghost" style="padding:4px 7px;font-size:10.3px;border-color:#38bdf8;color:#bae6fd;" onclick="addAppliance('fridge')">+ Tủ lạnh</button>
+                <button type="button" class="btn btn-ghost" style="padding:4px 7px;font-size:10.3px;" onclick="addModule()">+ Tủ</button>
               </div>
             </div>
             <div class="card-bd" id="modulesList"></div>
@@ -220,7 +224,11 @@
       </div>
 
       <div class="side-foot">
-        <button type="button" class="btn btn-primary" onclick="build3DNow()">🏗 DỰNG TOÀN BỘ MODEL 3D (TƯỜNG · CỬA · ĐÁ · KÍNH · TỦ BẾP)</button>
+        <label class="chk" style="background:#162030;border:1px solid #2e425e;border-radius:6px;padding:6px 8px;font-weight:700;color:#6ee7b7;">
+          <input type="checkbox" id="auto_build_cabinets" checked onchange="onAutoBuildToggle()">
+          <span>Tự động dựng Hệ Tủ Bếp 3D (Bỏ tích = Chỉ dựng Mặt bằng Kiến trúc)</span>
+        </label>
+        <button type="button" class="btn btn-primary" id="btnFootBuild" onclick="build3DNow()">🏗 DỰNG TOÀN BỘ MODEL 3D (KIẾN TRÚC + HỆ TỦ BẾP)</button>
         <div id="statusToast" class="toast" role="status" aria-live="polite"></div>
       </div>
     </aside>
@@ -342,9 +350,31 @@ function readFormIntoState() {
   planState.top_d = num("top_d", 350);
   planState.has_top_cab = $("has_top_cab").checked;
   planState.replace_old = $("replace_old").checked;
+  planState.auto_build_cabinets = $("auto_build_cabinets").checked;
+  planState.include_dishwasher  = $("include_dishwasher").checked;
+  planState.include_fridge      = $("include_fridge").checked;
   planState.loai_canh = Number($("loai_canh").value) || 1;
   planState.ket_cau = Number($("ket_cau").value) || 4;
   return planState;
+}
+
+function updateBuildButtonLabels() {
+  const autoCabs = $("auto_build_cabinets") ? $("auto_build_cabinets").checked : true;
+  if ($("btnFootBuild")) {
+    $("btnFootBuild").textContent = autoCabs
+      ? "🏗 DỰNG TOÀN BỘ MODEL 3D (KIẾN TRÚC + HỆ TỦ BẾP)"
+      : "🏗 CHỈ DỰNG MẶT BẰNG KIẾN TRÚC 3D (SÀN · TƯỜNG · CỬA · CỘT)";
+  }
+  if ($("btnTopBuild")) {
+    $("btnTopBuild").textContent = autoCabs
+      ? "🏗 DỰNG MODEL 3D VÀO SKETCHUP"
+      : "🏗 CHỈ DỰNG KIẾN TRÚC 3D";
+  }
+}
+
+function onAutoBuildToggle() {
+  updateBuildButtonLabels();
+  refreshPreview();
 }
 
 function writeStateToForm(p) {
@@ -356,7 +386,11 @@ function writeStateToForm(p) {
   });
   if ($("has_top_cab")) $("has_top_cab").checked = !!p.has_top_cab;
   if ($("replace_old")) $("replace_old").checked = (p.replace_old !== false);
+  if ($("auto_build_cabinets")) $("auto_build_cabinets").checked = (p.auto_build_cabinets !== false);
+  if ($("include_dishwasher"))  $("include_dishwasher").checked  = (p.include_dishwasher !== false);
+  if ($("include_fridge"))      $("include_fridge").checked      = (p.include_fridge !== false);
   $("row_island").style.display = (p.layout === "I_island" || p.layout === "L_island") ? "grid" : "none";
+  updateBuildButtonLabels();
   renderOpenings();
   renderModules();
 }
@@ -417,16 +451,16 @@ function removeOpening(i) { planState.openings.splice(i, 1); renderOpenings(); r
 
 function renderModules() {
   const list = (planState && planState.modules) || [];
-  $("lblCount").textContent = `${list.length} khoang tủ sẵn sàng dựng 3D`;
+  const autoCabs = $("auto_build_cabinets") ? $("auto_build_cabinets").checked : true;
+  $("lblCount").textContent = autoCabs ? `${list.length} khoang tủ & thiết bị sẵn sàng dựng 3D` : "Chế độ chỉ dựng Mặt bằng Kiến trúc (Không dựng tủ)";
   if (!list.length) {
-    $("modulesList").innerHTML = '<div style="color:#94a3b8;font-size:11px;text-align:center;padding:8px;">Bấm "⚡ Tự chia khoang" để tự động gợi ý toàn bộ khoang bếp.</div>';
+    $("modulesList").innerHTML = '<div style="color:#94a3b8;font-size:11px;text-align:center;padding:8px;">Bấm "⚡ Tự chia" để tự động gợi ý toàn bộ khoang bếp (gồm Góc L, Máy rửa bát, Tủ lạnh).</div>';
     return;
   }
-  const customOpts = customHwLib.map(c => `<option value="${c.id}">★ ${c.name}</option>`).join("");
   $("modulesList").innerHTML = list.map((m, i) => `
     <div class="item-row">
       <div class="item-hd">
-        <span>#${i + 1} [${m.wall || "A"} · ${m.he_tu == 2 ? "Tủ treo" : (m.he_tu == 3 ? "Tủ đứng" : "Tủ dưới")}] ${m.name || "Module"}</span>
+        <span>#${i + 1} [${m.wall || "A"} · ${m.role==="fridge"?"Tủ lạnh":(m.role==="dishwasher"?"MRB":(m.role==="corner_l"?"Góc L":(m.he_tu == 2 ? "Tủ treo" : (m.he_tu == 3 ? "Tủ đứng" : "Tủ dưới"))))}] ${m.name || "Module"}</span>
         <button type="button" class="btn-del" onclick="removeModule(${i})">✕</button>
       </div>
       <div class="grid3">
@@ -435,7 +469,7 @@ function renderModules() {
             ${["A","B","C","ISLAND"].map(w => `<option value="${w}" ${(m.wall||"A")===w?"selected":""}>${w==="ISLAND"?"Bàn Đảo":"Tường "+w}</option>`).join("")}
           </select>
         </div>
-        <div class="field"><label>Hệ tủ</label>
+        <div class="field"><label>Hệ tủ / Thiết bị</label>
           <select onchange="updMod(${i},'he_tu',Number(this.value))">
             <option value="1" ${m.he_tu==1?"selected":""}>Tủ dưới</option>
             <option value="2" ${m.he_tu==2?"selected":""}>Tủ treo</option>
@@ -486,7 +520,7 @@ function updMod(i, k, v) {
   planState.modules[i][k] = v;
   if (k === "he_tu") {
     planState.modules[i].d = (v === 2) ? planState.wall_d : planState.base_d;
-    planState.modules[i].h = (v === 2) ? planState.wall_h : (v === 3 ? (planState.base_h + planState.backsplash_h + planState.wall_h) : planState.base_h);
+    planState.modules[i].h = (v === 2) ? planState.wall_h : (v === 3 ? (planState.base_h + planState.backsplash_h + planState.wall_h + (planState.has_top_cab ? planState.top_h : 0)) : planState.base_h);
     if (v === 2) planState.modules[i].z_off = planState.base_h + planState.backsplash_h;
   }
   refreshPreview();
@@ -500,6 +534,26 @@ function addModule() {
   });
   renderModules(); refreshPreview();
 }
+function addAppliance(kind) {
+  readFormIntoState();
+  const baseList = (planState.modules || []).filter(m => m.wall === "A" && m.he_tu !== 2);
+  const nextOff = baseList.reduce((mx, m) => Math.max(mx, Number(m.offset || 0) + Number(m.w || 0)), 0);
+  if (kind === "dishwasher") {
+    planState.modules.push({
+      id: "m_mrb_" + Date.now(), wall: "A", he_tu: 1, role: "dishwasher", name: "Máy rửa bát âm tủ",
+      offset: nextOff, w: 600, d: planState.base_d, h: planState.base_h,
+      kieu_mo: 1, ray_loai: 1, pk_loai: 0, pk_custom_id: "", loai_mod: 4, tb_kieu: 4
+    });
+  } else if (kind === "fridge") {
+    const tallH = planState.base_h + planState.backsplash_h + planState.wall_h + (planState.has_top_cab ? planState.top_h : 0);
+    planState.modules.push({
+      id: "m_frg_" + Date.now(), wall: "A", he_tu: 3, role: "fridge", name: "Tủ bao Tủ lạnh (SBS)",
+      offset: nextOff, w: 850, d: planState.base_d, h: tallH,
+      kieu_mo: 2, ray_loai: 1, pk_loai: 0, pk_custom_id: "", loai_mod: 4, tb_kieu: 3, fridge_h: 1800
+    });
+  }
+  renderModules(); refreshPreview();
+}
 function removeModule(i) { planState.modules.splice(i, 1); renderModules(); refreshPreview(); }
 
 function autoGenerateModules() {
@@ -511,6 +565,7 @@ function autoGenerateModules() {
 
 function refreshPreview() {
   readFormIntoState();
+  updateBuildButtonLabels();
   const wallView = activeView === "elevB" ? "B" : (activeView === "elevC" ? "C" : "A");
   if (window.sketchup && sketchup.preview_plan) {
     sketchup.preview_plan(JSON.stringify({ plan: planState, elev_wall: wallView }));
@@ -521,7 +576,9 @@ function build3DNow() {
   readFormIntoState();
   const t = $("statusToast");
   t.className = "toast ok";
-  t.textContent = "⏳ Đang dựng Tường 3D (đục cửa) + Mặt đá + Kính ốp + " + (planState.modules || []).length + " khoang tủ bếp...";
+  t.textContent = planState.auto_build_cabinets
+    ? ("⏳ Đang dựng Tường 3D (đục cửa) + Mặt đá + Kính ốp + " + (planState.modules || []).length + " khoang tủ & thiết bị...")
+    : "⏳ Đang dựng Mặt bằng Kiến trúc 3D (Sàn · Tường · Cửa · Cột — không dựng tủ bếp)...";
   if (window.sketchup && sketchup.build_3d_now) {
     sketchup.build_3d_now(JSON.stringify(planState));
   }
@@ -567,7 +624,11 @@ function onPlan3DBuilt(res) {
   const t = $("statusToast");
   if (res && res.ok) {
     t.className = "toast ok";
-    t.textContent = `✓ Đã dựng xong Model 3D hoàn chỉnh (${res.cabinets_count || 0} khoang tủ + kiến trúc ${res.arch_group || "NB_KienTruc_Bep"})! Bạn có thể bấm từng tủ để chỉnh sửa hoặc xuất Bản vẽ 2D ngay.`;
+    if (res.arch_only) {
+      t.textContent = `✓ Đã dựng xong Mặt bằng Kiến trúc 3D (${res.arch_group || "NB_KienTruc_Bep"} — Sàn · Tường · Cửa · Cột, không dựng tủ bếp)!`;
+    } else {
+      t.textContent = `✓ Đã dựng xong Model 3D hoàn chỉnh (${res.cabinets_count || 0} khoang tủ & thiết bị + kiến trúc ${res.arch_group || "NB_KienTruc_Bep"})! Bạn có thể bấm từng tủ để chỉnh sửa hoặc xuất Bản vẽ 2D ngay.`;
+    }
   } else {
     t.className = "toast err";
     t.textContent = "✗ " + ((res && res.message) || "Không thể dựng Model 3D.");

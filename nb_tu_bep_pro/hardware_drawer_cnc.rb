@@ -459,14 +459,14 @@ module NB_TuBep_Pro
       dep = [h["depth"].to_f, 4.0].max
 
       if pnl == "both_sides" || pnl == "left"
-        fh = ents.add_face(ents.add_circle([(x_left_inner + 0.2).mm, hy.mm, hz.mm], [-1, 0, 0], rad.mm, 10))
+        fh = ents.add_face(ents.add_circle([(x_left_inner + 0.2).mm, hy.mm, hz.mm], [-1, 0, 0], rad.mm, 8))
         if fh
           fh.reverse! if fh.normal.x > 0
           fh.pushpull(dep.mm)
         end
       end
       if pnl == "both_sides" || pnl == "right"
-        fh = ents.add_face(ents.add_circle([(x_right_inner - 0.2).mm, hy.mm, hz.mm], [1, 0, 0], rad.mm, 10))
+        fh = ents.add_face(ents.add_circle([(x_right_inner - 0.2).mm, hy.mm, hz.mm], [1, 0, 0], rad.mm, 8))
         if fh
           fh.reverse! if fh.normal.x < 0
           fh.pushpull(dep.mm)
@@ -476,7 +476,7 @@ module NB_TuBep_Pro
         xoff = [h["x_off"].to_f, 35.0].max
         [x_left_inner + xoff, x_right_inner - xoff].uniq.each do |hx|
           next if hx < x_left_inner || hx > x_right_inner
-          fh = ents.add_face(ents.add_circle([hx.mm, hy.mm, (z_base + 0.2).mm], [0, 0, -1], rad.mm, 10))
+          fh = ents.add_face(ents.add_circle([hx.mm, hy.mm, (z_base + 0.2).mm], [0, 0, -1], rad.mm, 8))
           if fh
             fh.reverse! if fh.normal.z > 0
             fh.pushpull(dep.mm)
@@ -552,7 +552,7 @@ module NB_TuBep_Pro
     nil
   end
 
-  # Lay danh sach toa do lo khoan CNC cua ray / phu kien de ve len ban ve Phan ra Hoi CNC
+  # Lay danh sach toa do lo khoan CNC cua ray / phu kien / tay nang Blum de ve len ban ve Phan ra Hoi CNC
   def collect_drawer_and_hw_cnc_holes(spec)
     cfg = spec[:cfg] || {}
     custom_hw = resolve_custom_hw_for_cabinet(cfg)
@@ -595,6 +595,32 @@ module NB_TuBep_Pro
           d: h["d"].to_f,
           label: "PK #{h['note']}"
         }
+      end
+    end
+
+    # Lo dinh vi CNC tay nang Blum / Piston tren 2 hoi tu (chi khoan lo, khong ve hinh tay nang 3D!)
+    if spec[:has_lift]
+      z_top = spec[:z_top].to_f
+      dv    = spec[:day_van].to_f
+      z_in_top = z_top - dv
+      zc_min = spec[:z_canh].to_f + 24.0
+      if spec[:is_piston2] || cfg["n26_tay_nang"].to_i == 6
+        pz = [z_in_top - [spec[:h_canh].to_f * 0.45, 165.0].min, zc_min + 20.0].max
+        py = [spec[:h_canh].to_f * 0.34, 105.0].min
+        [[py, pz], [py, pz - 32.0]].each_with_index do |(hy, hz), hi|
+          list << { panel: "both_sides", y: hy.round(1), z: hz.round(1), d: 5.0, label: "Piston Ø5 ##{hi + 1}" }
+        end
+      else
+        z1 = [z_in_top - 38.5, zc_min + 36.0].max
+        z2 = [z1 - 32.0, zc_min].max
+        y2 = (cfg["n26_tay_nang"].to_i == 5) ? 133.0 : 165.0
+        pts = [[37.0, z1, "Blum #1 (37)"], [37.0, z2, "Blum #2 (-32)"], [y2, z1, "Blum #3 (#{y2.to_i})"]]
+        if z1 - 192.0 >= zc_min
+          pts << [37.0, z1 - 192.0, "Blum #4 (-192)"]
+        end
+        pts.each do |hy, hz, lbl|
+          list << { panel: "both_sides", y: hy.round(1), z: hz.round(1), d: 5.0, label: lbl }
+        end
       end
     end
     list
