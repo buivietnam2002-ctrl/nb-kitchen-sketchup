@@ -2247,20 +2247,29 @@ class TestNBTuBepPro < Minitest::Test
              "3D :drawer X symbol must reach corner (#{cx_c.round(1)}, #{cz_c.round(1)})"
     end
 
-    # Verify 2D SVG exact coordinates: :left middle point has smallest X (<), :right has largest X (>), :drawer has 2 <line> forming X!
+    # Verify 2D SVG exact coordinates & symmetry: :left tip on left edge (<), :right tip on right edge (>), :drawer has 2 full-width crossing diagonals (X)!
     sp_sw_lr = NB_TuBep_Pro.extract_cabinet_spec(inst_sw_lr, 1)
     sp_sw_dr = NB_TuBep_Pro.extract_cabinet_spec(inst_sw_dr, 2)
-    html_sw  = NB_TuBep_Pro.generate_drawing_html([sp_sw_lr, sp_sw_dr], { "drawing_type" => "technical", "paper" => "A3" })
-    left_poly = html_sw[/<polyline data-door="Canh_Trai" data-swing="left" points="([^"]+)"/, 1]
+    sp_sw_lf = NB_TuBep_Pro.extract_cabinet_spec(inst_sw_lf, 3)
+    html_sw  = NB_TuBep_Pro.generate_drawing_html([sp_sw_lr, sp_sw_dr, sp_sw_lf], { "drawing_type" => "technical", "paper" => "A3" })
+    left_poly  = html_sw[/<polyline data-door="Canh_Trai" data-swing="left" points="([^"]+)"/, 1]
     right_poly = html_sw[/<polyline data-door="Canh_Phai" data-swing="right" points="([^"]+)"/, 1]
+    lift_poly  = html_sw[/<polyline data-door="Canh_Lat_Blum" data-swing="lift_up" points="([^"]+)"/, 1]
     refute_nil left_poly
     refute_nil right_poly
-    lp = left_poly.split.map { |s| s.split(",").map(&:to_f) }
+    refute_nil lift_poly
+    lp = left_poly.split.map  { |s| s.split(",").map(&:to_f) }
     rp = right_poly.split.map { |s| s.split(",").map(&:to_f) }
-    assert lp[1][0] < lp[0][0] && lp[1][0] < lp[2][0], "2D SVG :left arrow tip MUST point LEFT (<), got #{left_poly}"
-    assert rp[1][0] > rp[0][0] && rp[1][0] > rp[2][0], "2D SVG :right arrow tip MUST point RIGHT (>), got #{right_poly}"
-    drawer_lines = html_sw.scan(/<line data-door="Canh_NK1" data-swing="drawer"[^>]*>/)
+    fp = lift_poly.split.map  { |s| s.split(",").map(&:to_f) }
+    assert lp[1][0] < lp[0][0] - 20.0 && (lp[0][0] - lp[2][0]).abs < 1.0, "2D SVG :left arrow (<) must be vertically symmetric & point LEFT, got #{left_poly}"
+    assert rp[1][0] > rp[0][0] + 20.0 && (rp[0][0] - rp[2][0]).abs < 1.0, "2D SVG :right arrow (>) must be vertically symmetric & point RIGHT, got #{right_poly}"
+    assert_in_delta((fp[0][0] + fp[2][0]) * 0.5, fp[1][0], 1.5, "2D SVG :lift_up arrow (^) tip must be dead-center horizontally, got #{lift_poly}")
+    drawer_lines = html_sw.scan(/<line data-door="Canh_NK1" data-swing="drawer" x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)"/)
     assert drawer_lines.size >= 2, "2D SVG :drawer MUST render X using 2 diagonal <line> elements"
+    d1 = drawer_lines[0].map(&:to_f); d2 = drawer_lines[1].map(&:to_f)
+    assert_in_delta d1[0], d2[0], 1.0, "2D SVG :drawer X both diagonals must start at exact same left X (p_bl.x == p_tl.x)"
+    assert_in_delta d1[2], d2[2], 1.0, "2D SVG :drawer X both diagonals must end at exact same right X (p_tr.x == p_br.x)"
+    assert (d1[2] - d1[0]).abs > 40.0 && (d2[2] - d2[0]).abs > 40.0, "2D SVG :drawer X diagonals must span full drawer width"
 
     # Verify DXF emits DOOR_SWING for all swing types without errors
     dxf_sw = NB_TuBep_Pro.generate_dxf_2d([sp_sw_lr, sp_sw_dr])

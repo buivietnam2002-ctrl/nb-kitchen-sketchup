@@ -675,7 +675,7 @@ module NB_TuBep_Pro
       p_bl = lerp.call(lerp.call(bl, br, 0.03), lerp.call(tl, tr, 0.03), 0.03)
       p_br = lerp.call(lerp.call(bl, br, 0.97), lerp.call(tl, tr, 0.97), 0.03)
       p_tr = lerp.call(lerp.call(bl, br, 0.97), lerp.call(tl, tr, 0.97), 0.97)
-      p_tl = lerp.call(lerp.call(bl, br, 0.03), lerp.call(tl, tr, 0.97), 0.97)
+      p_tl = lerp.call(lerp.call(bl, br, 0.03), lerp.call(tl, tr, 0.03), 0.97)
 
       sw_w = (view_type == :iso) ? "0.95" : "1.2"
       dash = (view_type == :iso) ? "5 3.5" : "6 3.5"
