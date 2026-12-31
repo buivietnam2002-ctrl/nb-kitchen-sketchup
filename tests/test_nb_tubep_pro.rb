@@ -938,7 +938,7 @@ class TestNBTuBepPro < Minitest::Test
     w1_spec = specs.find { |sp| sp[:name] == "W1_Blum_HF" }
     assert_equal %w[Canh_BlumHF_Duoi Canh_BlumHF_Tren], w1_spec[:geom_local][:doors].map { |d| d[:name] }.sort, "Blum HF must detect only its 2 real doors, never hardware boxes"
     payload = NB_TuBep_Pro.drawing_studio_payload({ "scope" => "all" })
-    assert_equal "51.1", payload[:version]
+    assert_equal "51.2", payload[:version]
     assert_equal 5, payload[:all_count]
     refute_empty payload[:preview_svg]
 
@@ -987,8 +987,8 @@ class TestNBTuBepPro < Minitest::Test
     assert_includes csv, "CK53"
     assert_includes csv, "Piston thủy lực cánh lật"
 
-    # 6. Verify V51.1 version & default GitHub Auto-Updater config
-    assert_equal "51.1", NB_TuBep_Pro::VERSION
+    # 6. Verify V51.2 version & default GitHub Auto-Updater config
+    assert_equal "51.2", NB_TuBep_Pro::VERSION
     assert_equal "buivietnam2002-ctrl/nb-kitchen-sketchup", NB_TuBep_Pro.updater_config["repo"]
   end
 
@@ -1948,5 +1948,104 @@ class TestNBTuBepPro < Minitest::Test
     assert_includes lg3_txt, "Z=38"
     lg3_bot_bom = sp_lg3[:bom][:panels].find { |p| p[:part].include?("LEGRABOX") && p[:part].include?("Đáy") }
     assert_includes lg3_bot_bom[:note], "Khấu đáy 38×8mm"
+  end
+
+  # ---------------- V51.2: VERIFIED BLUM LEGRABOX MIN 38MM + L-RUNNER 3D + ADJUSTABLE n42_nk_cao_tim_lo ----------------
+  def test_v51_2_adjustable_rail_z_screw_and_legrabox_l_runner
+    # 1. LEGRABOX default (0 = Auto Min 38mm): 3D L-runner vertical flange MUST strictly enclose CNC hole Z = 156mm!
+    inst_lg0, _ = build_cab(
+      "a01_ten_module" => "V51_2_LG_Min38", "lenx" => 800.0, "leny" => 600.0, "lenz" => 840.0,
+      "m01_cao_chan" => 100.0, "m02_day_van" => 18.0, "n06_kieu_mo" => 3, "n30_nk_ray_loai" => 3,
+      "n33_nk_dai_ray" => 500.0, "n41_nk_legrabox_h" => 3, "n42_nk_cao_tim_lo" => 0.0, "n08_bl_hien" => 1
+    )
+    nk1_0  = find_part(inst_lg0, "Hop_NK1")
+    run_l0 = nk1_0.entities.grep(Sketchup::Group).find { |g| g.name == "Ray_Hop_Trai" }
+    fl_l0  = run_l0.entities.grep(Sketchup::Group).find { |g| g.name == "BanMa_BatHoi_RayHop" }
+    bot_0  = nk1_0.entities.grep(Sketchup::Group).find { |g| g.name == "Day_NK_RayHop" }
+    cnc_0  = find_part(inst_lg0, "Lo_CNC_Hop_NK1")
+    refute_nil fl_l0, "LEGRABOX 3D runner must include vertical L-flange BanMa_BatHoi_RayHop"
+    cnc_z0 = ((cnc_0.bounds.min.z + cnc_0.bounds.max.z) * 0.5).to_mm
+    assert_in_delta 156.0, cnc_z0, 0.4, "LEGRABOX min Z screw centerline must be inner_floor(118) + 38 = 156mm"
+    assert fl_l0.bounds.min.z.to_mm <= cnc_z0 - 4.0 && fl_l0.bounds.max.z.to_mm >= cnc_z0 + 4.0,
+           "LEGRABOX 3D L-flange (#{fl_l0.bounds.min.z.to_mm.round(1)}..#{fl_l0.bounds.max.z.to_mm.round(1)}mm) MUST enclose CNC screw hole Z=#{cnc_z0.round(1)}mm"
+
+    # 2. LEGRABOX below-min input (30mm) MUST clamp safely to Blum official minimum 38mm!
+    d_clamp = NB_TuBep_Pro.resolve_drawer_slide_spec({ "n30_nk_ray_loai" => 3, "n42_nk_cao_tim_lo" => 30.0 }, 580.0, 18.0)
+    assert_in_delta 38.0, d_clamp[:rail_z_min],   0.1
+    assert_in_delta 38.0, d_clamp[:rail_z_screw], 0.1, "LEGRABOX n42=30mm must clamp to official Blum min 38mm"
+    assert_in_delta  0.0, d_clamp[:rail_z_shift], 0.1
+
+    # 3. LEGRABOX custom adjustable height (n42_nk_cao_tim_lo = 50mm -> +12mm shift across 3D box, L-runner, CNC holes, 2D & BOM!)
+    inst_lg50, _ = build_cab(
+      "a01_ten_module" => "V51_2_LG_Z50", "lenx" => 800.0, "leny" => 600.0, "lenz" => 840.0,
+      "m01_cao_chan" => 100.0, "m02_day_van" => 18.0, "n06_kieu_mo" => 3, "n30_nk_ray_loai" => 3,
+      "n33_nk_dai_ray" => 500.0, "n41_nk_legrabox_h" => 3, "n42_nk_cao_tim_lo" => 50.0, "n08_bl_hien" => 1
+    )
+    d_lg50 = NB_TuBep_Pro.resolve_drawer_slide_spec({ "n30_nk_ray_loai" => 3, "n33_nk_dai_ray" => 500.0, "n42_nk_cao_tim_lo" => 50.0 }, 580.0, 18.0)
+    assert_in_delta 50.0, d_lg50[:rail_z_screw], 0.1
+    assert_in_delta 12.0, d_lg50[:rail_z_shift], 0.1
+    zf7_hole = d_lg50[:holes].find { |h| h["panel"] == "door_back" }
+    assert_in_delta 63.0, zf7_hole["z"], 0.1, "LEGRABOX door_back ZF7 Z must shift +12mm from 51 to 63mm"
+
+    nk1_50  = find_part(inst_lg50, "Hop_NK1")
+    run_l50 = nk1_50.entities.grep(Sketchup::Group).find { |g| g.name == "Ray_Hop_Trai" }
+    fl_l50  = run_l50.entities.grep(Sketchup::Group).find { |g| g.name == "BanMa_BatHoi_RayHop" }
+    bot_50  = nk1_50.entities.grep(Sketchup::Group).find { |g| g.name == "Day_NK_RayHop" }
+    cnc_50  = find_part(inst_lg50, "Lo_CNC_Hop_NK1")
+    cnc_z50 = ((cnc_50.bounds.min.z + cnc_50.bounds.max.z) * 0.5).to_mm
+    assert_in_delta 168.0, cnc_z50, 0.4, "LEGRABOX n42=50mm CNC screw centerline must move to 118 + 50 = 168mm"
+    assert_in_delta 12.0, (bot_50.bounds.min.z - bot_0.bounds.min.z).to_mm, 0.3, "LEGRABOX 3D bottom must lift +12mm in lockstep with rail Z"
+    assert fl_l50.bounds.min.z.to_mm <= cnc_z50 - 4.0 && fl_l50.bounds.max.z.to_mm >= cnc_z50 + 4.0,
+           "LEGRABOX 3D L-flange must lift with drawer to enclose Z=#{cnc_z50.round(1)}mm"
+
+    sp_lg50  = NB_TuBep_Pro.extract_cabinet_spec(inst_lg50, 1)
+    bom_txt  = sp_lg50[:bom][:hardware].map { |h| "#{h[:item]} #{h[:note]}" }.join(" | ")
+    assert_includes bom_txt, "Z=50mm"
+    assert_includes bom_txt, "min 38"
+    html_lg50 = NB_TuBep_Pro.generate_drawing_html([sp_lg50], { "drawing_type" => "both", "paper" => "A3" })
+    assert_includes html_lg50, "Z=50"
+    assert_includes html_lg50, "min 38"
+    svgs_lg50 = html_lg50.scan(%r{<svg\b.*?</svg>}m)
+    refute_empty svgs_lg50
+    svgs_lg50.each_with_index do |svg_s, idx|
+      doc = REXML::Document.new(svg_s)
+      assert_equal "svg", doc.root.name, "V51.2 LEGRABOX Z=50 SVG ##{idx + 1} invalid XML"
+      refute_match(/height="-\d/, svg_s, "V51.2 LEGRABOX Z=50 SVG ##{idx + 1} has negative rect height")
+    end
+
+    # 4. MOVENTO adjustable (n42=48 -> +10mm shift) & clamp (32 -> 38mm): 3D box, runner, rear O6 pin & CNC holes all lift +10mm together!
+    d_mv_c = NB_TuBep_Pro.resolve_drawer_slide_spec({ "n30_nk_ray_loai" => 4, "n42_nk_cao_tim_lo" => 32.0 }, 580.0, 18.0)
+    assert_in_delta 38.0, d_mv_c[:rail_z_screw], 0.1, "MOVENTO n42=32mm must clamp to min 38mm"
+
+    inst_mv0, _ = build_cab(
+      "a01_ten_module" => "V51_2_MV_Z38", "lenx" => 800.0, "leny" => 600.0, "lenz" => 840.0,
+      "m01_cao_chan" => 100.0, "m02_day_van" => 18.0, "n06_kieu_mo" => 3, "n30_nk_ray_loai" => 4,
+      "n42_nk_cao_tim_lo" => 0.0, "n08_bl_hien" => 1
+    )
+    inst_mv48, _ = build_cab(
+      "a01_ten_module" => "V51_2_MV_Z48", "lenx" => 800.0, "leny" => 600.0, "lenz" => 840.0,
+      "m01_cao_chan" => 100.0, "m02_day_van" => 18.0, "n06_kieu_mo" => 3, "n30_nk_ray_loai" => 4,
+      "n42_nk_cao_tim_lo" => 48.0, "n08_bl_hien" => 1
+    )
+    mv0_bot  = find_part(inst_mv0, "Hop_NK1").entities.grep(Sketchup::Group).find { |g| g.name == "Day_NK_RayAm_Thut13" }
+    mv48_bot = find_part(inst_mv48, "Hop_NK1").entities.grep(Sketchup::Group).find { |g| g.name == "Day_NK_RayAm_Thut13" }
+    mv0_pin  = find_part(inst_mv0, "Hop_NK1").entities.grep(Sketchup::Group).find { |g| g.name == "Lo_Moc_Hau_O6" }
+    mv48_pin = find_part(inst_mv48, "Hop_NK1").entities.grep(Sketchup::Group).find { |g| g.name == "Lo_Moc_Hau_O6" }
+    mv48_run = find_part(inst_mv48, "Hop_NK1").entities.grep(Sketchup::Group).find { |g| g.name == "Ray_Movento_Trai" }
+    mv48_cnc = find_part(inst_mv48, "Lo_CNC_Hop_NK1")
+    mv48_cz  = ((mv48_cnc.bounds.min.z + mv48_cnc.bounds.max.z) * 0.5).to_mm
+    assert_in_delta 166.0, mv48_cz, 0.4, "MOVENTO n42=48mm CNC holes must move to 118 + 48 = 166mm"
+    assert_in_delta 10.0, (mv48_bot.bounds.min.z - mv0_bot.bounds.min.z).to_mm, 0.3, "MOVENTO 3D bottom must lift +10mm"
+    assert_in_delta 10.0, (mv48_pin.bounds.min.z - mv0_pin.bounds.min.z).to_mm, 0.3, "MOVENTO rear O6 pin must lift +10mm"
+    assert mv48_run.bounds.min.z.to_mm <= mv48_cz - 3.0 && mv48_run.bounds.max.z.to_mm >= mv48_cz + 3.0,
+           "MOVENTO 3D runner flange must lift to enclose CNC screw Z=#{mv48_cz.round(1)}mm"
+
+    # 5. TANDEM (min 37), TANDEMBOX (min 33), and Ray bi (min 20, custom 28 allowed)
+    assert_in_delta 37.0, NB_TuBep_Pro.resolve_drawer_slide_spec({ "n30_nk_ray_loai" => 2, "n42_nk_cao_tim_lo" => 30.0 }, 580.0, 18.0)[:rail_z_screw], 0.1
+    assert_in_delta 45.0, NB_TuBep_Pro.resolve_drawer_slide_spec({ "n30_nk_ray_loai" => 2, "n42_nk_cao_tim_lo" => 45.0 }, 580.0, 18.0)[:rail_z_screw], 0.1
+    assert_in_delta 33.0, NB_TuBep_Pro.resolve_drawer_slide_spec({ "n30_nk_ray_loai" => 5, "n42_nk_cao_tim_lo" => 25.0 }, 580.0, 18.0)[:rail_z_screw], 0.1
+    assert_in_delta 40.0, NB_TuBep_Pro.resolve_drawer_slide_spec({ "n30_nk_ray_loai" => 5, "n42_nk_cao_tim_lo" => 40.0 }, 580.0, 18.0)[:rail_z_screw], 0.1
+    assert_in_delta 28.0, NB_TuBep_Pro.resolve_drawer_slide_spec({ "n30_nk_ray_loai" => 1, "n42_nk_cao_tim_lo" => 28.0 }, 580.0, 18.0)[:rail_z_screw], 0.1
+    assert_in_delta 20.0, NB_TuBep_Pro.resolve_drawer_slide_spec({ "n30_nk_ray_loai" => 1, "n42_nk_cao_tim_lo" => 10.0 }, 580.0, 18.0)[:rail_z_screw], 0.1
   end
 end

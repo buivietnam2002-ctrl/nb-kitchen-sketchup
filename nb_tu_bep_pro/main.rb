@@ -21,7 +21,7 @@ require 'json'
 module NB_TuBep_Pro
   extend self
 
-  VERSION             = "51.1".freeze
+  VERSION             = "51.2".freeze
   DEFAULT_GITHUB_REPO = "buivietnam2002-ctrl/nb-kitchen-sketchup".freeze
   PREF_SEC            = "NB_TuBep_Pro_Updater".freeze
   DICT       = "nb_tu_bep_v46".freeze
@@ -207,7 +207,8 @@ module NB_TuBep_Pro
     "n38_pk_kt"         => "",
     "n39_nk_blum_tipon" => 0,
     "n40_nk_blum_stab"  => 0,
-    "n41_nk_legrabox_h" => 0
+    "n41_nk_legrabox_h" => 0,
+    "n42_nk_cao_tim_lo" => 0.0
   }.freeze
 
   ATTR_KEYS = DEFAULTS.keys.freeze

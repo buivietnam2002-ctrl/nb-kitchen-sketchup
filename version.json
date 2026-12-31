@@ -1,6 +1,6 @@
 {
-  "version": "51.1",
-  "notes": "NB Tu Bep Pro V51.1: (1) Chan nhua he tu tu dong thu vao 2 ben cach mep hoi 20mm (2cm, tuy chinh m14_chan_lui_ben) kem dinh vi lo day tu va BOM; (2) Chuan hoa chieu dai ray Blum ve 2 loai tieu chuan 500mm va 300mm (tu dong chon 500/300 theo sau thung + toa do lo System 32 chuan theo tung NL); (3) Chuan hoa Blum LEGRABOX 750/753: day go 16mm co khau day 38x8mm doc 2 mep (3D khoi chu T nguoc + 2D + BOM), thanh thep 12.8mm ho ngoai 6.2mm, cao do ray Z=38mm, ma chinh hang 770[N/M/K/C/F][500/300]2S & ZF7; (4) Chuan hoa Blum MOVENTO 760H/766H & TANDEM 560H: toan bo hop go (thanh, day, hau) chuan van 16mm, day thut 13mm, hau 16mm phu xuong 13mm + khau goc (33x13 TANDEM / 50x13 MOVENTO / 109x13 TIP-ON) + lo moc hau O6x10 nam tren mep khau 11mm (Z=24mm tu day), ma chinh hang 298.7601, ZS7M400MU/600MU (LW-315), ZST.410TV/600TV (LW-254), T60L7140/7540/7570 + T60.1125W (LW-267).",
+  "version": "51.2",
+  "notes": "NB Tu Bep Pro V51.2: (1) Xac minh chuan catalog Blum: khoang cach tu day len tim lo bat ray LEGRABOX 750/753 & MOVENTO 760H la min 38mm, TANDEM 560H la min 37mm, TANDEMBOX la min 33mm; (2) Sua ray 3D Blum LEGRABOX/TANDEMBOX/Hafele Slim (Ray_Hop_Trai/Phai) thanh tiet dien chu L chuan catalog voi ban ma dung vuon len om tron tim lo vit Z (het lech 16.5mm so voi lo CNC); (3) Bo sung thong so tuy chinh khoang cach tu day len tim lo bat ray (n42_nk_cao_tim_lo: 0=Auto Min tung he ray, >0=nhap tay mm, tu dong chan nguong min chuan Blum/Hafele), dich dong bo ca hop ngan keo 3D, ray 3D, lo CNC hoi/canh, ban ve 2D Blum, ban ve hoi CNC va BOM.",
   "files": [
     {
       "remote": "nb_tu_bep_pro/main.rb",

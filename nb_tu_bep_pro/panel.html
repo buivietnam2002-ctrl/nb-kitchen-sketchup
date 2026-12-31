@@ -177,7 +177,7 @@
   <!-- TOP HEADER -->
   <div class="header">
     <div class="brand-row">
-      <div class="brand">NB Tủ Bếp Pro <span class="badge" id="verBadge">V51.1</span><button type="button" class="upd-pill" id="btnAuthBadge" onclick="sketchup.open_login()" title="Đăng nhập & đồng bộ phân quyền Google Sheet" style="color:#fcd34d;border-color:rgba(245,158,11,0.45);">🔐 TK</button><button type="button" class="upd-pill" id="btnUpdateBadge" onclick="openUpdateModal(false)" title="Kiểm tra & cập nhật trực tuyến từ GitHub">↻ GitHub</button></div>
+      <div class="brand">NB Tủ Bếp Pro <span class="badge" id="verBadge">V51.2</span><button type="button" class="upd-pill" id="btnAuthBadge" onclick="sketchup.open_login()" title="Đăng nhập & đồng bộ phân quyền Google Sheet" style="color:#fcd34d;border-color:rgba(245,158,11,0.45);">🔐 TK</button><button type="button" class="upd-pill" id="btnUpdateBadge" onclick="openUpdateModal(false)" title="Kiểm tra & cập nhật trực tuyến từ GitHub">↻ GitHub</button></div>
       <div class="status-text" id="statusWrap"><span class="status-dot" id="statusDot"></span><span id="statusTxt">Sẵn sàng</span></div>
     </div>
 
@@ -1309,7 +1309,7 @@
               </div>
             </div>
           </div>
-          <div class="grid3" style="margin-bottom:6px;">
+          <div class="grid2" style="margin-bottom:6px;">
             <div class="field">
               <label>Khe ray/bên (0=Chuẩn)</label>
               <div class="input-wrap"><input id="n31_nk_khe_ray" type="number" step="0.5" min="0" value="0"><span class="unit">mm</span></div>
@@ -1331,6 +1331,10 @@
               <label>Dày thành (0=16mm)</label>
               <div class="input-wrap"><input id="n34_nk_day_thanh" type="number" step="1" min="0" max="22" value="0"><span class="unit">mm</span></div>
             </div>
+            <div class="field">
+              <label id="lbl_nk_cao_tim_lo">Cao tim lỗ đáy→ray (0=Min 38)</label>
+              <div class="input-wrap"><input id="n42_nk_cao_tim_lo" type="number" step="1" min="0" max="200" value="0" title="Khoảng cách từ mặt đáy tủ lên tim lỗ bắt ray (0 = Min chuẩn hãng; LEGRABOX/MOVENTO min 38mm, TANDEM min 37mm, TANDEMBOX min 33mm)"><span class="unit">mm</span></div>
+            </div>
           </div>
           <div class="grid3">
             <div class="field" id="fld_nk_t1">
@@ -1346,7 +1350,7 @@
               <div class="input-wrap"><input id="n12_nk_t3" type="number" step="1" min="0"><span class="unit">mm</span></div>
             </div>
           </div>
-          <div class="hint" id="hint_nk_slide">Blum tiêu chuẩn 500/300mm • Ván đáy &amp; hậu 16mm (MOVENTO/TANDEM đáy thụt 13 + hậu phủ xuống 13 + lỗ Ø6 trên mép khấu; LEGRABOX khấu đáy 38×8mm × 2 bên &amp; Z=38mm).</div>
+          <div class="hint" id="hint_nk_slide">Blum tiêu chuẩn 500/300mm • Đáy &amp; hậu 16mm • Tim lỗ đáy→ray chỉnh được (LEGRABOX/MOVENTO min 38mm, TANDEM min 37mm, TANDEMBOX min 33mm).</div>
           <div class="hint hidden" id="hint_nk_single">Ngăn kéo mở đơn: Nhập <b>0</b> để cánh kéo full chiều cao tủ; nhập <b>150–450mm</b> để tạo ngăn kéo dưới + tự thêm đợt ngăn trên.</div>
           <div style="margin-top:7px;">
             <button type="button" class="btn-icon" style="width:100%;border-color:#38bdf8;color:#7dd3fc;padding:6px;" onclick="openCustomHwModal('drawer_slide')">＋ Tạo mới Bộ Ray / Kết cấu Ngăn kéo &amp; Định vị lỗ CNC</button>
@@ -1733,7 +1737,7 @@
       </label>
 
       <div id="updStatusBox" class="upd-box">
-        Phiên bản hiện tại: <b id="updCurVer">V51.1</b><br>
+        Phiên bản hiện tại: <b id="updCurVer">V51.2</b><br>
         Nhập địa chỉ GitHub Repo rồi bấm <b>Kiểm tra ngay</b>.
       </div>
 
@@ -1746,7 +1750,7 @@
   </div>
 </div>
 
-<!-- MODAL TAO MOI PHU KIEN & BO RAY NGAN KEO + DINH VI LO CNC (V51.1) -->
+<!-- MODAL TAO MOI PHU KIEN & BO RAY NGAN KEO + DINH VI LO CNC (V51.2) -->
 <div id="customHwModal" class="modal-bg hidden" onclick="if(event.target===this) closeCustomHwModal()">
   <div class="modal-box" style="max-width:390px;">
     <div class="modal-hd">
@@ -1860,7 +1864,7 @@
     "n06_kieu_mo","n07_mo_cua","n08_bl_hien","n09_bl_mep","n10_nk_t1","n11_nk_t2",
     "n12_nk_t3","n13_pk_hang","n14_pk_loai","n15_pk_dong","n16_cao_cj","n17_loai_tay_cnc",
     "n18_tay_ck20","n19_kieu_tay_vuong_20","n20_kieu_kinh","n21_kinh_alpha","n22_vien_kinh","n23_rong_khung_bv","n24_day_khung_bv","n25_tru_kinh_20","n26_tay_nang","n27_blum_luc","n28_ty_le_hf","n29_goc_lat",
-    "n30_nk_ray_loai","n31_nk_khe_ray","n32_nk_ket_cau_day","n33_nk_dai_ray","n34_nk_day_thanh","n35_pk_custom_id","n36_pk_custom_json","n37_pk_ten","n38_pk_kt","n39_nk_blum_tipon","n40_nk_blum_stab","n41_nk_legrabox_h",
+    "n30_nk_ray_loai","n31_nk_khe_ray","n32_nk_ket_cau_day","n33_nk_dai_ray","n34_nk_day_thanh","n35_pk_custom_id","n36_pk_custom_json","n37_pk_ten","n38_pk_kt","n39_nk_blum_tipon","n40_nk_blum_stab","n41_nk_legrabox_h","n42_nk_cao_tim_lo",
     "c01_mau_nhom_khung","c02_mau_nhom_tay","c03_mau_nhom_phao",
     "c04_mau_kinh_canh","c05_mau_kinh_phao","c06_mau_go_canh",
     "c07_tay_dong_mau","c08_phao_dong_mau",
@@ -2715,15 +2719,27 @@
     if (el("grp_nk_blum_opts")) el("grp_nk_blum_opts").classList.toggle("hidden", !isBlumSlide);
     if (el("fld_nk_blum_stab")) el("fld_nk_blum_stab").classList.toggle("hidden", !(rayLoai === 2 || rayLoai === 4));
     if (el("fld_nk_legrabox_h")) el("fld_nk_legrabox_h").classList.toggle("hidden", rayLoai !== 3);
+    if (el("lbl_nk_cao_tim_lo")) {
+      const zMinLabels = {
+        1: "Cao tim lỗ đáy→ray (0=37 · ≥20)",
+        2: "Cao tim lỗ đáy→ray (0=Min 37)",
+        3: "Cao tim lỗ đáy→ray (0=Min 38)",
+        4: "Cao tim lỗ đáy→ray (0=Min 38)",
+        5: "Cao tim lỗ đáy→ray (0=Min 33)",
+        6: "Cao tim lỗ đáy→ray (0=Min 37)",
+        7: "Cao tim lỗ đáy→ray (0=Min 36.5)"
+      };
+      el("lbl_nk_cao_tim_lo").textContent = zMinLabels[rayLoai] || zMinLabels[3];
+    }
     if (el("hint_nk_slide")) {
       const slideHints = {
-        1: "Häfele 494.02 (Ray bi 3 tầng): Khe 12.7mm/bên • Tự động khoan 5 lỗ Ø5mm chuẩn System 32 trên 2 hồi.",
-        2: "★ Blum TANDEM 560H (30kg · Chuẩn 500/300mm): Ván thành/đáy/hậu 16mm • Đáy thụt 13 + Hậu phủ xuống 13, khấu 33×13 + Ø6 (Z=11 trên khấu) • Khóa T51.1700.04 • Z=37mm.",
-        3: "★ Blum LEGRABOX 750/753 (40/70kg · Chuẩn 500/300mm): Thành thép 12.8mm (hở 6.2) • Đáy 16mm (LW−35×NL−10) PHẢI KHẤU ĐÁY 38×8mm × 2 bên • Hậu 16mm (LW−38) • Ray Z=38mm.",
-        4: "★ Blum MOVENTO 760H/766H (40/70kg 4D · Chuẩn 500/300mm): Ván thành/đáy/hậu 16mm • Đáy thụt 13 + Hậu phủ xuống 13, khấu 50×13 (109×13 TIP-ON) + Ø6 • Khóa T51.7601+298.7601 • ZS7M (LW−315) • Z=38mm.",
-        5: "★ Blum TANDEMBOX Antaro (Chuẩn 500/300mm): Đáy 16mm (LW−75×NL−24) • Hậu 16mm (LW−87) • Ray Z=33mm • Kèm tờ bản vẽ Blum 2D.",
-        6: "Häfele Matrix Runner UM A/S (433.09.50x): Ray âm 30–60kg • SKW=LW−42, đáy thụt 13mm + hậu phủ 13mm, khấu 33×13 + khóa cam dưới đáy.",
-        7: "Häfele Matrix Box Slim A30 (552.21.xxx): Thành thép siêu mảnh 13mm • Đáy gỗ 16mm (LW−31) • Hậu gỗ (LW−42)."
+        1: "Häfele 494.02 (Ray bi 3 tầng): Khe 12.7mm/bên • Tự khoan 5 lỗ Ø5 System 32 • Tim lỗ đáy→ray mặc định 37mm (chỉnh được ≥20mm).",
+        2: "★ Blum TANDEM 560H (30kg · Chuẩn 500/300mm): Ván 16mm • Đáy thụt 13 + Hậu phủ 13, khấu 33×13 + Ø6 • Khóa T51.1700.04 • Tim lỗ Min 37mm (chỉnh được).",
+        3: "★ Blum LEGRABOX 750/753 (40/70kg · Chuẩn 500/300mm): Thành thép 12.8mm • Đáy 16mm (LW−35×NL−10) KHẤU ĐÁY 38×8mm × 2 bên • Hậu 16mm • Tim lỗ Min 38mm (chỉnh được).",
+        4: "★ Blum MOVENTO 760H/766H (40/70kg 4D · Chuẩn 500/300mm): Ván 16mm • Đáy thụt 13 + Hậu phủ 13, khấu 50×13 + Ø6 • Khóa T51.7601+298.7601 • Tim lỗ Min 38mm (chỉnh được).",
+        5: "★ Blum TANDEMBOX Antaro (Chuẩn 500/300mm): Đáy 16mm (LW−75×NL−24) • Hậu 16mm (LW−87) • Tim lỗ Min 33mm (chỉnh được).",
+        6: "Häfele Matrix Runner UM A/S (433.09.50x): Ray âm 30–60kg • SKW=LW−42, đáy thụt 13 + hậu phủ 13 • Tim lỗ Min 37mm (chỉnh được).",
+        7: "Häfele Matrix Box Slim A30 (552.21.xxx): Thành thép 13mm • Đáy gỗ 16mm (LW−31) • Hậu gỗ (LW−42) • Tim lỗ Min 36.5mm (chỉnh được)."
       };
       el("hint_nk_slide").textContent = slideHints[rayLoai] || slideHints[1];
     }
@@ -2936,7 +2952,7 @@
     renderCutoutsUI();
     syncVisualControls();
     area.scrollTop = savedScroll;
-    setStatus(data.a01_ten_module || "Tủ Bếp NB V51.1", true);
+    setStatus(data.a01_ten_module || "Tủ Bếp NB V51.2", true);
   }
 
   function collectData() {
@@ -2993,8 +3009,8 @@
     el("upd_branch").value = cfg.branch || "main";
     el("upd_token").value  = cfg.token || "";
     el("upd_auto").checked = !!cfg.auto_check;
-    el("updCurVer").textContent = "V" + (cfg.version || "51.1");
-    el("verBadge").textContent  = "V" + (cfg.version || "51.1");
+    el("updCurVer").textContent = "V" + (cfg.version || "51.2");
+    el("verBadge").textContent  = "V" + (cfg.version || "51.2");
     const pNote = cfg.persistent
       ? ("✓ Đang lưu cố định tại Plugins: " + cfg.install_dir)
       : ("⚠ Đang chạy bản lẻ tạm (" + cfg.install_dir + "). Hãy cài gói .zip/.rbz vào Plugins để bản cập nhật lưu vĩnh viễn.");
