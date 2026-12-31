@@ -1,9 +1,9 @@
 # encoding: UTF-8
 # ==============================================================================
-# NB TU BEP PRO V51.2 — HE THONG RAY NGAN KEO BLUM (500/300mm • TIM LO DIEU CHINH DUOC)
+# NB TU BEP PRO V51.3 — HE THONG RAY NGAN KEO BLUM (500/300mm • TIM LO DIEU CHINH DUOC)
 # (TANDEM 560H / MOVENTO 760H-766H / LEGRABOX 750-753 / TANDEMBOX) & HAFELE
-# + KHAU DAY LEGRABOX 38x8mm + HOP GO MOVENTO/TANDEM 16mm HAU PHU XUONG 13mm
-# + DINH VI LO CNC SYSTEM 32 + THU VIEN PHU KIEN TU SETUP
+# + KHAU DAY LEGRABOX 38x8mm + HOP GO MOVENTO/TANDEM/HAFELE UM 16mm HAU PHU XUONG 13mm
+# + DINH VI LO CNC SYSTEM 32 + NEO RAY CO DINH TAI HOI TU + THU VIEN PHU KIEN TU SETUP
 # ==============================================================================
 require "json"
 require "fileutils"
@@ -166,24 +166,25 @@ module NB_TuBep_Pro
       ]
     },
     "ray_am_hafele_um" => {
-      "name" => "Häfele Matrix Runner UM A/S (450mm • 433.09.504 • 40kg)",
+      "name" => "Häfele Matrix Runner UM A/S (450/500mm • 433.09.50x • 40kg • Ván 16mm)",
       "kind" => "drawer_slide",
       "brand" => "Häfele",
       "slide_type" => 6,
       "side_gap" => 5.0,
       "box_thk" => 16.0,
-      "bot_thk" => 9.0,
+      "bot_thk" => 16.0,
       "bot_mode" => 2,
       "slide_len" => 450.0,
       "back_notch_w" => 33.0,
-      "back_notch_h" => 15.0,
+      "back_notch_h" => 13.0,
       "back_pin_d" => 6.0,
       "holes" => [
         { "panel" => "both_sides", "y" => 37.0,  "z" => 37.0, "d" => 5.0, "depth" => 12.0, "note" => "Häfele UM #1 (37)" },
         { "panel" => "both_sides", "y" => 69.0,  "z" => 37.0, "d" => 5.0, "depth" => 12.0, "note" => "Häfele UM #2 (+32)" },
         { "panel" => "both_sides", "y" => 165.0, "z" => 37.0, "d" => 5.0, "depth" => 12.0, "note" => "Häfele UM #3 (+128)" },
         { "panel" => "both_sides", "y" => 261.0, "z" => 37.0, "d" => 5.0, "depth" => 12.0, "note" => "Häfele UM #4 (+224)" },
-        { "panel" => "both_sides", "y" => 325.0, "z" => 37.0, "d" => 5.0, "depth" => 12.0, "note" => "Häfele UM #5 (+288)" }
+        { "panel" => "both_sides", "y" => 325.0, "z" => 37.0, "d" => 5.0, "depth" => 12.0, "note" => "Häfele UM #5 (+288)" },
+        { "panel" => "both_sides", "y" => 421.0, "z" => 37.0, "d" => 5.0, "depth" => 12.0, "note" => "Häfele UM #6 (+384)" }
       ]
     },
     "ray_hop_hafele_slim" => {
@@ -557,23 +558,23 @@ module NB_TuBep_Pro
                  1
                end
 
-    # V51.1: Tat ca cac dong Blum (MOVENTO, TANDEM, LEGRABOX, TANDEMBOX) dung tam DAY & HAU 16mm!
+    # V51.3: Tat ca cac dong Blum (MOVENTO, TANDEM, LEGRABOX, TANDEMBOX) + Hafele Matrix UM & Slim dung tam DAY & HAU 16mm!
     custom_bot_thk = (custom_hw && custom_hw["kind"] == "drawer_slide" && custom_hw["bot_thk"].to_f >= 5.0) ? custom_hw["bot_thk"].to_f : 0.0
     bot_thk = if custom_bot_thk > 0.1
                 custom_bot_thk
-              elsif is_blum || is_metal_box
+              elsif is_blum || is_metal_box || family == :hafele_um
                 16.0
               else
                 (bot_mode == 3) ? day_van : 9.0
               end
     bot_recess = (bot_mode == 2 || is_concealed) ? 13.0 : (bot_mode == 1 ? 10.0 : 0.0)
 
-    # V51.1: Blum tieu chuan 2 chieu dai chinh: 500mm (tu sau >=525mm) & 300mm (tu nong / chau rua)!
-    # LT min = NL + 3mm (Blum), +12mm neu gan thanh on dinh ngang ZS7M/ZST.
+    # V51.3: Blum tieu chuan 2 chieu dai chinh: 500mm (tu sau >=525mm) & 300mm (tu nong / chau rua)!
+    # LT min = NL + 3mm (Blum), +15mm neu gan thanh on dinh ngang ZS7M/ZST; Hafele Matrix UM = NL + 18mm.
     lt_margin = if is_blum
                   (family == :movento && stab_mode == 1) ? 15.0 : 3.0
                 elsif family == :hafele_um
-                  20.0
+                  18.0
                 else
                   10.0
                 end
@@ -799,7 +800,7 @@ module NB_TuBep_Pro
     grp
   end
 
-  def add_blum_concealed_runner_3d(ents, name, tag, mat_steel, mat_orion, mat_cam, x_side_wall, yf, z_tier, z_bot_under, slide_len, d_box, side_sym, is_movento = false)
+  def add_blum_concealed_runner_3d(ents, name, tag, mat_steel, mat_orion, mat_cam, x_side_wall, yf, z_tier, z_bot_under, slide_len, d_box, side_sym, is_movento = false, y_cab0 = nil)
     grp = ents.add_group
     grp.name  = name
     grp.layer = tag
@@ -809,19 +810,20 @@ module NB_TuBep_Pro
     track_w  = is_movento ? 23.0 : 21.0
     track_h  = is_movento ? 12.5 : 11.5
     z_rail0  = z_tier + 4.5 # Nam gon tren mat day tu (z_tier), khong cham van day; tam vit Z = z_tier + 37/38mm (+dz)
+    y_wall   = y_cab0 ? (y_cab0 + 3.0) : (yf + 3.0) # Chuan Blum/Hafele: mep truoc ban ma cach mep thung 3mm -> lo #1 tai Y=37mm!
 
-    # 1. Ban ma thep bat vao thanh hoi tu (System 32)
+    # 1. Ban ma thep CO DINH bat vao thanh hoi tu (System 32: Y=37..453mm, giu yen khi keo ngan keo mo!)
     fx = (side_sym == :left) ? (x_side_wall + 0.4) : (x_side_wall - 3.4)
-    add_box(ge, "Thanh_Bat_Hoi", tag, mat_steel, fx, yf + 6.0, z_rail0, 3.0, slide_len, flange_h)
+    add_box(ge, "Thanh_Bat_Hoi", tag, mat_steel, fx, y_wall, z_rail0, 3.0, slide_len, flange_h)
 
-    # 2. Ray truot ngang am duoi mat duoi day hop (nam gon trong khoang thut 13mm)
+    # 2. Ray truot ngang am duoi mat duoi day hop (chay theo hop ngan keo yf, nam gon trong khoang thut 13mm)
     tx = (side_sym == :left) ? (x_side_wall + 3.0) : (x_side_wall - 3.0 - track_w)
-    add_box(ge, "Ray_Truot_Day", tag, mat_steel, tx, yf + 8.0, z_bot_under - track_h, track_w, [slide_len - 10.0, 160.0].max, track_h)
+    add_box(ge, "Ray_Truot_Day", tag, mat_steel, tx, yf + 5.0, z_bot_under - track_h, track_w, [slide_len - 10.0, 160.0].max, track_h)
 
-    # 3. Xi-lanh giam chan BLUMOTION / BLUMOTION S nam doc than ray
+    # 3. Xi-lanh giam chan BLUMOTION / BLUMOTION S nam trong thanh ray co dinh
     dx = (side_sym == :left) ? (x_side_wall + 6.0) : (x_side_wall - 14.0)
     damper_l = is_movento ? 115.0 : 95.0
-    add_box(ge, is_movento ? "GiamChan_BLUMOTION_S" : "GiamChan_BLUMOTION", tag, mat_orion, dx, yf + 48.0, z_rail0 + 5.0, 8.0, damper_l, 11.0)
+    add_box(ge, is_movento ? "GiamChan_BLUMOTION_S" : "GiamChan_BLUMOTION", tag, mat_orion, dx, y_wall + 42.0, z_rail0 + 5.0, 8.0, damper_l, 11.0)
 
     # 4. Chot moc dinh vi hau O6mm (vuon len an khop truc tiep vao lo O6 tai Z = z_bot_under + 11mm, X = 7mm tu trong thanh!)
     hx = (side_sym == :left) ? (x_side_wall + 25.0) : (x_side_wall - 31.0)
@@ -876,9 +878,9 @@ module NB_TuBep_Pro
   end
 
   # Ve ray tu chu L chinh hang cho Blum LEGRABOX 750/753 (va TANDEMBOX/Matrix Slim):
-  # - Canh dung bat hoi (BanMa_BatHoi) vuon len qua tim lo vit Z_screw (+6mm) -> hang lo CNC luon nam CHINH GIUA ban ma!
-  # - Thanh truot ngang nam gon trong ranh khau day 38x8mm cua LEGRABOX!
-  def add_blum_box_runner_3d(ents, name, tag, mat_steel, mat_orion, x_side_wall, yf, z_box, z_screw_abs, slide_len, rail_w, side_sym, is_legrabox = true)
+  # - Canh dung bat hoi CO DINH (BanMa_BatHoi_RayHop) neo tai y0_thung + 3mm, vuon qua tim lo vit Z_screw (+6mm) -> hang lo CNC luon nam CHINH GIUA ban ma!
+  # - Thanh truot ngang chay theo hop yf, nam gon trong ranh khau day 38x8mm cua LEGRABOX!
+  def add_blum_box_runner_3d(ents, name, tag, mat_steel, mat_orion, x_side_wall, yf, z_box, z_screw_abs, slide_len, rail_w, side_sym, is_legrabox = true, y_cab0 = nil)
     grp = ents.add_group
     grp.name  = name
     grp.layer = tag
@@ -886,18 +888,19 @@ module NB_TuBep_Pro
 
     z_flange_bot = [z_box - 6.0, z_screw_abs - 25.0].min
     flange_h     = [(z_screw_abs + 6.0) - z_flange_bot, 24.0].max
+    y_wall       = y_cab0 ? (y_cab0 + 3.0) : (yf + 3.0)
     fx           = (side_sym == :left) ? (x_side_wall + 0.4) : (x_side_wall - 3.4)
-    add_box(ge, "BanMa_BatHoi_RayHop", tag, mat_steel, fx, yf + 4.0, z_flange_bot, 3.0, slide_len, flange_h)
+    add_box(ge, "BanMa_BatHoi_RayHop", tag, mat_steel, fx, y_wall, z_flange_bot, 3.0, slide_len, flange_h)
 
     tw       = [rail_w - 3.0, 18.0].max
     tx       = (side_sym == :left) ? (x_side_wall + 3.4) : (x_side_wall - 3.4 - tw)
     z_trk    = is_legrabox ? (z_box - 7.5) : (z_box - 6.0)
     h_trk    = is_legrabox ? 15.0 : 13.5
-    add_box(ge, "ThanhTruot_RayHop", tag, mat_steel, tx, yf + 4.0, z_trk, tw, slide_len, h_trk)
+    add_box(ge, "ThanhTruot_RayHop", tag, mat_steel, tx, yf + 2.0, z_trk, tw, slide_len, h_trk)
 
     if is_legrabox
       dx = (side_sym == :left) ? (x_side_wall + 6.0) : (x_side_wall - 14.0)
-      add_box(ge, "GiamChan_BLUMOTION_S", tag, mat_orion, dx, yf + 46.0, z_trk + 2.0, 8.0, [slide_len * 0.25, 95.0].max, 10.0)
+      add_box(ge, "GiamChan_BLUMOTION_S", tag, mat_orion, dx, y_wall + 42.0, z_trk + 2.0, 8.0, [slide_len * 0.25, 95.0].max, 10.0)
     end
     grp
   end
@@ -966,9 +969,9 @@ module NB_TuBep_Pro
       # Khoa gai day hop LEGRABOX (nam gon trong ranh khau day 38x8mm phia truoc)
       add_box(ents, "Khoa_Gai_Day_Legrabox_T", tag_nk, mat_cam, x_bot + 4.0, yf + 12.0, z_box - 4.0, 24.0, 38.0, 11.5)
       add_box(ents, "Khoa_Gai_Day_Legrabox_P", tag_nk, mat_cam, x_bot + w_bot - 28.0, yf + 12.0, z_box - 4.0, 24.0, 38.0, 11.5)
-      # 2 ray tu chu L Blum LEGRABOX 750/753 (ban ma dung vuon qua tim lo Z_screw min 38mm, thanh truot om trong ranh khau 38x8mm!)
-      add_blum_box_runner_3d(ents, "Ray_Hop_Trai", tag_nk, mat_rail, mat_metal, x_lot0,         yf, z_box, z_screw_abs, spec[:slide_len], 34.0, :left,  true)
-      add_blum_box_runner_3d(ents, "Ray_Hop_Phai", tag_nk, mat_rail, mat_metal, x_lot0 + w_lot, yf, z_box, z_screw_abs, spec[:slide_len], 34.0, :right, true)
+      # 2 ray tu chu L Blum LEGRABOX 750/753 (ban ma dung neo co dinh tai y0_thung+3mm, thanh truot om trong ranh khau 38x8mm!)
+      add_blum_box_runner_3d(ents, "Ray_Hop_Trai", tag_nk, mat_rail, mat_metal, x_lot0,         yf, z_box, z_screw_abs, spec[:slide_len], 34.0, :left,  true, y0_thung)
+      add_blum_box_runner_3d(ents, "Ray_Hop_Phai", tag_nk, mat_rail, mat_metal, x_lot0 + w_lot, yf, z_box, z_screw_abs, spec[:slide_len], 34.0, :right, true, y0_thung)
       if spec[:tipon_on]
         add_blum_tipon_unit_3d(ents, "Bo_TIPON_Blumotion", tag_nk, mat_metal, mat_cam, mat_rail, x_bot + 38.0, x_bot + w_bot - 38.0, yf, z_box)
       end
@@ -993,8 +996,8 @@ module NB_TuBep_Pro
       add_box(ents, "Thanh_Sau_RayHop", tag_nk, mat_box, x_bk,  yf + d_box + 2.0 - dv, z_box + 4.0 + d_bot, w_bk, dv, [h_box - d_bot - 4.0, 40.0].max)
       add_box(ents, "Bas_MatCanh_ZSF_T", tag_nk, mat_rail, x_lot0 + 14.0, yf - 2.0, z_box + 10.0, 12.0, 14.0, 42.0)
       add_box(ents, "Bas_MatCanh_ZSF_P", tag_nk, mat_rail, x_lot0 + w_lot - 26.0, yf - 2.0, z_box + 10.0, 12.0, 14.0, 42.0)
-      add_blum_box_runner_3d(ents, "Ray_Hop_Trai", tag_nk, mat_rail, mat_metal, x_lot0,         yf, z_box + 4.0, z_screw_abs, spec[:slide_len], 26.0, :left,  false)
-      add_blum_box_runner_3d(ents, "Ray_Hop_Phai", tag_nk, mat_rail, mat_metal, x_lot0 + w_lot, yf, z_box + 4.0, z_screw_abs, spec[:slide_len], 26.0, :right, false)
+      add_blum_box_runner_3d(ents, "Ray_Hop_Trai", tag_nk, mat_rail, mat_metal, x_lot0,         yf, z_box + 4.0, z_screw_abs, spec[:slide_len], 26.0, :left,  false, y0_thung)
+      add_blum_box_runner_3d(ents, "Ray_Hop_Phai", tag_nk, mat_rail, mat_metal, x_lot0 + w_lot, yf, z_box + 4.0, z_screw_abs, spec[:slide_len], 26.0, :right, false, y0_thung)
 
     elsif spec[:is_concealed]
       # === RAY AM GIAM CHAN CHO HOP GO 16mm: BLUM TANDEM 560H / BLUM MOVENTO 760H-766H / HAFELE MATRIX UM ===
@@ -1045,8 +1048,8 @@ module NB_TuBep_Pro
         add_blum_locking_device_3d(ents, "Khoa_Cam_Movento_4D_T", tag_nk, mat_cam, mat_rail, x_in + dv + 1.0, yf + dv, z_bot, :left, true)
         add_blum_locking_device_3d(ents, "Khoa_Cam_Movento_4D_P", tag_nk, mat_cam, mat_rail, x_in + w_box - dv - 1.0, yf + dv, z_bot, :right, true)
         # Cap ray am dong bo Blum MOVENTO 760H/766H + BLUMOTION S + Chinh nghieng duoi ray
-        add_blum_concealed_runner_3d(ents, "Ray_Movento_Trai", tag_nk, mat_rail, mat_metal, mat_cam, x_lot0, yf, z_tier_eff, z_bot, spec[:slide_len], d_box, :left, true)
-        add_blum_concealed_runner_3d(ents, "Ray_Movento_Phai", tag_nk, mat_rail, mat_metal, mat_cam, x_lot0 + w_lot, yf, z_tier_eff, z_bot, spec[:slide_len], d_box, :right, true)
+        add_blum_concealed_runner_3d(ents, "Ray_Movento_Trai", tag_nk, mat_rail, mat_metal, mat_cam, x_lot0, yf, z_tier_eff, z_bot, spec[:slide_len], d_box, :left, true, y0_thung)
+        add_blum_concealed_runner_3d(ents, "Ray_Movento_Phai", tag_nk, mat_rail, mat_metal, mat_cam, x_lot0 + w_lot, yf, z_tier_eff, z_bot, spec[:slide_len], d_box, :right, true, y0_thung)
         # Bas chinh mat canh Blum 295.1000
         add_box(ents, "Bas_Chinh_Canh_Blum_T", tag_nk, mat_rail, x_in + dv + 12.0, yf - 1.5, z_box + h_box * 0.45, 22.0, 5.0, 34.0)
         add_box(ents, "Bas_Chinh_Canh_Blum_P", tag_nk, mat_rail, x_in + w_box - dv - 34.0, yf - 1.5, z_box + h_box * 0.45, 22.0, 5.0, 34.0)
@@ -1063,8 +1066,8 @@ module NB_TuBep_Pro
         add_blum_locking_device_3d(ents, "Khoa_Cam_RayAm_T", tag_nk, mat_cam, mat_rail, x_in + dv + 1.0, yf + dv, z_bot, :left, false)
         add_blum_locking_device_3d(ents, "Khoa_Cam_RayAm_P", tag_nk, mat_cam, mat_rail, x_in + w_box - dv - 1.0, yf + dv, z_bot, :right, false)
         # Cap ray am Blum TANDEM 560H/560F + BLUMOTION + Chot moc hau O6
-        add_blum_concealed_runner_3d(ents, "Ray_Am_Trai", tag_nk, mat_rail, mat_metal, mat_cam, x_lot0, yf, z_tier_eff, z_bot, spec[:slide_len], d_box, :left, false)
-        add_blum_concealed_runner_3d(ents, "Ray_Am_Phai", tag_nk, mat_rail, mat_metal, mat_cam, x_lot0 + w_lot, yf, z_tier_eff, z_bot, spec[:slide_len], d_box, :right, false)
+        add_blum_concealed_runner_3d(ents, "Ray_Am_Trai", tag_nk, mat_rail, mat_metal, mat_cam, x_lot0, yf, z_tier_eff, z_bot, spec[:slide_len], d_box, :left, false, y0_thung)
+        add_blum_concealed_runner_3d(ents, "Ray_Am_Phai", tag_nk, mat_rail, mat_metal, mat_cam, x_lot0 + w_lot, yf, z_tier_eff, z_bot, spec[:slide_len], d_box, :right, false, y0_thung)
         # Bas chinh mat canh Blum 295.1000
         add_box(ents, "Bas_Chinh_Canh_Blum_T", tag_nk, mat_rail, x_in + dv + 12.0, yf - 1.5, z_box + h_box * 0.45, 22.0, 5.0, 34.0)
         add_box(ents, "Bas_Chinh_Canh_Blum_P", tag_nk, mat_rail, x_in + w_box - dv - 34.0, yf - 1.5, z_box + h_box * 0.45, 22.0, 5.0, 34.0)
@@ -1079,8 +1082,8 @@ module NB_TuBep_Pro
         # Hafele Matrix Runner UM A/S (433.09.50x)
         add_blum_locking_device_3d(ents, "Khoa_Cam_RayAm_T", tag_nk, mat_metal, mat_rail, x_in + dv + 1.0, yf + dv, z_bot, :left, false)
         add_blum_locking_device_3d(ents, "Khoa_Cam_RayAm_P", tag_nk, mat_metal, mat_rail, x_in + w_box - dv - 1.0, yf + dv, z_bot, :right, false)
-        add_blum_concealed_runner_3d(ents, "Ray_Am_Trai", tag_nk, mat_rail, mat_metal, mat_metal, x_lot0, yf, z_tier_eff, z_bot, spec[:slide_len], d_box, :left, false)
-        add_blum_concealed_runner_3d(ents, "Ray_Am_Phai", tag_nk, mat_rail, mat_metal, mat_metal, x_lot0 + w_lot, yf, z_tier_eff, z_bot, spec[:slide_len], d_box, :right, false)
+        add_blum_concealed_runner_3d(ents, "Ray_Am_Trai", tag_nk, mat_rail, mat_metal, mat_metal, x_lot0, yf, z_tier_eff, z_bot, spec[:slide_len], d_box, :left, false, y0_thung)
+        add_blum_concealed_runner_3d(ents, "Ray_Am_Phai", tag_nk, mat_rail, mat_metal, mat_metal, x_lot0 + w_lot, yf, z_tier_eff, z_bot, spec[:slide_len], d_box, :right, false, y0_thung)
       end
 
     else
@@ -1099,8 +1102,13 @@ module NB_TuBep_Pro
       end
       rail_h = [h_box * 0.36, 45.0].min
       rail_z = [z_screw_abs - rail_h * 0.5, z_tier + 4.0].max
-      add_box(ents, "Ray_Truot_T", tag_nk, mat_rail, x_lot0 + 0.5, yf + 4.0, rail_z, [gap - 1.0, 10.0].max, spec[:slide_len], rail_h)
-      add_box(ents, "Ray_Truot_P", tag_nk, mat_rail, x_in + w_box + 0.5, yf + 4.0, rail_z, [gap - 1.0, 10.0].max, spec[:slide_len], rail_h)
+      y_wall_bi = y0_thung + 3.0
+      add_box(ents, "Ray_Truot_T", tag_nk, mat_rail, x_lot0 + 0.5, y_wall_bi, rail_z, [gap - 1.0, 10.0].max, spec[:slide_len], rail_h)
+      add_box(ents, "Ray_Truot_P", tag_nk, mat_rail, x_in + w_box + 0.5, y_wall_bi, rail_z, [gap - 1.0, 10.0].max, spec[:slide_len], rail_h)
+      if pull_mm > 1.0
+        add_box(ents, "Ray_Truot_Trong_T", tag_nk, mat_metal, x_lot0 + 4.5, yf + 3.0, rail_z + 4.0, [gap - 6.0, 5.0].max, [d_box - 12.0, 120.0].max, [rail_h - 8.0, 20.0].max)
+        add_box(ents, "Ray_Truot_Trong_P", tag_nk, mat_metal, x_in + w_box + 2.5, yf + 3.0, rail_z + 4.0, [gap - 6.0, 5.0].max, [d_box - 12.0, 120.0].max, [rail_h - 8.0, 20.0].max)
+      end
     end
 
     # Gan tru lo dinh vi CNC tren 2 tam Hoi tu (De CNC & Ban ve Phan ra Hoi hien ro tung lo!)

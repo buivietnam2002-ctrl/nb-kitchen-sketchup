@@ -232,6 +232,7 @@ module NB_TuBep_Pro
     if is_door_panel_group?(tn) || ly.start_with?("04_Canh")
       return :door_cnc    if ln.include?("Chen_BL") || ly == "06_Ban_Le_CNC"
       return :door_handle if ln =~ /Tay_|BienDang_TayAm/i
+      return :door        if ln == "Vien_Son_Kinh"
       return :door_glass  if ln =~ /Kinh/i || alpha < 0.85
       return :door
     end
@@ -267,6 +268,7 @@ module NB_TuBep_Pro
     ents.each do |e|
       next unless e.valid?
       if e.is_a?(Sketchup::Group)
+        next if e.name.to_s == "KyHieu_ChieuMo_Canh" || (e.layer && e.layer.name.to_s == "04_Ky_Hieu_Chieu_Canh")
         collect_local_bounds_mm(e.entities, tr_acc * e.transformation, out)
       elsif e.is_a?(Sketchup::ComponentInstance)
         collect_local_bounds_mm(e.definition.entities, tr_acc * e.transformation, out)
@@ -322,10 +324,12 @@ module NB_TuBep_Pro
         next unless e.valid?
         next if e.respond_to?(:hidden?) && e.hidden?
         e_layer = (e.respond_to?(:layer) && e.layer) ? e.layer.name.to_s : inherited_layer
+        next if e_layer == "04_Ky_Hieu_Chieu_Canh"
         e_mat   = (e.respond_to?(:material) && e.material) ? e.material : inherited_mat
 
         if e.is_a?(Sketchup::Group)
           gname = e.name.to_s
+          next if gname == "KyHieu_ChieuMo_Canh"
           cur_top = top_grp.nil? ? gname : top_grp
           next_tr = tr_acc * e.transformation
 
@@ -384,6 +388,7 @@ module NB_TuBep_Pro
             color: hex,
             alpha: alpha,
             cat: cat,
+            mat_name: (f_mat && f_mat.respond_to?(:name)) ? f_mat.name.to_s : "",
             top_grp: top_grp.to_s,
             leaf_grp: leaf_grp.to_s
           }
@@ -542,7 +547,8 @@ module NB_TuBep_Pro
         depth: avg_d + bias,
         fill: fill_hex,
         alpha: shaded ? f[:alpha] : (f[:cat] == :door_glass ? 0.25 : 1.0),
-        cat: f[:cat]
+        cat: f[:cat],
+        mat_name: f[:mat_name].to_s
       }
     end
 
@@ -590,7 +596,13 @@ module NB_TuBep_Pro
     visible_faces = dedup.values
     visible_faces.sort_by! { |pf| pf[:depth] }
 
+    has_inox_caro = visible_faces.any? { |pf| pf[:cat] == :carcass && pf[:mat_name].include?("InoxCaro") }
+    pat_id = "nb-inox-caro-#{view_type}-#{(box_x.to_i.abs * 31 + box_y.to_i.abs)}"
+
     out = [%(<g class="proj-3d proj-#{view_type}">)]
+    if has_inox_caro
+      out << %(<defs><pattern id="#{pat_id}" class="nb-inox-caro-pat" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 3.5 L3.5 0 L7 3.5 L3.5 7 Z" fill="none" stroke="#475569" stroke-opacity="0.30" stroke-width="0.65"/></pattern></defs>)
+    end
 
     visible_faces.each do |pf|
       pstr = pf[:pts].map { |u, v|
@@ -612,6 +624,9 @@ module NB_TuBep_Pro
              end
       op_attr = (pf[:alpha] < 0.96) ? %( fill-opacity="#{pf[:alpha].round(2)}") : ""
       out << %(<polygon points="#{pstr}" fill="#{pf[:fill]}"#{op_attr} stroke="#{scol}" stroke-width="#{sw}" stroke-linejoin="round"/>)
+      if has_inox_caro && pf[:cat] == :carcass && pf[:mat_name].include?("InoxCaro")
+        out << %(<polygon points="#{pstr}" fill="url(##{pat_id})" stroke="none"/>)
+      end
     end
 
     # 2. Chong NET DUT CHIEU MO CANH len dung toa do 3D that cua tung nhom canh
@@ -632,7 +647,11 @@ module NB_TuBep_Pro
     }
   end
 
-  # Ve ky hieu NET DUT CHIEU MO CANH chuan kien truc len dung 4 goc 3D that cua canh
+  # Ve ky hieu NET DUT CHIEU MO CANH chuan quy uoc NB Tu Bep (V51.3):
+  # - :left    (Mo trai, ban le trai) -> Mui ten "<" huong SANG TRAI (p_tr -> mid_l -> p_br)
+  # - :right   (Mo phai, ban le phai) -> Mui ten ">" huong SANG PHAI (p_tl -> mid_r -> p_bl)
+  # - :lift_up (Canh lat, ban le tren)-> Mui ten "^" huong LEN TREN (p_bl -> mid_t -> p_br)
+  # - :drawer  (Ngan keo)             -> Dau "X" 2 duong cheo net dut (p_bl<->p_tr & p_tl<->p_br)
   def render_door_swings_svg(doors, proj_fn, to_px, view_type, col = "#1d4ed8")
     out = [%(<g class="door-swing-overlays" fill="none" stroke="#{col}" stroke-linecap="round" stroke-linejoin="round">)]
     lerp = ->(a, b, t) { [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] }
@@ -663,26 +682,21 @@ module NB_TuBep_Pro
 
       case d[:swing]
       when :left
-        # Ban le ben TRAI -> dinh nhon chi sang PHAI (>)
-        mid_r = lerp.call(p_br, p_tr, 0.5)
-        out << %(<polyline data-door="#{xml_esc(d[:name])}" data-swing="left" points="#{pt_s.call(p_tl)} #{pt_s.call(mid_r)} #{pt_s.call(p_bl)}" stroke-width="#{sw_w}" stroke-dasharray="#{dash}"/>)
-      when :right
-        # Ban le ben PHAI -> dinh nhon chi sang TRAI (<)
+        # Mo trai (ban le trai) -> mui ten huong SANG TRAI (<): dinh nhon tai mep trai (mid_l)
         mid_l = lerp.call(p_bl, p_tl, 0.5)
-        out << %(<polyline data-door="#{xml_esc(d[:name])}" data-swing="right" points="#{pt_s.call(p_tr)} #{pt_s.call(mid_l)} #{pt_s.call(p_br)}" stroke-width="#{sw_w}" stroke-dasharray="#{dash}"/>)
+        out << %(<polyline data-door="#{xml_esc(d[:name])}" data-swing="left" points="#{pt_s.call(p_tr)} #{pt_s.call(mid_l)} #{pt_s.call(p_br)}" stroke-width="#{sw_w}" stroke-dasharray="#{dash}"/>)
+      when :right
+        # Mo phai (ban le phai) -> mui ten huong SANG PHAI (>): dinh nhon tai mep phai (mid_r)
+        mid_r = lerp.call(p_br, p_tr, 0.5)
+        out << %(<polyline data-door="#{xml_esc(d[:name])}" data-swing="right" points="#{pt_s.call(p_tl)} #{pt_s.call(mid_r)} #{pt_s.call(p_bl)}" stroke-width="#{sw_w}" stroke-dasharray="#{dash}"/>)
       when :lift_up
-        # Ban le phia TREN -> dinh nhon chi len TREN (^)
+        # Canh lat (ban le tren) -> mui ten huong LEN TREN (^): dinh nhon tai mep tren (mid_t)
         mid_t = lerp.call(p_tl, p_tr, 0.5)
         out << %(<polyline data-door="#{xml_esc(d[:name])}" data-swing="lift_up" points="#{pt_s.call(p_bl)} #{pt_s.call(mid_t)} #{pt_s.call(p_br)}" stroke-width="#{sw_w}" stroke-dasharray="#{dash}"/>)
       when :drawer
-        # Ngan keo keo ra: mui ten V dut net huong xuong (v) + duong truc keo ngang dut net
-        c_l  = lerp.call(lerp.call(p_bl, p_tl, 0.68), lerp.call(p_br, p_tr, 0.68), 0.14)
-        c_r  = lerp.call(lerp.call(p_bl, p_tl, 0.68), lerp.call(p_br, p_tr, 0.68), 0.86)
-        c_b  = lerp.call(lerp.call(p_bl, p_tl, 0.22), lerp.call(p_br, p_tr, 0.22), 0.50)
-        hl_1 = lerp.call(lerp.call(p_bl, p_tl, 0.82), lerp.call(p_br, p_tr, 0.82), 0.30)
-        hl_2 = lerp.call(lerp.call(p_bl, p_tl, 0.82), lerp.call(p_br, p_tr, 0.82), 0.70)
-        out << %(<polyline data-door="#{xml_esc(d[:name])}" data-swing="drawer" points="#{pt_s.call(c_l)} #{pt_s.call(c_b)} #{pt_s.call(c_r)}" stroke-width="#{sw_w}" stroke-dasharray="#{dash}"/>)
-        out << %(<line x1="#{format('%.1f', hl_1[0])}" y1="#{format('%.1f', hl_1[1])}" x2="#{format('%.1f', hl_2[0])}" y2="#{format('%.1f', hl_2[1])}" stroke-width="1.4" stroke-dasharray="4 2"/>)
+        # Ngan keo -> Dau X (2 duong cheo net dut)
+        out << %(<line data-door="#{xml_esc(d[:name])}" data-swing="drawer" x1="#{format('%.1f', p_bl[0])}" y1="#{format('%.1f', p_bl[1])}" x2="#{format('%.1f', p_tr[0])}" y2="#{format('%.1f', p_tr[1])}" stroke-width="#{sw_w}" stroke-dasharray="#{dash}"/>)
+        out << %(<line data-door="#{xml_esc(d[:name])}" data-swing="drawer" x1="#{format('%.1f', p_tl[0])}" y1="#{format('%.1f', p_tl[1])}" x2="#{format('%.1f', p_br[0])}" y2="#{format('%.1f', p_br[1])}" stroke-width="#{sw_w}" stroke-dasharray="#{dash}"/>)
       end
     end
 
@@ -1013,6 +1027,21 @@ module NB_TuBep_Pro
                        "Cánh kính khung nhôm CK20×20 (Kính #{fmt_mm(cfg['n05_day_kinh'])}mm)"
                      end
 
+    if (is_kinh || (is_go_cn && cfg["w05_bien_dang"].to_s == "glass_wood")) && cfg["n45_kinh_son_vien"].to_i == 1
+      sv_w   = [cfg["n46_rong_son_vien"].to_f, 5.0].max
+      sv_hex = respond_to?(:normalize_hex) ? normalize_hex(cfg["c10_mau_son_vien"], "#1C1F24") : (cfg["c10_mau_son_vien"] || "#1C1F24")
+      door_mat_label = "#{door_mat_label} • Kính sơn viền #{fmt_mm(sv_w)}mm (#{sv_hex})"
+    end
+
+    vl_thung = cfg["m15_vl_thung"].to_i
+    vl_thung = 1 unless [1, 2, 3].include?(vl_thung)
+    fb_thung = (vl_thung == 2) ? "#D4DCE4" : (vl_thung == 3 ? "#D7C3AA" : "#F2F0EB")
+    mau_thung = respond_to?(:normalize_hex) ? normalize_hex(cfg["c09_mau_thung_tu"], fb_thung) : (cfg["c09_mau_thung_tu"] || fb_thung)
+    hinge_spec = respond_to?(:resolve_hinge_brand_spec) ? resolve_hinge_brand_spec(cfg) : {
+      id: 1, brand: "Blum", series: "CLIP top BLUMOTION 110°", code: "71B3550", plate_code: "173L6100",
+      cup_depth: 13.0, cup_k: 21.5, pattern_label: "45 / 9.5"
+    }
+
     rim_k = [cfg["n22_vien_kinh"].to_f, 0.0].max
     tru20_in = [cfg["n25_tru_kinh_20"].to_f, 0.0].max
     tru20_auto = (rim_k >= 5.0) ? (2.0 * ([rim_k - 3.0, 2.0].max + 1.0)) : (2.0 * ([rim_k * 0.45, 1.0].max + (rim_k - [rim_k * 0.45, 1.0].max) * 0.35))
@@ -1034,6 +1063,7 @@ module NB_TuBep_Pro
       rong: rong, saupb: saupb, cao: cao,
       cao_chan: cao_chan, day_van: day_van, ket_cau: ket_cau,
       ket_cau_label: KET_CAU_LABELS[ket_cau] || "KC #{ket_cau}",
+      vl_thung: vl_thung, mau_thung: mau_thung, hinge_spec: hinge_spec,
       sauthung: sauthung, sauhoi: sauhoi, noc_ly: noc_ly,
       y0_thung: y0_thung, z_top: z_top, cao_thung: z_top - cao_chan,
       z_canh: z_canh, h_canh: h_canh, cao_pt: cao_pt,
@@ -1074,45 +1104,60 @@ module NB_TuBep_Pro
     h_hoi = dtrum ? (ct - dv - (s[:nockin] ? dv : 0.0)) : ct
     h_hoi = ct - dv if dtrum && !s[:nockin]
 
-    panels << { part: "Hồi trái",  w: sh, h: h_hoi, t: dv, qty: 1, mat: "Ván thùng #{fmt_mm(dv)}mm", note: s[:holes].any? { |h| h["vt"] == "hoi_trai" } ? "Có khoét/khấu CNC" : "Dán 1 cạnh trước" }
-    panels << { part: "Hồi phải",  w: sh, h: h_hoi, t: dv, qty: 1, mat: "Ván thùng #{fmt_mm(dv)}mm", note: s[:holes].any? { |h| h["vt"] == "hoi_phai" } ? "Có khoét/khấu CNC" : "Dán 1 cạnh trước" }
+    vl_t   = s[:vl_thung].to_i
+    mau_t  = s[:mau_thung].to_s
+    carc_mat = case vl_t
+               when 2 then "Inox 304 vân caro (#{mau_t}) #{fmt_mm(dv)}mm"
+               when 3 then "Ván thùng gỗ vân (#{mau_t}) #{fmt_mm(dv)}mm"
+               else        (mau_t.empty? || mau_t == "#F2F0EB") ? "Ván thùng #{fmt_mm(dv)}mm" : "Ván thùng #{fmt_mm(dv)}mm (#{mau_t})"
+               end
+    hau_mat_for = lambda do |thk_h|
+      case vl_t
+      when 2 then "Hậu Inox 304 vân caro (#{mau_t}) #{fmt_mm(thk_h)}mm"
+      when 3 then "Ván hậu gỗ vân (#{mau_t}) #{fmt_mm(thk_h)}mm"
+      else        "Ván hậu #{fmt_mm(thk_h)}mm"
+      end
+    end
+
+    panels << { part: "Hồi trái",  w: sh, h: h_hoi, t: dv, qty: 1, mat: carc_mat, note: s[:holes].any? { |h| h["vt"] == "hoi_trai" } ? "Có khoét/khấu CNC" : (vl_t == 2 ? "Inox 304 gấp hộp" : "Dán 1 cạnh trước") }
+    panels << { part: "Hồi phải",  w: sh, h: h_hoi, t: dv, qty: 1, mat: carc_mat, note: s[:holes].any? { |h| h["vt"] == "hoi_phai" } ? "Có khoét/khấu CNC" : (vl_t == 2 ? "Inox 304 gấp hộp" : "Dán 1 cạnh trước") }
 
     if s[:bo_day_t] == 0
       w_day = dtrum ? rw : (rw - 2.0 * dv)
       d_day = (kc == 7) ? st : sh
-      panels << { part: "Đáy tủ", w: w_day, h: d_day, t: dv, qty: 1, mat: "Ván thùng #{fmt_mm(dv)}mm", note: dtrum ? "Đáy trùm" : "Đáy lọt lòng" }
+      panels << { part: "Đáy tủ", w: w_day, h: d_day, t: dv, qty: 1, mat: carc_mat, note: dtrum ? "Đáy trùm" : "Đáy lọt lòng" }
     elsif s[:bo_day_t] == 1 || s[:bo_day_t] == 2
       cnt_xd = (s[:bo_day_t] == 2) ? 2 : 1
-      panels << { part: "Xà đáy tủ treo", w: rw - 2.0 * dv, h: [cfg["m10_cao_xa_day"].to_f, 20.0].max, t: dv, qty: cnt_xd, mat: "Ván thùng #{fmt_mm(dv)}mm", note: "Bỏ đáy hút mùi/giá bát" }
+      panels << { part: "Xà đáy tủ treo", w: rw - 2.0 * dv, h: [cfg["m10_cao_xa_day"].to_f, 20.0].max, t: dv, qty: cnt_xd, mat: carc_mat, note: "Bỏ đáy hút mùi/giá bát" }
     end
 
     if s[:nockin]
       w_noc = dtrum ? rw : (rw - 2.0 * dv)
-      panels << { part: "Nóc tủ", w: w_noc, h: s[:noc_ly], t: dv, qty: 1, mat: "Ván thùng #{fmt_mm(dv)}mm", note: (kc == 7) ? "Trùm kín Hậu (KC 7)" : "Nóc kín" }
+      panels << { part: "Nóc tủ", w: w_noc, h: s[:noc_ly], t: dv, qty: 1, mat: carc_mat, note: (kc == 7) ? "Trùm kín Hậu (KC 7)" : "Nóc kín" }
     elsif s[:so_xa] > 0
-      panels << { part: "Xà giằng trên", w: rw - 2.0 * dv, h: s[:rong_xa], t: dv, qty: s[:so_xa], mat: "Ván thùng #{fmt_mm(dv)}mm", note: (s[:huong_xa] == 2) ? "Xoay đứng" : "Nằm ngang" }
+      panels << { part: "Xà giằng trên", w: rw - 2.0 * dv, h: s[:rong_xa], t: dv, qty: s[:so_xa], mat: carc_mat, note: (s[:huong_xa] == 2) ? "Xoay đứng" : "Nằm ngang" }
     end
 
     if kc == 6
-      panels << { part: "Hậu chèn giữa (9mm)", w: rw - 2.0 * dv, h: [ct - 2.0 * dv - 160.0, 100.0].max, t: 9.0, qty: 1, mat: "Ván hậu 9mm", note: "Chèn giữa 2 xà sau" }
-      panels << { part: "Xà hậu trên/dưới", w: rw - 2.0 * dv, h: 80.0, t: dv, qty: 2, mat: "Ván thùng #{fmt_mm(dv)}mm", note: "KC 6" }
+      panels << { part: "Hậu chèn giữa (9mm)", w: rw - 2.0 * dv, h: [ct - 2.0 * dv - 160.0, 100.0].max, t: 9.0, qty: 1, mat: hau_mat_for.call(9.0), note: "Chèn giữa 2 xà sau" }
+      panels << { part: "Xà hậu trên/dưới", w: rw - 2.0 * dv, h: 80.0, t: dv, qty: 2, mat: carc_mat, note: "KC 6" }
     else
       t_hau = [2, 5, 7].include?(kc) ? dv : 9.0
       w_hau = [2, 5, 7].include?(kc) ? rw : (rw - 2.0 * dv + ([1, 4].include?(kc) ? 14.0 : 0.0))
       h_hau = (kc == 7) ? (ct - 2.0 * dv) : ([2, 5].include?(kc) ? ct : (ct - 2.0 * dv + ([1, 4].include?(kc) ? 14.0 : 0.0)))
-      panels << { part: "Hậu tủ", w: w_hau, h: h_hau, t: t_hau, qty: 1, mat: "Ván hậu #{fmt_mm(t_hau)}mm", note: s[:ket_cau_label] }
+      panels << { part: "Hậu tủ", w: w_hau, h: h_hau, t: t_hau, qty: 1, mat: hau_mat_for.call(t_hau), note: s[:ket_cau_label] }
     end
 
     dot_ly = [st - 20.0 - dv - (kc == 3 ? 15.0 : 0.0), 80.0].max
     if s[:is_piston2]
-      panels << { part: "Đợt ngăn giữa (Lật đôi 2T)", w: rw - 2.0 * dv, h: dot_ly + 10.0, t: dv, qty: 1, mat: "Ván thùng #{fmt_mm(dv)}mm", note: "Bắt đế bản lề tầng dưới" }
+      panels << { part: "Đợt ngăn giữa (Lật đôi 2T)", w: rw - 2.0 * dv, h: dot_ly + 10.0, t: dv, qty: 1, mat: carc_mat, note: "Bắt đế bản lề tầng dưới" }
     elsif s[:nk1_partial]
-      panels << { part: "Đợt ngăn trên NK đơn", w: rw - 2.0 * dv, h: dot_ly + 8.0, t: dv, qty: 1, mat: "Ván thùng #{fmt_mm(dv)}mm", note: "Ngăn khoang trên ngăn kéo" }
+      panels << { part: "Đợt ngăn trên NK đơn", w: rw - 2.0 * dv, h: dot_ly + 8.0, t: dv, qty: 1, mat: carc_mat, note: "Ngăn khoang trên ngăn kéo" }
       if s[:so_dot] > 0
-        panels << { part: "Đợt khoang trên", w: rw - 2.0 * dv, h: dot_ly, t: dv, qty: s[:so_dot], mat: "Ván thùng #{fmt_mm(dv)}mm", note: "Chia tầng khoang trên" }
+        panels << { part: "Đợt khoang trên", w: rw - 2.0 * dv, h: dot_ly, t: dv, qty: s[:so_dot], mat: carc_mat, note: "Chia tầng khoang trên" }
       end
     elsif s[:so_dot] > 0 && s[:nk_cnt] == 0 && !s[:has_pk]
-      panels << { part: "Đợt ngang di động", w: rw - 2.0 * dv, h: dot_ly, t: dv, qty: s[:so_dot], mat: "Ván thùng #{fmt_mm(dv)}mm", note: "Dán 1 cạnh trước" }
+      panels << { part: "Đợt ngang di động", w: rw - 2.0 * dv, h: dot_ly, t: dv, qty: s[:so_dot], mat: carc_mat, note: vl_t == 2 ? "Inox 304 vân caro" : "Dán 1 cạnh trước" }
     end
 
     if s[:nk_cnt] >= 1 && !s[:has_pk]
@@ -1162,7 +1207,7 @@ module NB_TuBep_Pro
       nw = [reg[:x1] - reg[:x0], 20.0].max
       nd = [reg[:y1] - reg[:y0], 20.0].max
       nh = [reg[:z1] - reg[:z0], 20.0].max
-      panels << { part: "Ván bịt hốc khấu ##{ridx + 1}", w: nw, h: nh, t: dv, qty: 1, mat: "Ván thùng #{fmt_mm(dv)}mm", note: "Sâu #{fmt_mm(nd)}mm (#{reg[:vpos]})" }
+      panels << { part: "Ván bịt hốc khấu ##{ridx + 1}", w: nw, h: nh, t: dv, qty: 1, mat: carc_mat, note: "Sâu #{fmt_mm(nd)}mm (#{reg[:vpos]})" }
     end
 
     add_door_bom = lambda do |label, dw, dh, qty, note|
@@ -1233,23 +1278,25 @@ module NB_TuBep_Pro
       moldings << { part: "Ốp hồi ngoài", w: s[:saupb], h: h_op_b, qty: (op_hoi == 3 ? 2 : 1), mat: op_mat }
     end
 
+    hspec = s[:hinge_spec] || { brand: "Blum", series: "CLIP top BLUMOTION 110°", code: "71B3550", plate_code: "173L6100", cup_depth: 13.0, pattern_label: "45 / 9.5" }
     bl_per_door = (s[:h_canh] < 900.0) ? 2 : (s[:h_canh] < 1500.0 ? 3 : 4)
     if s[:has_l] || s[:has_r]
       cnt_d = (s[:has_l] ? 1 : 0) + (s[:has_r] ? 1 : 0)
-      hardware << { item: "Bản lề giảm chấn (Chén #{s[:is_go] || s[:is_ck53] ? 'Ø35' : 'Ø15'})", qty: cnt_d * bl_per_door, unit: "Chiếc", note: "#{bl_per_door}/cánh" }
+      cup_lbl = (s[:is_go] || s[:is_ck53]) ? "Ø35×#{fmt_mm(hspec[:cup_depth])} • Vít #{hspec[:pattern_label]}" : "Ø15 khung 20×20"
+      hardware << { item: "Bản lề giảm chấn #{hspec[:brand]} #{hspec[:series]} (#{hspec[:code]} + Đế #{hspec[:plate_code]} • Chén #{cup_lbl})", qty: cnt_d * bl_per_door, unit: "Chiếc", note: "#{bl_per_door}/cánh • Đế 37/32mm" }
     end
     if s[:is_piston2]
       bl_top = (s[:w_don] >= 900.0) ? 3 : 2
       hardware << { item: "Piston thủy lực cánh lật (2 tầng độc lập)", qty: 4, unit: "Chiếc", note: "2 cặp trên/dưới • Định vị lỗ CNC" }
-      hardware << { item: "Bản lề bật nóc/đợt (Lật đôi 2T)", qty: bl_top * 2, unit: "Chiếc", note: "#{bl_top}/tầng" }
+      hardware << { item: "Bản lề bật nóc/đợt #{hspec[:brand]} #{hspec[:code]} (Lật đôi 2T)", qty: bl_top * 2, unit: "Chiếc", note: "#{bl_top}/tầng • Vít #{hspec[:pattern_label]}" }
     elsif s[:is_hf]
       bl_top = (s[:w_don] >= 900.0) ? 3 : 2
       hardware << { item: "Bộ tay nâng Blum Aventos HF (Gập đôi)", qty: 1, unit: "Bộ", note: "Kèm 2 bản lề giữa • Định vị lỗ CNC" }
-      hardware << { item: "Bản lề bật nóc Blum HF", qty: bl_top, unit: "Chiếc", note: "Đế bắt nóc 37/32mm" }
+      hardware << { item: "Bản lề bật nóc #{hspec[:brand]} #{hspec[:code]} (HF)", qty: bl_top, unit: "Chiếc", note: "Đế #{hspec[:plate_code]} 37/32mm" }
     elsif s[:has_lift]
       bl_top = (s[:w_don] >= 900.0) ? 3 : 2
       hardware << { item: "Bộ tay nâng #{TAY_NANG_LABELS[s[:tn_type]] || 'Blum'} (Lật đơn)", qty: 1, unit: "Bộ", note: "Định vị lỗ CNC 2 hồi" }
-      hardware << { item: "Bản lề bật nóc (Lật đơn)", qty: bl_top, unit: "Chiếc", note: "Đế bắt nóc" } if [2, 5, 6].include?(s[:tn_type])
+      hardware << { item: "Bản lề bật nóc #{hspec[:brand]} #{hspec[:code]} (Lật đơn)", qty: bl_top, unit: "Chiếc", note: "Đế #{hspec[:plate_code]} • Vít #{hspec[:pattern_label]}" } if [2, 5, 6].include?(s[:tn_type])
     end
     if s[:nk_cnt] >= 1 && !s[:has_pk]
       chw_nk = respond_to?(:resolve_custom_hw_for_cabinet) ? resolve_custom_hw_for_cabinet(cfg) : nil
@@ -1668,7 +1715,7 @@ module NB_TuBep_Pro
     wrap_cad_sheet(opts, sheet_no, total_sheets, title, sub, lambda do |cx, cy, cw, ch|
       out = []
       out << %(<text x="#{cx + 12}" y="#{cy + 20}" font-size="13.5" font-weight="800" fill="#0f172a">#{xml_esc(title)}</text>)
-      out << %(<text x="#{cx + 12}" y="#{cy + 34}" font-size="8.0" fill="#64748b">Chiếu trực giao mặt trước (−Y) từ SketchUp 3D • Giữ nguyên cánh thật &amp; nét đứt chiều mở (&gt; &lt; ^ v) • Đơn vị: mm</text>)
+      out << %(<text x="#{cx + 12}" y="#{cy + 34}" font-size="8.0" fill="#64748b">Chiếu trực giao mặt trước (−Y) từ SketchUp 3D • Giữ nguyên cánh thật &amp; nét đứt chiều mở (&lt; Mở trái · &gt; Mở phải · ^ Lật · X Ngăn kéo) • Đơn vị: mm</text>)
       out << %(<line x1="#{cx + 12}" y1="#{cy + 41}" x2="#{cx + 220}" y2="#{cy + 41}" stroke="#0f172a" stroke-width="1.2"/>)
 
       res_elev = project_geometry_to_svg(combined, :front, cx, cy + 50.0, cw, ch - 68.0,
@@ -2207,10 +2254,11 @@ module NB_TuBep_Pro
       is_blum_g = dspec_g && respond_to?(:blum_drawer_slide?) && blum_drawer_slide?(dspec_g)
       box_h = is_blum_g ? 82.0 : 68.0
       zy = cy + ch - (box_h + 10.0)
+      hspec_g = s[:hinge_spec] || { brand: "Blum", code: "71B3550", plate_code: "173L6100", cup_depth: 13.0, pattern_label: "45 / 9.5" }
       out << %(<rect x="#{format('%.1f', kx3 + 10)}" y="#{format('%.1f', zy)}" width="#{format('%.1f', col_w - 20)}" height="#{format('%.1f', box_h)}" rx="5" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1"/>)
-      out << %(<text x="#{format('%.1f', kx3 + 18)}" y="#{format('%.1f', zy + 16)}" font-size="8.5" font-weight="800" fill="#0f172a">CHUẨN KHOAN BẢN LỀ &amp; KẾT CẤU</text>)
-      out << %(<text x="#{format('%.1f', kx3 + 18)}" y="#{format('%.1f', zy + 31)}" font-size="8" fill="#334155">• Đế bản lề: Lùi 37mm • Tâm 2 vít cách 32mm (Ø5×10)</text>)
-      out << %(<text x="#{format('%.1f', kx3 + 18)}" y="#{format('%.1f', zy + 45)}" font-size="8" fill="#334155">• Chén cánh: #{s[:is_go] || s[:is_ck53] ? 'Ø35mm sâu 12mm (tâm 21.5mm)' : 'Ø15mm khung 20×20'}</text>)
+      out << %(<text x="#{format('%.1f', kx3 + 18)}" y="#{format('%.1f', zy + 16)}" font-size="8.5" font-weight="800" fill="#0f172a">CHUẨN KHOAN BẢN LỀ (#{xml_esc(hspec_g[:brand])}) &amp; KẾT CẤU</text>)
+      out << %(<text x="#{format('%.1f', kx3 + 18)}" y="#{format('%.1f', zy + 31)}" font-size="8" fill="#334155">• Đế #{xml_esc(hspec_g[:plate_code])}: Lùi 37mm • 2 vít 32mm (Ø5×10)</text>)
+      out << %(<text x="#{format('%.1f', kx3 + 18)}" y="#{format('%.1f', zy + 45)}" font-size="8" fill="#334155">• Chén (#{xml_esc(hspec_g[:code])}): #{s[:is_go] || s[:is_ck53] ? "Ø35×#{fmt_mm(hspec_g[:cup_depth])} • Vít #{hspec_g[:pattern_label]}mm" : 'Ø15mm khung 20×20'}</text>)
       out << %(<text x="#{format('%.1f', kx3 + 18)}" y="#{format('%.1f', zy + 59)}" font-size="8" fill="#334155">• Kết cấu: #{xml_esc(s[:ket_cau_label])}</text>)
       if is_blum_g
         ys_str = (dspec_g[:holes] || []).select { |h| h["panel"] == "both_sides" }.map { |h| fmt_mm(h["y"]) }.join(",")
@@ -3037,23 +3085,24 @@ module NB_TuBep_Pro
           next if Math.hypot(br[0] - bl[0], br[1] - bl[1]) < 20.0 || Math.hypot(tl[0] - bl[0], tl[1] - bl[1]) < 20.0
           case d[:swing]
           when :left
-            mr = [(br[0] + tr[0]) * 0.5, (br[1] + tr[1]) * 0.5]
-            add_line.call("DOOR_SWING", tl[0], tl[1], mr[0], mr[1], "DASHED")
-            add_line.call("DOOR_SWING", mr[0], mr[1], bl[0], bl[1], "DASHED")
-          when :right
+            # Mo trai (ban le trai) -> mui ten huong SANG TRAI (<)
             ml = [(bl[0] + tl[0]) * 0.5, (bl[1] + tl[1]) * 0.5]
             add_line.call("DOOR_SWING", tr[0], tr[1], ml[0], ml[1], "DASHED")
             add_line.call("DOOR_SWING", ml[0], ml[1], br[0], br[1], "DASHED")
+          when :right
+            # Mo phai (ban le phai) -> mui ten huong SANG PHAI (>)
+            mr = [(br[0] + tr[0]) * 0.5, (br[1] + tr[1]) * 0.5]
+            add_line.call("DOOR_SWING", tl[0], tl[1], mr[0], mr[1], "DASHED")
+            add_line.call("DOOR_SWING", mr[0], mr[1], bl[0], bl[1], "DASHED")
           when :lift_up
+            # Canh lat -> mui ten huong LEN TREN (^)
             mt = [(tl[0] + tr[0]) * 0.5, (tl[1] + tr[1]) * 0.5]
             add_line.call("DOOR_SWING", bl[0], bl[1], mt[0], mt[1], "DASHED")
             add_line.call("DOOR_SWING", mt[0], mt[1], br[0], br[1], "DASHED")
           when :drawer
-            cl = [bl[0] + (br[0] - bl[0]) * 0.15, bl[1] + (tl[1] - bl[1]) * 0.68]
-            cr = [bl[0] + (br[0] - bl[0]) * 0.85, bl[1] + (tl[1] - bl[1]) * 0.68]
-            cb = [(bl[0] + br[0]) * 0.5,          bl[1] + (tl[1] - bl[1]) * 0.22]
-            add_line.call("DOOR_SWING", cl[0], cl[1], cb[0], cb[1], "DASHED")
-            add_line.call("DOOR_SWING", cb[0], cb[1], cr[0], cr[1], "DASHED")
+            # Ngan keo -> Dau X (2 duong cheo net dut)
+            add_line.call("DOOR_SWING", bl[0], bl[1], tr[0], tr[1], "DASHED")
+            add_line.call("DOOR_SWING", tl[0], tl[1], br[0], br[1], "DASHED")
           end
         end
       end

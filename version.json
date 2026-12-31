@@ -1,6 +1,6 @@
 {
-  "version": "51.2",
-  "notes": "NB Tu Bep Pro V51.2: (1) Xac minh chuan catalog Blum: khoang cach tu day len tim lo bat ray LEGRABOX 750/753 & MOVENTO 760H la min 38mm, TANDEM 560H la min 37mm, TANDEMBOX la min 33mm; (2) Sua ray 3D Blum LEGRABOX/TANDEMBOX/Hafele Slim (Ray_Hop_Trai/Phai) thanh tiet dien chu L chuan catalog voi ban ma dung vuon len om tron tim lo vit Z (het lech 16.5mm so voi lo CNC); (3) Bo sung thong so tuy chinh khoang cach tu day len tim lo bat ray (n42_nk_cao_tim_lo: 0=Auto Min tung he ray, >0=nhap tay mm, tu dong chan nguong min chuan Blum/Hafele), dich dong bo ca hop ngan keo 3D, ray 3D, lo CNC hoi/canh, ban ve 2D Blum, ban ve hoi CNC va BOM.",
+  "version": "51.3",
+  "notes": "NB Tu Bep Pro V51.3: (1) Kiem tra & chuan hoa lai toan bo 7 he ray ngan keo Blum & Hafele: neo ban ma ray co dinh tai y0_thung+3mm (dung vi tri lo CNC 37mm ngay ca khi keo ngan keo mo), sat mat sau canh (y0_thung+1mm), Hafele Matrix UM van 16mm & LT min NL+18mm; (2) Tuy chon hang ban le Blum CLIP top BLUMOTION 110 (71B3550: O35x13mm, vit 45/9.5) hoac Hafele METALLA 310 SM 110 (311.04.500: O35x12mm, vit 48/6.0) dong bo 3D CNC, ban ve hoi & BOM; (3) Tuy chon vat lieu thung tu Inox 304 van caro / Go CN van go / Go CN tron + tuy chon mau thung tu, tu dong match texture 3D & hatch 2D SVG; (4) Tuy chon bat/tat net dut chieu mo canh tren 3D (Tag 04_Ky_Hieu_Chieu_Canh) va chuan hoa 2D SVG/DXF: Mui ten < mo trai, > mo phai, ^ canh lat, dau X ngan keo; (5) Tuy chon kinh son vien che khung cho canh kinh ho/trong suot (tuy chinh ban rong mm + mau son vien).",
   "files": [
     {
       "remote": "nb_tu_bep_pro/main.rb",
@@ -49,6 +49,14 @@
     {
       "remote": "nb_tu_bep_pro/login_dialog.html",
       "local": "login_dialog.html"
+    },
+    {
+      "remote": "nb_tu_bep_pro/tex_inox_caro.png",
+      "local": "tex_inox_caro.png"
+    },
+    {
+      "remote": "nb_tu_bep_pro/tex_go_thung.png",
+      "local": "tex_go_thung.png"
     }
   ]
 }

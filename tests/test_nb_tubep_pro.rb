@@ -243,9 +243,26 @@ module Sketchup
     def each(&b); @map.values.each(&b); end
   end
 
+  class Texture
+    attr_accessor :filename, :width, :height
+    def initialize(fn); @filename = fn; @width = 1.0; @height = 1.0; end
+    def size=(val)
+      if val.is_a?(Array)
+        @width = val[0].to_f
+        @height = (val[1] || val[0]).to_f
+      else
+        @width = @height = val.to_f
+      end
+    end
+  end
+
   class Material
     attr_accessor :name, :color, :alpha
-    def initialize(n); @name = n; @color = Color.new(200, 200, 200); @alpha = 1.0; end
+    attr_reader :texture
+    def initialize(n); @name = n; @color = Color.new(200, 200, 200); @alpha = 1.0; @texture = nil; end
+    def texture=(path)
+      @texture = (path.nil? || path.to_s.empty?) ? nil : Texture.new(path.to_s)
+    end
   end
 
   class Materials
@@ -938,7 +955,7 @@ class TestNBTuBepPro < Minitest::Test
     w1_spec = specs.find { |sp| sp[:name] == "W1_Blum_HF" }
     assert_equal %w[Canh_BlumHF_Duoi Canh_BlumHF_Tren], w1_spec[:geom_local][:doors].map { |d| d[:name] }.sort, "Blum HF must detect only its 2 real doors, never hardware boxes"
     payload = NB_TuBep_Pro.drawing_studio_payload({ "scope" => "all" })
-    assert_equal "51.2", payload[:version]
+    assert_equal "51.3", payload[:version]
     assert_equal 5, payload[:all_count]
     refute_empty payload[:preview_svg]
 
@@ -987,8 +1004,8 @@ class TestNBTuBepPro < Minitest::Test
     assert_includes csv, "CK53"
     assert_includes csv, "Piston thủy lực cánh lật"
 
-    # 6. Verify V51.2 version & default GitHub Auto-Updater config
-    assert_equal "51.2", NB_TuBep_Pro::VERSION
+    # 6. Verify V51.3 version & default GitHub Auto-Updater config
+    assert_equal "51.3", NB_TuBep_Pro::VERSION
     assert_equal "buivietnam2002-ctrl/nb-kitchen-sketchup", NB_TuBep_Pro.updater_config["repo"]
   end
 
@@ -2047,5 +2064,245 @@ class TestNBTuBepPro < Minitest::Test
     assert_in_delta 40.0, NB_TuBep_Pro.resolve_drawer_slide_spec({ "n30_nk_ray_loai" => 5, "n42_nk_cao_tim_lo" => 40.0 }, 580.0, 18.0)[:rail_z_screw], 0.1
     assert_in_delta 28.0, NB_TuBep_Pro.resolve_drawer_slide_spec({ "n30_nk_ray_loai" => 1, "n42_nk_cao_tim_lo" => 28.0 }, 580.0, 18.0)[:rail_z_screw], 0.1
     assert_in_delta 20.0, NB_TuBep_Pro.resolve_drawer_slide_spec({ "n30_nk_ray_loai" => 1, "n42_nk_cao_tim_lo" => 10.0 }, 580.0, 18.0)[:rail_z_screw], 0.1
+  end
+
+  # ---------------- V51.3: SLIDE AUDIT, BLUM/HAFELE HINGES, INOX CARO/WOOD CARCASS, 3D/2D SWINGS (< > ^ X), PAINTED GLASS BORDER ----------------
+  def test_v51_3_hinge_brands_inox_caro_carcass_dashed_swings_and_painted_glass_border
+    # 1. Slide Audit: Drawer front attaches cleanly behind Canh_NK (y0_thung + 1mm), stationary cabinet wall runner flange stays anchored at y0_thung + 3mm when pulled open!
+    inst_lg_closed, _ = build_cab(
+      "a01_ten_module" => "V51_3_LG_Closed", "lenx" => 800.0, "leny" => 600.0, "lenz" => 840.0,
+      "n01_loai_canh" => 1, "n06_kieu_mo" => 3, "n07_mo_cua" => 0, "n30_nk_ray_loai" => 3, "n33_nk_dai_ray" => 500.0, "n08_bl_hien" => 1
+    )
+    inst_lg_open, _ = build_cab(
+      "a01_ten_module" => "V51_3_LG_Open", "lenx" => 800.0, "leny" => 600.0, "lenz" => 840.0,
+      "n01_loai_canh" => 1, "n06_kieu_mo" => 3, "n07_mo_cua" => 100, "n30_nk_ray_loai" => 3, "n33_nk_dai_ray" => 500.0, "n08_bl_hien" => 1
+    )
+    nk_cl   = find_part(inst_lg_closed, "Hop_NK1")
+    nk_op   = find_part(inst_lg_open,   "Hop_NK1")
+    side_cl = nk_cl.entities.grep(Sketchup::Group).find { |g| g.name == "ThanhKimLoai_Trai" }
+    side_op = nk_op.entities.grep(Sketchup::Group).find { |g| g.name == "ThanhKimLoai_Trai" }
+    fl_cl   = nk_cl.entities.grep(Sketchup::Group).find { |g| g.name == "Ray_Hop_Trai" }.entities.grep(Sketchup::Group).find { |g| g.name == "BanMa_BatHoi_RayHop" }
+    fl_op   = nk_op.entities.grep(Sketchup::Group).find { |g| g.name == "Ray_Hop_Trai" }.entities.grep(Sketchup::Group).find { |g| g.name == "BanMa_BatHoi_RayHop" }
+    # For n01=1 (wood 18mm + 2mm gap): y0_thung = 20.0 -> drawer front = 21.0mm, stationary cabinet flange = 23.0mm!
+    assert_in_delta 21.0, side_cl.bounds.min.y.to_mm, 0.2, "Closed LEGRABOX front must align at y0_thung + 1.0 = 21mm (no air gap behind Canh_NK)"
+    assert side_op.bounds.min.y.to_mm < -100.0, "Pulled-open LEGRABOX side must slide forward (-Y)"
+    assert_in_delta 23.0, fl_cl.bounds.min.y.to_mm, 0.2, "Closed LEGRABOX cabinet flange must start at y0_thung + 3.0 = 23mm (34mm before Y=37 hole)"
+    assert_in_delta 23.0, fl_op.bounds.min.y.to_mm, 0.2, "Pulled-open LEGRABOX stationary cabinet flange MUST remain anchored at y0_thung + 3.0 = 23mm!"
+
+    # Also verify MOVENTO concealed runner flange stays anchored when pulled open & Hafele Matrix UM uses 16mm bottom + 18mm LT margin
+    inst_mv_open, _ = build_cab(
+      "a01_ten_module" => "V51_3_MV_Open", "lenx" => 800.0, "leny" => 600.0, "lenz" => 840.0,
+      "n01_loai_canh" => 1, "n06_kieu_mo" => 3, "n07_mo_cua" => 100, "n30_nk_ray_loai" => 4, "n33_nk_dai_ray" => 500.0
+    )
+    mv_run = find_part(inst_mv_open, "Hop_NK1").entities.grep(Sketchup::Group).find { |g| g.name == "Ray_Movento_Trai" }
+    mv_fl  = mv_run.entities.grep(Sketchup::Group).find { |g| g.name == "Thanh_Bat_Hoi" }
+    mv_trk = mv_run.entities.grep(Sketchup::Group).find { |g| g.name == "Ray_Truot_Day" }
+    assert_in_delta 23.0, mv_fl.bounds.min.y.to_mm, 0.2, "MOVENTO stationary cabinet flange must stay anchored at y0_thung + 3.0"
+    assert mv_trk.bounds.min.y.to_mm < -100.0, "MOVENTO moving bottom track must slide forward with drawer"
+
+    d_hum = NB_TuBep_Pro.resolve_drawer_slide_spec({ "n30_nk_ray_loai" => 6 }, 536.0, 18.0)
+    assert_in_delta 16.0,  d_hum[:bot_thk],      0.1, "Hafele Matrix UM bottom thickness must be 16mm"
+    assert_in_delta 13.0,  d_hum[:back_notch_h], 0.1, "Hafele Matrix UM rear notch height must be 13mm"
+    assert_in_delta 500.0, d_hum[:slide_len],    0.1, "Hafele Matrix UM with LT=518 (536-18) must allow NL=500mm (LT min = NL+18)"
+
+    # 2. Hinge Brand Selection: Blum 71B3550 (45 / 9.5, depth 13mm) vs Hafele 311.04.500 (48 / 6.0, depth 12mm)
+    inst_bl_blum, _ = build_cab(
+      "a01_ten_module" => "V51_3_BlumHinge", "lenx" => 500.0, "leny" => 600.0, "lenz" => 840.0,
+      "n01_loai_canh" => 1, "n06_kieu_mo" => 1, "n08_bl_hien" => 1, "n43_bl_hang" => 1
+    )
+    inst_bl_haf, _ = build_cab(
+      "a01_ten_module" => "V51_3_HafeleHinge", "lenx" => 500.0, "leny" => 600.0, "lenz" => 840.0,
+      "n01_loai_canh" => 1, "n06_kieu_mo" => 1, "n08_bl_hien" => 1, "n43_bl_hang" => 2
+    )
+    cnc_faces_of = lambda do |inst|
+      canh = find_part(inst, "Canh_Trai")
+      pan  = canh.entities.grep(Sketchup::Group).find { |g| g.name == "Tam_Go" }
+      pan.entities.grep(Sketchup::Face).select { |f| f.material && f.material.name == "NB_Long_Chen_CNC" }
+    end
+    bf_blum = cnc_faces_of.call(inst_bl_blum)
+    bf_haf  = cnc_faces_of.call(inst_bl_haf)
+    refute_empty bf_blum
+    refute_empty bf_haf
+    # Blum cup depth = 13.0mm -> min Y on 18mm door = 5.0mm; Hafele cup depth = 12.0mm -> min Y = 6.0mm
+    min_y_blum = bf_blum.map { |f| f.bounds.min.y.to_mm }.min
+    min_y_haf  = bf_haf.map  { |f| f.bounds.min.y.to_mm }.min
+    assert_in_delta 5.0, min_y_blum, 0.2, "Blum 71B3550 cup must bore 13mm deep (min_y=5.0 on 18mm door)"
+    assert_in_delta 6.0, min_y_haf,  0.2, "Hafele 311.04.500 cup must bore 12mm deep (min_y=6.0 on 18mm door)"
+    # Screw hole X center: Blum = 21.5 + 9.5 = 31.0mm (max x ~ 33.2), Hafele = 21.5 + 6.0 = 27.5mm (max x of small screw ~ 29.7; cup max x is 21.5 + 17.5 = 39.0)
+    small_x_centers = lambda do |faces|
+      faces.select { |f| f.bounds.width.to_mm < 6.0 && f.bounds.width.to_mm > 2.0 && f.bounds.height.to_mm < 0.5 }
+           .map { |f| ((f.bounds.min.x + f.bounds.max.x) * 0.5).to_mm }.uniq { |v| v.round(1) }
+    end
+    assert_in_delta 31.0, small_x_centers.call(bf_blum).first, 0.3, "Blum screw offset must be 21.5 + 9.5 = 31.0mm"
+    assert_in_delta 27.5, small_x_centers.call(bf_haf).first,  0.3, "Hafele screw offset must be 21.5 + 6.0 = 27.5mm"
+
+    sp_blum = NB_TuBep_Pro.extract_cabinet_spec(inst_bl_blum, 1)
+    sp_haf  = NB_TuBep_Pro.extract_cabinet_spec(inst_bl_haf, 2)
+    hw_blum = sp_blum[:bom][:hardware].map { |h| "#{h[:item]} #{h[:note]}" }.join(" ")
+    hw_haf  = sp_haf[:bom][:hardware].map  { |h| "#{h[:item]} #{h[:note]}" }.join(" ")
+    assert_includes hw_blum, "Blum"
+    assert_includes hw_blum, "71B3550"
+    assert_includes hw_blum, "45 / 9.5"
+    assert_includes hw_haf,  "Häfele"
+    assert_includes hw_haf,  "311.04.500"
+    assert_includes hw_haf,  "48 / 6.0"
+    html_haf = NB_TuBep_Pro.generate_drawing_html([sp_haf], { "drawing_type" => "both", "paper" => "A3" })
+    assert_includes html_haf, "Häfele"
+    assert_includes html_haf, "311.04.500"
+    assert_includes html_haf, "48 / 6.0"
+
+    # 3. Carcass Material & Color Selection: Inox 304 van caro + Go van + Go tron custom color
+    inst_inox, _ = build_cab(
+      "a01_ten_module" => "V51_3_InoxCaro", "lenx" => 800.0, "leny" => 600.0, "lenz" => 840.0,
+      "m15_vl_thung" => 2, "c09_mau_thung_tu" => "#6E757C", "n01_loai_canh" => 1, "n06_kieu_mo" => 2
+    )
+    hoi_inox = find_part(inst_inox, "Hoi_Trai")
+    mat_inox = hoi_inox.entities.grep(Sketchup::Face).first.material
+    assert_equal "NB_Thung_InoxCaro_6E757C", mat_inox.name
+    refute_nil mat_inox.texture, "Inox 304 caro carcass MUST assign tex_inox_caro.png texture"
+    assert mat_inox.texture.filename.end_with?("tex_inox_caro.png")
+    assert_in_delta 64.0, mat_inox.texture.width.to_mm, 0.2
+
+    sp_inox = NB_TuBep_Pro.extract_cabinet_spec(inst_inox, 1)
+    assert sp_inox[:bom][:panels].any? { |p| p[:mat].include?("Inox 304 vân caro (#6E757C)") }, "BOM must list Inox 304 van caro + hex color"
+    html_inox = NB_TuBep_Pro.generate_drawing_html([sp_inox], { "drawing_type" => "both", "paper" => "A3" })
+    assert_includes html_inox, 'class="nb-inox-caro-pat"'
+    assert_includes html_inox, 'fill="url(#nb-inox-caro-'
+    html_inox.scan(%r{<svg\b.*?</svg>}m).each_with_index do |svg_s, si|
+      assert_equal "svg", REXML::Document.new(svg_s).root.name, "Inox caro SVG ##{si + 1} invalid XML"
+    end
+
+    inst_govan, _ = build_cab(
+      "a01_ten_module" => "V51_3_GoVan", "lenx" => 800.0, "leny" => 600.0, "lenz" => 840.0,
+      "m15_vl_thung" => 3, "c09_mau_thung_tu" => "#7A5840", "n01_loai_canh" => 1, "n06_kieu_mo" => 1
+    )
+    mat_govan = find_part(inst_govan, "Hoi_Trai").entities.grep(Sketchup::Face).first.material
+    assert_equal "NB_Thung_GoVan_7A5840", mat_govan.name
+    refute_nil mat_govan.texture
+    assert mat_govan.texture.filename.end_with?("tex_go_thung.png")
+    assert_in_delta 280.0, mat_govan.texture.width.to_mm, 0.2
+    sp_govan = NB_TuBep_Pro.extract_cabinet_spec(inst_govan, 1)
+    assert sp_govan[:bom][:panels].any? { |p| p[:mat].include?("Ván thùng gỗ vân (#7A5840)") }
+
+    inst_gotron, _ = build_cab(
+      "a01_ten_module" => "V51_3_GoTronCustom", "lenx" => 600.0, "leny" => 600.0, "lenz" => 840.0,
+      "m15_vl_thung" => 1, "c09_mau_thung_tu" => "#DCDAD5", "n01_loai_canh" => 1, "n06_kieu_mo" => 1
+    )
+    mat_gotron = find_part(inst_gotron, "Hoi_Trai").entities.grep(Sketchup::Face).first.material
+    assert_equal "NB_Thung_Go_DCDAD5", mat_gotron.name
+    assert_nil mat_gotron.texture
+
+    # 4. Optional 3D Dashed Door Swings (Tag 04_Ky_Hieu_Chieu_Canh) + Exact Convention (< left, > right, ^ lift, X drawer) in 3D, 2D SVG & DXF
+    inst_sw_lr, _ = build_cab(
+      "a01_ten_module" => "V51_3_SwingLR", "lenx" => 800.0, "leny" => 600.0, "lenz" => 840.0,
+      "n01_loai_canh" => 1, "n06_kieu_mo" => 2, "n44_hien_net_dut_canh" => 1
+    )
+    inst_sw_dr, _ = build_cab(
+      "a01_ten_module" => "V51_3_SwingDrawer", "lenx" => 600.0, "leny" => 600.0, "lenz" => 840.0,
+      "n01_loai_canh" => 1, "n06_kieu_mo" => 3, "n44_hien_net_dut_canh" => 1
+    )
+    inst_sw_lf, _ = build_cab(
+      "a01_ten_module" => "V51_3_SwingLift", "a02_he_tu" => 2, "lenx" => 800.0, "leny" => 350.0, "lenz" => 700.0, "m01_cao_chan" => 0.0,
+      "n01_loai_canh" => 1, "n06_kieu_mo" => 8, "n44_hien_net_dut_canh" => 1
+    )
+    inst_sw_off, _ = build_cab(
+      "a01_ten_module" => "V51_3_SwingOff", "lenx" => 600.0, "leny" => 600.0, "lenz" => 840.0,
+      "n01_loai_canh" => 1, "n06_kieu_mo" => 1, "n44_hien_net_dut_canh" => 0
+    )
+    sym_l  = find_part(inst_sw_lr, "Canh_Trai").entities.grep(Sketchup::Group).find { |g| g.name == "KyHieu_ChieuMo_Canh" }
+    sym_r  = find_part(inst_sw_lr, "Canh_Phai").entities.grep(Sketchup::Group).find { |g| g.name == "KyHieu_ChieuMo_Canh" }
+    sym_dr = find_part(inst_sw_dr, "Canh_NK1").entities.grep(Sketchup::Group).find  { |g| g.name == "KyHieu_ChieuMo_Canh" }
+    sym_lf = find_part(inst_sw_lf, "Canh_Lat_Blum").entities.grep(Sketchup::Group).find { |g| g.name == "KyHieu_ChieuMo_Canh" }
+    sym_no = find_part(inst_sw_off, "Canh_Trai").entities.grep(Sketchup::Group).find { |g| g.name == "KyHieu_ChieuMo_Canh" }
+    refute_nil sym_l
+    refute_nil sym_r
+    refute_nil sym_dr
+    refute_nil sym_lf
+    assert_nil sym_no, "n44_hien_net_dut_canh=0 must NOT generate 3D KyHieu_ChieuMo_Canh"
+    assert_equal "04_Ky_Hieu_Chieu_Canh", sym_l.layer.name
+
+    # Verify 3D dashed edge geometry matches user's exact direction rule:
+    # - Left door (<): vertices near x_min all sit near mid-Z, while vertices near x_max span top & bottom Z!
+    l_pts = sym_l.entities.grep(Sketchup::Edge).flat_map { |e| [e.start.position, e.end.position] }
+    lx0 = l_pts.map { |p| p.x.to_mm }.min; lx1 = l_pts.map { |p| p.x.to_mm }.max
+    lz_near_left  = l_pts.select { |p| (p.x.to_mm - lx0).abs < 20.0 }.map { |p| p.z.to_mm }
+    lz_near_right = l_pts.select { |p| (p.x.to_mm - lx1).abs < 20.0 }.map { |p| p.z.to_mm }
+    assert (lz_near_left.max - lz_near_left.min) < 80.0,  "3D :left arrow tip MUST point LEFT (<) at mid-Z"
+    assert (lz_near_right.max - lz_near_right.min) > 400.0, "3D :left arrow base MUST open on RIGHT"
+
+    # - Right door (>): vertices near x_max converge at mid-Z, while vertices near x_min span top & bottom Z!
+    r_pts = sym_r.entities.grep(Sketchup::Edge).flat_map { |e| [e.start.position, e.end.position] }
+    rx0 = r_pts.map { |p| p.x.to_mm }.min; rx1 = r_pts.map { |p| p.x.to_mm }.max
+    rz_near_right = r_pts.select { |p| (p.x.to_mm - rx1).abs < 20.0 }.map { |p| p.z.to_mm }
+    rz_near_left  = r_pts.select { |p| (p.x.to_mm - rx0).abs < 20.0 }.map { |p| p.z.to_mm }
+    assert (rz_near_right.max - rz_near_right.min) < 80.0,  "3D :right arrow tip MUST point RIGHT (>)"
+    assert (rz_near_left.max - rz_near_left.min) > 400.0,   "3D :right arrow base MUST open on LEFT"
+
+    # - Drawer (X): corners exist near ALL 4 corners (BL, BR, TL, TR)!
+    d_pts = sym_dr.entities.grep(Sketchup::Edge).flat_map { |e| [e.start.position, e.end.position] }
+    dx0 = d_pts.map { |p| p.x.to_mm }.min; dx1 = d_pts.map { |p| p.x.to_mm }.max
+    dz0 = d_pts.map { |p| p.z.to_mm }.min; dz1 = d_pts.map { |p| p.z.to_mm }.max
+    [[dx0, dz0], [dx1, dz0], [dx0, dz1], [dx1, dz1]].each do |cx_c, cz_c|
+      assert d_pts.any? { |p| (p.x.to_mm - cx_c).abs < 15.0 && (p.z.to_mm - cz_c).abs < 15.0 },
+             "3D :drawer X symbol must reach corner (#{cx_c.round(1)}, #{cz_c.round(1)})"
+    end
+
+    # Verify 2D SVG exact coordinates: :left middle point has smallest X (<), :right has largest X (>), :drawer has 2 <line> forming X!
+    sp_sw_lr = NB_TuBep_Pro.extract_cabinet_spec(inst_sw_lr, 1)
+    sp_sw_dr = NB_TuBep_Pro.extract_cabinet_spec(inst_sw_dr, 2)
+    html_sw  = NB_TuBep_Pro.generate_drawing_html([sp_sw_lr, sp_sw_dr], { "drawing_type" => "technical", "paper" => "A3" })
+    left_poly = html_sw[/<polyline data-door="Canh_Trai" data-swing="left" points="([^"]+)"/, 1]
+    right_poly = html_sw[/<polyline data-door="Canh_Phai" data-swing="right" points="([^"]+)"/, 1]
+    refute_nil left_poly
+    refute_nil right_poly
+    lp = left_poly.split.map { |s| s.split(",").map(&:to_f) }
+    rp = right_poly.split.map { |s| s.split(",").map(&:to_f) }
+    assert lp[1][0] < lp[0][0] && lp[1][0] < lp[2][0], "2D SVG :left arrow tip MUST point LEFT (<), got #{left_poly}"
+    assert rp[1][0] > rp[0][0] && rp[1][0] > rp[2][0], "2D SVG :right arrow tip MUST point RIGHT (>), got #{right_poly}"
+    drawer_lines = html_sw.scan(/<line data-door="Canh_NK1" data-swing="drawer"[^>]*>/)
+    assert drawer_lines.size >= 2, "2D SVG :drawer MUST render X using 2 diagonal <line> elements"
+
+    # Verify DXF emits DOOR_SWING for all swing types without errors
+    dxf_sw = NB_TuBep_Pro.generate_dxf_2d([sp_sw_lr, sp_sw_dr])
+    assert_includes dxf_sw, "DOOR_SWING"
+
+    # 5. Painted Glass Border for Transparent/Open Glass Doors (CK53, CK20 & glass_wood)
+    inst_sv53, _ = build_cab(
+      "a01_ten_module" => "V51_3_KinhSonVien53", "lenx" => 800.0, "leny" => 350.0, "lenz" => 700.0, "a02_he_tu" => 2, "m01_cao_chan" => 0.0,
+      "n01_loai_canh" => 4, "n20_kieu_kinh" => 2, "n21_kinh_alpha" => 30.0, "n06_kieu_mo" => 2,
+      "n45_kinh_son_vien" => 1, "n46_rong_son_vien" => 55.0, "c10_mau_son_vien" => "#1C1F24"
+    )
+    inst_sv20, _ = build_cab(
+      "a01_ten_module" => "V51_3_KinhSonVien20", "lenx" => 450.0, "leny" => 350.0, "lenz" => 700.0, "a02_he_tu" => 2, "m01_cao_chan" => 0.0,
+      "n01_loai_canh" => 3, "n20_kieu_kinh" => 2, "n21_kinh_alpha" => 30.0, "n06_kieu_mo" => 1,
+      "n45_kinh_son_vien" => 1, "n46_rong_son_vien" => 28.0, "c10_mau_son_vien" => "#3F444C"
+    )
+    inst_sv_off, _ = build_cab(
+      "a01_ten_module" => "V51_3_KinhKhongSonVien", "lenx" => 450.0, "leny" => 350.0, "lenz" => 700.0, "a02_he_tu" => 2, "m01_cao_chan" => 0.0,
+      "n01_loai_canh" => 4, "n20_kieu_kinh" => 2, "n06_kieu_mo" => 1, "n45_kinh_son_vien" => 0
+    )
+    sv53_grp = find_part(inst_sv53, "Canh_Trai").entities.grep(Sketchup::Group).find { |g| g.name == "Vien_Son_Kinh" }
+    sv20_grp = find_part(inst_sv20, "Canh_Trai").entities.grep(Sketchup::Group).find { |g| g.name == "Vien_Son_Kinh" }
+    sv0_grp  = find_part(inst_sv_off, "Canh_Trai").entities.grep(Sketchup::Group).find { |g| g.name == "Vien_Son_Kinh" }
+    refute_nil sv53_grp, "CK53 with n45=1 must create Vien_Son_Kinh"
+    refute_nil sv20_grp, "CK20 with n45=1 must create Vien_Son_Kinh"
+    assert_nil sv0_grp,  "CK53 with n45=0 must NOT create Vien_Son_Kinh"
+
+    sv53_mat = sv53_grp.entities.grep(Sketchup::Face).first.material
+    assert_equal "NB_KinhSonVien_1C1F24", sv53_mat.name
+    assert_in_delta 1.0, sv53_mat.alpha, 0.01, "Painted glass border must be 100% opaque"
+
+    # Verify exact border width 55mm on CK53 by inspecting unique X vertices of the 4 mitered strips
+    xs53 = sv53_grp.entities.grep(Sketchup::Face).flat_map { |f| f.pts.map { |p| p.x.to_mm.round(1) } }.uniq.sort
+    assert_in_delta 55.0, (xs53[1] - xs53[0]), 0.3, "CK53 painted border width must equal n46_rong_son_vien = 55mm"
+    xs20 = sv20_grp.entities.grep(Sketchup::Face).flat_map { |f| f.pts.map { |p| p.x.to_mm.round(1) } }.uniq.sort
+    assert_in_delta 28.0, (xs20[1] - xs20[0]), 0.3, "CK20 painted border width must equal n46_rong_son_vien = 28mm"
+
+    # Verify 2D classification keeps Vien_Son_Kinh opaque (:door) & BOM mentions Kính sơn viền 55mm (#1C1F24)
+    sp_sv53 = NB_TuBep_Pro.extract_cabinet_spec(inst_sv53, 1)
+    assert sp_sv53[:geom_local][:faces].any? { |f| f[:leaf_grp] == "Vien_Son_Kinh" && f[:cat] == :door && f[:alpha] >= 0.99 },
+           "Vien_Son_Kinh must be classified as opaque :door in 2D projection"
+    assert_includes sp_sv53[:door_mat_label], "Kính sơn viền 55mm (#1C1F24)"
+    assert sp_sv53[:bom][:doors].any? { |d| d[:mat].include?("Kính sơn viền 55mm") }
   end
 end

@@ -21,7 +21,7 @@ require 'json'
 module NB_TuBep_Pro
   extend self
 
-  VERSION             = "51.2".freeze
+  VERSION             = "51.3".freeze
   DEFAULT_GITHUB_REPO = "buivietnam2002-ctrl/nb-kitchen-sketchup".freeze
   PREF_SEC            = "NB_TuBep_Pro_Updater".freeze
   DICT       = "nb_tu_bep_v46".freeze
@@ -73,6 +73,7 @@ module NB_TuBep_Pro
     "m12_chan_lui_truoc"  => 0.0,
     "m13_chan_cach_tuong" => 32.0,
     "m14_chan_lui_ben"    => 20.0,
+    "m15_vl_thung"        => 1,
     "n01_loai_canh"    => 4,
     "n02_tay_nam"      => 3,
     "n03_chieu_tay"    => 0,
@@ -110,6 +111,8 @@ module NB_TuBep_Pro
     "c06_mau_go_canh"       => "#D7C3AA",
     "c07_tay_dong_mau"      => 1,
     "c08_phao_dong_mau"     => 1,
+    "c09_mau_thung_tu"      => "#F2F0EB",
+    "c10_mau_son_vien"      => "#1C1F24",
     "w01_hang_go"           => "ancuong",
     "w02_be_mat_go"         => "acrylic",
     "w03_cot_van"           => "mdf_xanh",
@@ -208,7 +211,11 @@ module NB_TuBep_Pro
     "n39_nk_blum_tipon" => 0,
     "n40_nk_blum_stab"  => 0,
     "n41_nk_legrabox_h" => 0,
-    "n42_nk_cao_tim_lo" => 0.0
+    "n42_nk_cao_tim_lo" => 0.0,
+    "n43_bl_hang"           => 1,
+    "n44_hien_net_dut_canh" => 0,
+    "n45_kinh_son_vien"     => 0,
+    "n46_rong_son_vien"     => 55.0
   }.freeze
 
   ATTR_KEYS = DEFAULTS.keys.freeze
@@ -216,6 +223,7 @@ module NB_TuBep_Pro
     a01_ten_module
     c01_mau_nhom_khung c02_mau_nhom_tay c03_mau_nhom_phao
     c04_mau_kinh_canh  c05_mau_kinh_phao c06_mau_go_canh
+    c09_mau_thung_tu   c10_mau_son_vien
     w01_hang_go w02_be_mat_go w03_cot_van w04_ma_mau_go w05_bien_dang w07_tay_go
     t10_op_mau_kinh t11_op_mau_nhom k01_khoet_lo
     n35_pk_custom_id n36_pk_custom_json n37_pk_ten n38_pk_kt
@@ -521,7 +529,7 @@ module NB_TuBep_Pro
     tags = {}
     [
       "01_Thung_Tu", "02_Hau_Tu", "03_Phao_Chan", "03_Chan_Nhua",
-      "04_Canh_Go", "04_Canh_Nhom", "04_Canh_Kinh",
+      "04_Canh_Go", "04_Canh_Nhom", "04_Canh_Kinh", "04_Ky_Hieu_Chieu_Canh",
       "04_Tay_Nam_CNC", "04_Tay_Nam_CJ",
       "05_Ngan_Keo", "06_Ban_Le_CNC", "07_Phu_Kien_3D", "07_Thiet_Bi_3D", "08_Phao_Thoat_Canh", "08_Phao_Noc_Tu", "09_Op_Tu_TichHop", "09_Phao_Op_Roi",
       "10_Dim_Chi_Tiet", "10_Dim_Tong"
@@ -529,10 +537,74 @@ module NB_TuBep_Pro
     tags
   end
 
+  # Thong so ky thuat chuan catalog hang ban le CNC (V51.3):
+  # - 1: Blum CLIP top BLUMOTION 110° (71B3550 + De 173L6100): Chen O35 x 13mm, khoang K=21.5, vit 45 / 9.5mm
+  # - 2: Hafele METALLA 310 SM 110° (311.04.500 + De 3D 311.71.500): Chen O35 x 12mm, khoang K=21.5, vit 48 / 6.0mm
+  def resolve_hinge_brand_spec(cfg = nil)
+    brand_i = (cfg && cfg["n43_bl_hang"].to_i == 2) ? 2 : 1
+    if brand_i == 2
+      {
+        id: 2,
+        brand: "Häfele",
+        series: "METALLA 310 SM 110°",
+        code: "311.04.500",
+        plate_code: "311.71.500",
+        cup_d: 35.0,
+        cup_r: 17.5,
+        cup_depth: 12.0,
+        cup_k: 21.5,
+        screw_pitch: 48.0,
+        screw_half: 24.0,
+        screw_offset: 6.0,
+        pattern_label: "48 / 6.0",
+        plate_y: 37.0,
+        plate_pitch: 32.0
+      }
+    else
+      {
+        id: 1,
+        brand: "Blum",
+        series: "CLIP top BLUMOTION 110°",
+        code: "71B3550",
+        plate_code: "173L6100",
+        cup_d: 35.0,
+        cup_r: 17.5,
+        cup_depth: 13.0,
+        cup_k: 21.5,
+        screw_pitch: 45.0,
+        screw_half: 22.5,
+        screw_offset: 9.5,
+        pattern_label: "45 / 9.5",
+        plate_y: 37.0,
+        plate_pitch: 32.0
+      }
+    end
+  end
+
   def ensure_mat(model, name, color, alpha = 1.0)
     mat = model.materials[name] || model.materials.add(name)
     mat.color = color
     mat.alpha = alpha
+    mat
+  end
+
+  def apply_material_texture(mat, tex_filename, size_mm, tint_rgb = nil)
+    return mat unless mat
+    if tex_filename && !tex_filename.to_s.empty?
+      tex_path = File.join(plugin_dir, tex_filename.to_s)
+      if File.exist?(tex_path) && mat.respond_to?(:texture=)
+        mat.texture = tex_path
+        if mat.respond_to?(:texture) && mat.texture && mat.texture.respond_to?(:size=)
+          mat.texture.size = [size_mm.to_f.mm, size_mm.to_f.mm]
+        end
+      end
+    elsif mat.respond_to?(:texture=)
+      mat.texture = nil
+    end
+    mat.color = tint_rgb if tint_rgb
+    mat
+  rescue
+    mat.color = tint_rgb if tint_rgb && mat
     mat
   end
 
@@ -603,53 +675,191 @@ module NB_TuBep_Pro
       mat_go_canh = ensure_hex_mat(model, "NB_GoTN", h_go, 1.0, "#D7C3AA")
     end
 
+    # V51.3: Vat lieu & mau thung tu (1: Go CN tron | 2: Inox 304 van caro | 3: Go CN van go) — Match texture 3D + mau hex!
+    vl_thung = cfg["m15_vl_thung"].to_i
+    vl_thung = 1 unless [1, 2, 3].include?(vl_thung)
+    fb_thung = (vl_thung == 2) ? "#D4DCE4" : (vl_thung == 3 ? "#D7C3AA" : "#F2F0EB")
+    h_thung  = normalize_hex(cfg["c09_mau_thung_tu"], fb_thung)
+    rgb_t    = hex_to_rgb(h_thung, fb_thung)
+    rgb_h    = rgb_t.map { |c| [c - 12, 0].max }
+    if vl_thung == 2
+      mat_thung = ensure_hex_mat(model, "NB_Thung_InoxCaro", h_thung, 1.0, "#D4DCE4")
+      apply_material_texture(mat_thung, "tex_inox_caro.png", 64.0, rgb_t)
+      mat_hau   = ensure_hex_mat(model, "NB_Hau_InoxCaro", h_thung, 1.0, "#D4DCE4")
+      apply_material_texture(mat_hau, "tex_inox_caro.png", 64.0, rgb_h)
+    elsif vl_thung == 3
+      mat_thung = ensure_hex_mat(model, "NB_Thung_GoVan", h_thung, 1.0, "#D7C3AA")
+      apply_material_texture(mat_thung, "tex_go_thung.png", 280.0, rgb_t)
+      mat_hau   = ensure_hex_mat(model, "NB_Hau_GoVan", h_thung, 1.0, "#D7C3AA")
+      apply_material_texture(mat_hau, "tex_go_thung.png", 280.0, rgb_h)
+    elsif h_thung == "#F2F0EB"
+      mat_thung = ensure_mat(model, "NB_Thung_Tu", [242, 240, 235], 1.0)
+      apply_material_texture(mat_thung, nil, 100.0, [242, 240, 235])
+      mat_hau   = ensure_mat(model, "NB_Hau_Tu",   [228, 226, 220], 1.0)
+      apply_material_texture(mat_hau, nil, 100.0, [228, 226, 220])
+    else
+      mat_thung = ensure_hex_mat(model, "NB_Thung_Go", h_thung, 1.0, "#F2F0EB")
+      apply_material_texture(mat_thung, nil, 100.0, rgb_t)
+      mat_hau   = ensure_mat(model, "NB_Hau_Go_#{h_thung[1..6]}", rgb_h, 1.0)
+      apply_material_texture(mat_hau, nil, 100.0, rgb_h)
+    end
+
+    h_sv = normalize_hex(cfg["c10_mau_son_vien"], "#1C1F24")
+    mat_son_vien = ensure_hex_mat(model, "NB_KinhSonVien", h_sv, 1.0, "#1C1F24")
+
     {
-      thung:      ensure_mat(model, "NB_Thung_Tu",        [242, 240, 235], 1.0),
-      hau:        ensure_mat(model, "NB_Hau_Tu",          [228, 226, 220], 1.0),
-      phao_go:    mat_go_canh,
-      phao_nhom:  ensure_mat(model, "NB_Phao_Nhom_Inox",  [165, 170, 175], 1.0),
-      phao_pvc:   ensure_mat(model, "NB_Phao_Nhua_PVC",   [75, 78, 82],    1.0),
-      chan_nhua:  ensure_mat(model, "NB_Chan_Nhua_Den",   [30, 30, 32],    1.0),
-      canh:       mat_go_canh,
-      nhom:       ensure_hex_mat(model, "NB_Nhom",     h_khung,  1.0, "#232528"),
-      nhom_phao:  ensure_hex_mat(model, "NB_PhaoNhom", h_phao_n, 1.0, "#232528"),
-      cup_cnc:    ensure_mat(model, "NB_Long_Chen_CNC",   [165, 42, 42],   1.0),
-      cnc_tay:    ensure_hex_mat(model, "NB_Tay",      h_tay,    1.0, "#3E4248"),
-      cj_tay:     ensure_hex_mat(model, "NB_Tay",      h_tay,    1.0, "#3E4248"),
-      kinh_canh:  mat_kinh_canh,
-      kinh_phao:  mat_kinh_phao,
-      op_nhom:    (cfg["t09_op_dong_mau"].to_i == 1) ? ensure_hex_mat(model, "NB_Nhom", h_khung, 1.0, "#232528") : ensure_hex_mat(model, "NB_OpNhom", normalize_hex(cfg["t11_op_mau_nhom"], "#232528"), 1.0, "#232528"),
-      op_kinh:    begin
-                    if cfg["t09_op_dong_mau"].to_i == 1
-                      mat_kinh_canh
-                    else
-                      ok_type = cfg["t12_op_kieu_kinh"].to_i
-                      ok_a = (ok_type == 2 ? 0.30 : (ok_type == 3 ? 0.48 : (ok_type == 4 ? 0.78 : 1.0)))
-                      ensure_hex_mat(model, "NB_OpKinh", normalize_hex(cfg["t10_op_mau_kinh"], "#EFECE4"), ok_a, "#EFECE4")
-                    end
-                  end,
-      keo:        ensure_mat(model, "NB_Ngan_Keo",        [230, 225, 215], 1.0),
-      pk_inox:    ensure_mat(model, "NB_PK_Inox304",      [185, 192, 198], 1.0),
-      pk_nhom:    ensure_mat(model, "NB_PK_HopNhom",      [75, 78, 84],    1.0),
-      tb_kinh:    ensure_mat(model, "NB_TB_KinhDen",      [22, 25, 30],    1.0),
-      tb_kinh_mo: ensure_mat(model, "NB_TB_KinhCuaLo",    [16, 20, 26],    0.38),
-      tb_khoang:  ensure_mat(model, "NB_TB_KhoangLo",     [42, 46, 52],    1.0),
-      tb_tft:     ensure_mat(model, "NB_TB_ManHinhTFT",   [34, 88, 128],   1.0),
-      tb_inox:    ensure_mat(model, "NB_TB_Inox",         [195, 200, 206], 1.0),
-      led_am:     ensure_mat(model, "NB_LED_VangAm",      [255, 226, 152], 1.0),
-      dot_kinh:   ensure_mat(model, "NB_Dot_Kinh_8mm",    [182, 214, 222], 0.36),
-      khoet_lo:   ensure_mat(model, "NB_Khoet_Lo_CNC",    [214, 92, 62],   1.0),
-      lien_ket:   ensure_mat(model, "NB_Lo_LienKet_D55",  [36, 132, 198],  1.0),
-      bas_treo:   ensure_mat(model, "NB_Bas_Treo_Tu",     [130, 138, 148], 1.0),
-      blum_cam:   ensure_mat(model, "NB_Blum_Cam",        [242, 101, 34],  1.0),
-      blum_orion: ensure_mat(model, "NB_Blum_OrionGrey",  [76, 80, 86],    1.0),
-      blum_steel: ensure_mat(model, "NB_Blum_ThepKem",    [198, 204, 210], 1.0)
+      thung:         mat_thung,
+      hau:           mat_hau,
+      phao_go:       mat_go_canh,
+      phao_nhom:     ensure_mat(model, "NB_Phao_Nhom_Inox",  [165, 170, 175], 1.0),
+      phao_pvc:      ensure_mat(model, "NB_Phao_Nhua_PVC",   [75, 78, 82],    1.0),
+      chan_nhua:     ensure_mat(model, "NB_Chan_Nhua_Den",   [30, 30, 32],    1.0),
+      canh:          mat_go_canh,
+      nhom:          ensure_hex_mat(model, "NB_Nhom",     h_khung,  1.0, "#232528"),
+      nhom_phao:     ensure_hex_mat(model, "NB_PhaoNhom", h_phao_n, 1.0, "#232528"),
+      cup_cnc:       ensure_mat(model, "NB_Long_Chen_CNC",   [165, 42, 42],   1.0),
+      cnc_tay:       ensure_hex_mat(model, "NB_Tay",      h_tay,    1.0, "#3E4248"),
+      cj_tay:        ensure_hex_mat(model, "NB_Tay",      h_tay,    1.0, "#3E4248"),
+      kinh_canh:     mat_kinh_canh,
+      kinh_son_vien: mat_son_vien,
+      net_dut_canh:  ensure_mat(model, "NB_NetDut_ChieuCanh", [29, 78, 216], 1.0),
+      kinh_phao:     mat_kinh_phao,
+      op_nhom:       (cfg["t09_op_dong_mau"].to_i == 1) ? ensure_hex_mat(model, "NB_Nhom", h_khung, 1.0, "#232528") : ensure_hex_mat(model, "NB_OpNhom", normalize_hex(cfg["t11_op_mau_nhom"], "#232528"), 1.0, "#232528"),
+      op_kinh:       begin
+                       if cfg["t09_op_dong_mau"].to_i == 1
+                         mat_kinh_canh
+                       else
+                         ok_type = cfg["t12_op_kieu_kinh"].to_i
+                         ok_a = (ok_type == 2 ? 0.30 : (ok_type == 3 ? 0.48 : (ok_type == 4 ? 0.78 : 1.0)))
+                         ensure_hex_mat(model, "NB_OpKinh", normalize_hex(cfg["t10_op_mau_kinh"], "#EFECE4"), ok_a, "#EFECE4")
+                       end
+                     end,
+      keo:           ensure_mat(model, "NB_Ngan_Keo",        [230, 225, 215], 1.0),
+      pk_inox:       ensure_mat(model, "NB_PK_Inox304",      [185, 192, 198], 1.0),
+      pk_nhom:       ensure_mat(model, "NB_PK_HopNhom",      [75, 78, 84],    1.0),
+      tb_kinh:       ensure_mat(model, "NB_TB_KinhDen",      [22, 25, 30],    1.0),
+      tb_kinh_mo:    ensure_mat(model, "NB_TB_KinhCuaLo",    [16, 20, 26],    0.38),
+      tb_khoang:     ensure_mat(model, "NB_TB_KhoangLo",     [42, 46, 52],    1.0),
+      tb_tft:        ensure_mat(model, "NB_TB_ManHinhTFT",   [34, 88, 128],   1.0),
+      tb_inox:       ensure_mat(model, "NB_TB_Inox",         [195, 200, 206], 1.0),
+      led_am:        ensure_mat(model, "NB_LED_VangAm",      [255, 226, 152], 1.0),
+      dot_kinh:      ensure_mat(model, "NB_Dot_Kinh_8mm",    [182, 214, 222], 0.36),
+      khoet_lo:      ensure_mat(model, "NB_Khoet_Lo_CNC",    [214, 92, 62],   1.0),
+      lien_ket:      ensure_mat(model, "NB_Lo_LienKet_D55",  [36, 132, 198],  1.0),
+      bas_treo:      ensure_mat(model, "NB_Bas_Treo_Tu",     [130, 138, 148], 1.0),
+      blum_cam:      ensure_mat(model, "NB_Blum_Cam",        [242, 101, 34],  1.0),
+      blum_orion:    ensure_mat(model, "NB_Blum_OrionGrey",  [76, 80, 86],    1.0),
+      blum_steel:    ensure_mat(model, "NB_Blum_ThepKem",    [198, 204, 210], 1.0)
     }
   end
 
   def paint_ents(ents, mat)
     return unless mat
     ents.grep(Sketchup::Face).each { |f| f.material = mat; f.back_material = mat }
+  end
+
+  # V51.3: Lop son vien mo 4 canh vat moi 45 do sat mat sau tam kinh (cho kinh ho/trong suot che khung nhom & chen ban le)
+  def add_glass_painted_border_3d(parent_ents, tag, mat_sv, gx0, gx1, y_back, gz0, gz1, border_w)
+    gw = gx1 - gx0
+    gh = gz1 - gz0
+    return nil if gw < 24.0 || gh < 24.0
+    bw = [[border_w.to_f, 5.0].max, [(gw - 8.0) * 0.48, (gh - 8.0) * 0.48].min].min
+    return nil if bw < 3.0
+
+    grp = parent_ents.add_group
+    grp.name  = "Vien_Son_Kinh"
+    grp.layer = tag
+    ge  = grp.entities
+    y0  = y_back - 0.45
+    thk = 0.40
+
+    # 4 dai hinh thang ghep moi 45 do (Duoi, Tren, Trai, Phai) — khong chong mat, khong Z-fighting!
+    strips = [
+      [[gx0, gz0], [gx1, gz0], [gx1 - bw, gz0 + bw], [gx0 + bw, gz0 + bw]],
+      [[gx0 + bw, gz1 - bw], [gx1 - bw, gz1 - bw], [gx1, gz1], [gx0, gz1]],
+      [[gx0, gz0], [gx0 + bw, gz0 + bw], [gx0 + bw, gz1 - bw], [gx0, gz1]],
+      [[gx1 - bw, gz0 + bw], [gx1, gz0], [gx1, gz1], [gx1 - bw, gz1 - bw]]
+    ]
+    strips.each do |quad|
+      pts = quad.map { |qx, qz| [qx.mm, y0.mm, qz.mm] }
+      f = ge.add_face(pts)
+      if f
+        f.reverse! if f.normal.y < 0
+        f.pushpull(thk.mm)
+      end
+    end
+    paint_ents(ge, mat_sv) if mat_sv
+    grp
+  end
+
+  # V51.3: Ky hieu net dut chieu mo canh 3D tren Tag rieng 04_Ky_Hieu_Chieu_Canh:
+  # - :left    (Mo trai, ban le trai) -> Mui ten "<" huong SANG TRAI (dinh ben trai, 2 canh ve ben phai)
+  # - :right   (Mo phai, ban le phai) -> Mui ten ">" huong SANG PHAI (dinh ben phai, 2 canh ve ben trai)
+  # - :lift_up (Canh lat, ban le tren)-> Mui ten "^" huong LEN TREN
+  # - :drawer  (Ngan keo)             -> Dau "X" 2 duong cheo net dut
+  def add_door_swing_3d_overlay(parent_ents, tag, mat_line, swing_sym, x0, x1, y_front, z0, z1)
+    dw = x1 - x0
+    dh = z1 - z0
+    return nil if dw < 50.0 || dh < 40.0
+
+    pad = [[dw * 0.04, dh * 0.04].min, 6.0].max
+    pad = [pad, 14.0].min
+    xa = x0 + pad; xb = x1 - pad
+    za = z0 + pad; zb = z1 - pad
+    xm = (xa + xb) * 0.5
+    zm = (za + zb) * 0.5
+    y_sym = y_front - 0.8
+
+    segs = case swing_sym
+           when :left
+             # Mui ten huong sang TRAI (<): dinh o mep trai (xa, zm)
+             [[[xb, zb], [xa, zm]], [[xa, zm], [xb, za]]]
+           when :right
+             # Mui ten huong sang PHAI (>): dinh o mep phai (xb, zm)
+             [[[xa, zb], [xb, zm]], [[xb, zm], [xa, za]]]
+           when :lift_up
+             # Mui ten huong LEN TREN (^): dinh o mep tren (xm, zb)
+             [[[xa, za], [xm, zb]], [[xm, zb], [xb, za]]]
+           else
+             # Ngan keo: Dau X (2 duong cheo)
+             [[[xa, za], [xb, zb]], [[xa, zb], [xb, za]]]
+           end
+
+    grp = parent_ents.add_group
+    grp.name  = "KyHieu_ChieuMo_Canh"
+    grp.layer = tag
+    grp.material = mat_line if mat_line
+    grp.casts_shadows    = false if grp.respond_to?(:casts_shadows=)
+    grp.receives_shadows = false if grp.respond_to?(:receives_shadows=)
+    ge = grp.entities
+
+    dash = [[dw, dh].min * 0.09, 32.0].min
+    dash = [dash, 14.0].max
+    gap  = dash * 0.55
+    step = dash + gap
+
+    segs.each do |p0, p1|
+      dx = p1[0] - p0[0]
+      dz = p1[1] - p0[1]
+      len = Math.hypot(dx, dz)
+      next if len < 5.0
+      ux = dx / len
+      uz = dz / len
+      d  = 0.0
+      while d < len - 1.0
+        d_end = [d + dash, len].min
+        e = ge.add_line(
+          [(p0[0] + ux * d).mm,     y_sym.mm, (p0[1] + uz * d).mm],
+          [(p0[0] + ux * d_end).mm, y_sym.mm, (p0[1] + uz * d_end).mm]
+        )
+        if e
+          e.layer = tag
+          e.material = mat_line if mat_line
+        end
+        d += step
+      end
+    end
+    grp
   end
 
   # Gan du lieu boc tach khoi luong (BOM) chuan len tung tam kinh de xuat Excel / cat kinh sau nay
@@ -2223,8 +2433,12 @@ module NB_TuBep_Pro
       gw_w = (bx1 - bx0) - 2.0 * (rw - 5.0)
       gw_h = (bz1 - bz0) - 2.0 * (rw - 5.0)
       if gw_w > 10.0 && gw_h > 10.0
-        gkw = add_box(ents, "Tam_Kinh_CanhGo", tags["04_Canh_Kinh"], mats[:kinh_canh], bx0 + rw - 5.0, 5.5, bz0 + rw - 5.0, gw_w, 5.0, gw_h)
+        gx0_w = bx0 + rw - 5.0; gz0_w = bz0 + rw - 5.0
+        gkw = add_box(ents, "Tam_Kinh_CanhGo", tags["04_Canh_Kinh"], mats[:kinh_canh], gx0_w, 5.5, gz0_w, gw_w, 5.0, gw_h)
         tag_glass_bom(gkw, "Canh_Go_Kinh", bx1 - bx0, bz1 - bz0, 2.0 * (rw - 5.0), gw_w, gw_h, 5.0, mats[:kinh_canh])
+        if cfg["n45_kinh_son_vien"].to_i == 1
+          add_glass_painted_border_3d(ents, tags["04_Canh_Kinh"], mats[:kinh_son_vien], gx0_w, gx0_w + gw_w, 10.5, gz0_w, gz0_w + gw_h, cfg["n46_rong_son_vien"])
+        end
       end
       cup_target_ents = (side == :left) ? gl.entities : gr.entities
     else
@@ -2287,7 +2501,7 @@ module NB_TuBep_Pro
         end
 
         cup_target_ents = back_grp ? back_grp.entities : nil
-        cup_depth = [12.0, d_back - 0.8].min
+        cup_depth = [13.0, d_back - 0.8].min
       elsif face_style == "3d_3d07" && bw > 40.0 && bh_body > 40.0
         rd = 4.0; d_back = d_canh - rd
         if is_direct_bevel
@@ -2300,12 +2514,12 @@ module NB_TuBep_Pro
         end
         add_diamond_relief(ents, tags["04_Canh_Go"], mats[:canh], bx0, bx1, bz0, bz1, rd, rd)
         cup_target_ents = back_grp ? back_grp.entities : nil
-        cup_depth = [12.0, d_back - 0.8].min
+        cup_depth = [13.0, d_back - 0.8].min
       elsif %w[3d_3d01 3d_3d02 3d_3d03 3d_3d04 3d_3d05 3d_3d08].include?(face_style) && bw > 20.0 && bh_body > 20.0
         # Vat 45 do truc tiep vao chinh tam 3D soc/song -- 1 khoi lien mach duy nhat!
         fl_grp = add_fluted_slab(ents, "Canh_3D_#{face_style}", tags["04_Canh_Go"], mats[:canh], bx0, bx1, bz0, bz1, 0.0, d_canh, face_style, horiz_3d, is_direct_bevel ? h_edge : nil)
         cup_target_ents = fl_grp ? fl_grp.entities : nil
-        cup_depth = [12.0, d_canh - 5.0].min
+        cup_depth = [13.0, d_canh - 5.0].min
       else
         if is_direct_bevel
           pan = ents.add_group; pan.name = "Tam_Go"; pan.layer = tags["04_Canh_Go"]
@@ -2341,16 +2555,25 @@ module NB_TuBep_Pro
       loft_loops(h_grp.entities, l1, l2, mats[:cj_tay], false, false)
     end
 
-    # --- C. KHOET CHEN BAN LE CNC MAT SAU (y = d_canh) ---
+    # --- C. KHOET CHEN BAN LE CNC MAT SAU (y = d_canh) — BLUM (45/9.5 • sau 13mm) / HAFELE (48/6.0 • sau 12mm) ---
     if hien_bl && side != :drawer && cup_target_ents
-      cx = (side == :left) ? (fx0 + 21.5) : (fx1 - 21.5)
-      vx = (side == :left) ? (fx0 + 31.0) : (fx1 - 31.0)
+      hspec = resolve_hinge_brand_spec(cfg)
+      cup_d_cap = (cup_depth <= 12.01 && d_canh >= 16.0 && !WOOD_SHAKER_SPECS.key?(face_style) && face_style != "3d_3d07") ? [d_canh - 4.0, 13.0].min : cup_depth
+      d_cup_eff = [hspec[:cup_depth], cup_d_cap].min
+      cx = (side == :left) ? (fx0 + hspec[:cup_k]) : (fx1 - hspec[:cup_k])
+      vx = (side == :left) ? (fx0 + hspec[:cup_k] + hspec[:screw_offset]) : (fx1 - hspec[:cup_k] - hspec[:screw_offset])
       hinge_zs.each do |zh|
         next if zh < (fz0 + 30.0) || zh > (fz1 - 30.0)
-        carve_circle_on_back(cup_target_ents, cx, d_canh, zh, 17.5, cup_depth, 24, mats[:cup_cnc])
-        carve_circle_on_back(cup_target_ents, vx, d_canh, zh - 22.5, 2.2, [10.0, cup_depth].min, 12, mats[:cup_cnc])
-        carve_circle_on_back(cup_target_ents, vx, d_canh, zh + 22.5, 2.2, [10.0, cup_depth].min, 12, mats[:cup_cnc])
+        carve_circle_on_back(cup_target_ents, cx, d_canh, zh, hspec[:cup_r], d_cup_eff, 24, mats[:cup_cnc])
+        carve_circle_on_back(cup_target_ents, vx, d_canh, zh - hspec[:screw_half], 2.2, [10.0, d_cup_eff].min, 12, mats[:cup_cnc])
+        carve_circle_on_back(cup_target_ents, vx, d_canh, zh + hspec[:screw_half], 2.2, [10.0, d_cup_eff].min, 12, mats[:cup_cnc])
       end
+    end
+
+    # --- D. KY HIEU NET DUT CHIEU MO CANH 3D (TUY CHON BAT/TAT — TAG 04_Ky_Hieu_Chieu_Canh) ---
+    if cfg["n44_hien_net_dut_canh"].to_i == 1
+      swing_sym = (name.to_s =~ /Lat|BlumHF|Flip/i) ? :lift_up : side
+      add_door_swing_3d_overlay(ents, tags["04_Ky_Hieu_Chieu_Canh"], mats[:net_dut_canh], swing_sym, x0, x0 + w, 0.0, 0.0, h)
     end
 
     tr = Geom::Transformation.translation([px.mm, py.mm, pz.mm])
@@ -2464,12 +2687,13 @@ module NB_TuBep_Pro
 
     if hien_bl && side != :drawer
       narrow = !is_ck53 && p_w_eff < 40.0
-      r_cup  = narrow ? 7.5  : 17.5
-      d_cup  = narrow ? [11.5, d_frame - 8.0].min : 12.0
-      u_cup  = narrow ? [p_w_eff * 0.5, 10.0].max : 21.5
-      z_vit  = narrow ? 18.0 : 22.5
+      hspec  = resolve_hinge_brand_spec(cfg)
+      r_cup  = narrow ? 7.5  : hspec[:cup_r]
+      d_cup  = narrow ? [11.5, d_frame - 8.0].min : [hspec[:cup_depth], d_frame - 4.0].min
+      u_cup  = narrow ? [p_w_eff * 0.5, 10.0].max : hspec[:cup_k]
+      z_vit  = narrow ? 18.0 : hspec[:screw_half]
       r_vit  = narrow ? 2.0  : 2.2
-      u_vit  = narrow ? u_cup : (21.5 + 9.5)
+      u_vit  = narrow ? u_cup : (hspec[:cup_k] + hspec[:screw_offset])
       if side == :left
         target_ents = g_left.entities
         cx = fx0 + u_cup; vx = fx0 + u_vit
@@ -2485,8 +2709,10 @@ module NB_TuBep_Pro
       end
     end
 
-    # --- B. TAM KINH RIENG (TU DONG CHAY THEO DO DAY VIEN BO KINH n22_vien_kinh) ---
+    # --- B. TAM KINH RIENG (TU DONG CHAY THEO DO DAY VIEN BO KINH n22_vien_kinh + SON VIEN CHE KHUNG) ---
     mat_k = mats[:kinh_canh]
+    son_vien_on = (cfg["n45_kinh_son_vien"].to_i == 1)
+    son_vien_w  = cfg["n46_rong_son_vien"].to_f
     if is_ck53
       gw = fw - 2.0 * g_off; gh = fh - 2.0 * g_off
       if gw > 10.0 && gh > 10.0
@@ -2505,13 +2731,20 @@ module NB_TuBep_Pro
         loft_loops(g_kinh.entities, l_back, l_mid,   mat_k, false, true)
         loft_loops(g_kinh.entities, l_mid,  l_front, mat_k, true,  false)
         tag_glass_bom(g_kinh, "Canh_Kinh_53", fw, fh, 2.0 * g_off, gw, gh, dk, mat_k)
+        if son_vien_on
+          add_glass_painted_border_3d(ents, tags["04_Canh_Kinh"], mats[:kinh_son_vien], gx0, gx1, y_back, gz0, gz1, son_vien_w)
+        end
       end
     else
       gw = fw - 2.0 * g_off; gh = fh - 2.0 * g_off
       if gw > 10.0 && gh > 10.0
         dk_eff = [dk, 6.0].min
-        gk20 = add_box(ents, "Tam_Kinh", tags["04_Canh_Kinh"], mat_k, fx0 + g_off, 1.0, fz0 + g_off, gw, dk_eff, gh)
+        gx0 = fx0 + g_off; gz0 = fz0 + g_off
+        gk20 = add_box(ents, "Tam_Kinh", tags["04_Canh_Kinh"], mat_k, gx0, 1.0, gz0, gw, dk_eff, gh)
         tag_glass_bom(gk20, (is_bv_ext ? "Canh_Kinh_BoVien" : "Canh_Kinh_20x20"), fw, fh, 2.0 * g_off, gw, gh, dk_eff, mat_k)
+        if son_vien_on
+          add_glass_painted_border_3d(ents, tags["04_Canh_Kinh"], mats[:kinh_son_vien], gx0, gx0 + gw, 1.0 + dk_eff, gz0, gz0 + gh, son_vien_w)
+        end
       end
     end
 
@@ -2569,6 +2802,13 @@ module NB_TuBep_Pro
           end
         end
       end
+    end
+
+    # --- F. KY HIEU NET DUT CHIEU MO CANH 3D (TUY CHON BAT/TAT — TAG 04_Ky_Hieu_Chieu_Canh) ---
+    if cfg["n44_hien_net_dut_canh"].to_i == 1
+      swing_sym   = (name.to_s =~ /Lat|BlumHF|Flip/i) ? :lift_up : side
+      y_sym_front = is_ck53 ? (2.0 - dk) : 0.0
+      add_door_swing_3d_overlay(ents, tags["04_Ky_Hieu_Chieu_Canh"], mats[:net_dut_canh], swing_sym, x0, x0 + w, y_sym_front, 0.0, h)
     end
 
     tr = Geom::Transformation.translation([px.mm, py.mm, pz.mm])
@@ -3203,8 +3443,9 @@ module NB_TuBep_Pro
     grp
   end
 
-  def carve_top_hinge_cups_on_door(door_grp, is_go, is_ck53, d_back, w, h, tags, mats, bl_mep = 95.0)
+  def carve_top_hinge_cups_on_door(door_grp, is_go, is_ck53, d_back, w, h, tags, mats, bl_mep = 95.0, cfg = nil)
     return unless door_grp && door_grp.valid? && w >= 180.0 && h >= 120.0
+    hspec  = resolve_hinge_brand_spec(cfg)
     kc_min = is_go ? 60.0 : (is_ck53 ? 85.0 : 65.0)
     kc_eff = [[bl_mep.to_f, kc_min].max, w * 0.35].min
     xs = if w >= 900.0
@@ -3212,10 +3453,10 @@ module NB_TuBep_Pro
          else
            [kc_eff, w - kc_eff]
          end
-    z_cup = h - 21.5
-    z_vit = h - 31.0
-    r_cup = (is_go || is_ck53) ? 17.5 : 7.5
-    cup_d = (is_go || is_ck53) ? [12.0, d_back - 3.0].min : 10.0
+    z_cup = h - hspec[:cup_k]
+    z_vit = h - (hspec[:cup_k] + hspec[:screw_offset])
+    r_cup = (is_go || is_ck53) ? hspec[:cup_r] : 7.5
+    cup_d = (is_go || is_ck53) ? [hspec[:cup_depth], d_back - 3.0].min : 10.0
 
     # Tim group tam go chinh de duc chen CNC that tren mat sau canh
     target_ents = nil
@@ -3232,8 +3473,8 @@ module NB_TuBep_Pro
         before_n = target_ents.grep(Sketchup::Face).length
         carve_circle_on_back(target_ents, hx, d_back, z_cup, r_cup, cup_d, 20, mats[:cup_cnc])
         if r_cup > 10.0
-          carve_circle_on_back(target_ents, hx - 22.5, d_back, z_vit, 2.2, [10.0, cup_d].min, 10, mats[:cup_cnc])
-          carve_circle_on_back(target_ents, hx + 22.5, d_back, z_vit, 2.2, [10.0, cup_d].min, 10, mats[:cup_cnc])
+          carve_circle_on_back(target_ents, hx - hspec[:screw_half], d_back, z_vit, 2.2, [10.0, cup_d].min, 10, mats[:cup_cnc])
+          carve_circle_on_back(target_ents, hx + hspec[:screw_half], d_back, z_vit, 2.2, [10.0, cup_d].min, 10, mats[:cup_cnc])
         end
         carved = (target_ents.grep(Sketchup::Face).length > before_n)
       end
@@ -3354,7 +3595,7 @@ module NB_TuBep_Pro
              end
         if gd
           if hien_bl
-            xs_c = carve_top_hinge_cups_on_door(gd, is_go, is_ck53_d, d_back_d, w_don, hd, tags, mats, bl_mep_d)
+            xs_c = carve_top_hinge_cups_on_door(gd, is_go, is_ck53_d, d_back_d, w_don, hd, tags, mats, bl_mep_d, cfg_door)
             (xs_c || []).each_with_index do |hx_rel, hi|
               add_top_hinge_plate(ents, "De_BL_Lat_T#{tidx + 1}_#{hi + 1}", tags["06_Ban_Le_CNC"], mats[:cup_cnc], khe_trai + hx_rel, y0_thung + 37.0, z_plate_under)
             end
@@ -3389,7 +3630,7 @@ module NB_TuBep_Pro
       a1 = lift_frac * (goc_d * 0.72)
       if g_top
         if hien_bl
-          xs_c = carve_top_hinge_cups_on_door(g_top, is_go, is_ck53_d, d_back_d, w_don, h_top, tags, mats, bl_mep_d)
+          xs_c = carve_top_hinge_cups_on_door(g_top, is_go, is_ck53_d, d_back_d, w_don, h_top, tags, mats, bl_mep_d, cfg_door)
           (xs_c || []).each_with_index do |hx_rel, hi|
             add_top_hinge_plate(ents, "#{prefix}_De_BL_Tren_HF_#{hi + 1}", tags["06_Ban_Le_CNC"], mats[:cup_cnc], khe_trai + hx_rel, y0_thung + 37.0, z_top_zone - day_van)
           end
@@ -3422,7 +3663,7 @@ module NB_TuBep_Pro
              end
       if g_fl
         if hien_bl && (eff_tn == 2 || eff_tn == 5 || eff_tn == 6)
-          xs_c = carve_top_hinge_cups_on_door(g_fl, is_go, is_ck53_d, d_back_d, w_don, h_zone, tags, mats, bl_mep_d)
+          xs_c = carve_top_hinge_cups_on_door(g_fl, is_go, is_ck53_d, d_back_d, w_don, h_zone, tags, mats, bl_mep_d, cfg_door)
           (xs_c || []).each_with_index do |hx_rel, hi|
             add_top_hinge_plate(ents, "#{prefix}_De_BL_Lat_#{hi + 1}", tags["06_Ban_Le_CNC"], mats[:cup_cnc], khe_trai + hx_rel, y0_thung + 37.0, z_top_zone - day_van)
           end
@@ -5881,10 +6122,10 @@ module NB_TuBep_Pro
                end
           if d_spec_v50 && respond_to?(:add_drawer_box_v50_3d)
             z_ref_nk = (idx == 1) ? (cao_chan + day_van) : (zt + 8.0)
-            add_drawer_box_v50_3d(ents, "Hop_NK#{idx}", tags["05_Ngan_Keo"], tags["06_Ban_Le_CNC"], mats, day_van, y0_thung + 10.0, z_ref_nk, rong - 2.0 * day_van, bh, d_spec_v50, pull_mm, hien_bl, y0_thung)
+            add_drawer_box_v50_3d(ents, "Hop_NK#{idx}", tags["05_Ngan_Keo"], tags["06_Ban_Le_CNC"], mats, day_van, y0_thung + 1.0, z_ref_nk, rong - 2.0 * day_van, bh, d_spec_v50, pull_mm, hien_bl, y0_thung)
           else
             d_nk = [sauthung - 60.0 - day_van, 120.0].max
-            add_drawer_box_3d(ents, "Hop_NK#{idx}", tags["05_Ngan_Keo"], mats[:keo], mats[:pk_inox], day_van + 13.0, y0_thung + 10.0 - pull_mm, zt + 15.0, rong - 2.0 * day_van - 26.0, d_nk, bh, day_van)
+            add_drawer_box_3d(ents, "Hop_NK#{idx}", tags["05_Ngan_Keo"], mats[:keo], mats[:pk_inox], day_van + 13.0, y0_thung + 1.0 - pull_mm, zt + 15.0, rong - 2.0 * day_van - 26.0, d_nk, bh, day_van)
           end
         end
       end
@@ -6234,15 +6475,13 @@ module NB_TuBep_Pro
             "message" => "Cap nhat thanh cong V#{new_ver} (#{staged.size} file)! Dang nap lai..."
           })
 
-          # Hot reload main.rb + drawing_2d_nb.rb + auth_sync.rb & lam moi giao dien ngay lap tuc
+          # Hot reload main.rb + hardware_drawer_cnc.rb + plan_builder_3d.rb + drawing_2d_nb.rb + auth_sync.rb & lam moi giao dien ngay lap tuc
           UI.start_timer(0.25, false) do
             begin
-              main_path = File.join(target_dir, "main.rb")
-              load(main_path) if File.exist?(main_path)
-              d2d_path = File.join(target_dir, "drawing_2d_nb.rb")
-              load(d2d_path) if File.exist?(d2d_path)
-              auth_path = File.join(target_dir, "auth_sync.rb")
-              load(auth_path) if File.exist?(auth_path)
+              %w[main.rb hardware_drawer_cnc.rb plan_builder_3d.rb drawing_2d_nb.rb auth_sync.rb].each do |rb_f|
+                p_rb = File.join(target_dir, rb_f)
+                load(p_rb) if File.exist?(p_rb)
+              end
               if @dialog && @dialog.visible?
                 @dialog.close
                 @dialog = nil

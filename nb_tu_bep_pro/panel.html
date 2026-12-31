@@ -177,7 +177,7 @@
   <!-- TOP HEADER -->
   <div class="header">
     <div class="brand-row">
-      <div class="brand">NB Tủ Bếp Pro <span class="badge" id="verBadge">V51.2</span><button type="button" class="upd-pill" id="btnAuthBadge" onclick="sketchup.open_login()" title="Đăng nhập & đồng bộ phân quyền Google Sheet" style="color:#fcd34d;border-color:rgba(245,158,11,0.45);">🔐 TK</button><button type="button" class="upd-pill" id="btnUpdateBadge" onclick="openUpdateModal(false)" title="Kiểm tra & cập nhật trực tuyến từ GitHub">↻ GitHub</button></div>
+      <div class="brand">NB Tủ Bếp Pro <span class="badge" id="verBadge">V51.3</span><button type="button" class="upd-pill" id="btnAuthBadge" onclick="sketchup.open_login()" title="Đăng nhập & đồng bộ phân quyền Google Sheet" style="color:#fcd34d;border-color:rgba(245,158,11,0.45);">🔐 TK</button><button type="button" class="upd-pill" id="btnUpdateBadge" onclick="openUpdateModal(false)" title="Kiểm tra & cập nhật trực tuyến từ GitHub">↻ GitHub</button></div>
       <div class="status-text" id="statusWrap"><span class="status-dot" id="statusDot"></span><span id="statusTxt">Sẵn sàng</span></div>
     </div>
 
@@ -569,6 +569,32 @@
             <div class="field">
               <label>Số đợt ngang (Mặc định 0)</label>
               <div class="input-wrap"><input id="m05_so_dot" type="number" step="1" min="0" value="0" class="no-unit"></div>
+            </div>
+          </div>
+          <div class="sub-sys-box" style="margin-top:8px;">
+            <div class="field">
+              <label for="m15_vl_thung">Vật liệu thùng tủ (Match texture 3D &amp; 2D)</label>
+              <select id="m15_vl_thung" onchange="onCarcassMatChange()">
+                <option value="1">1. Gỗ công nghiệp trơn (Melamine / MDF / Picomat)</option>
+                <option value="2">2. Inox 304 vân caro (Chống xước — Match texture caro)</option>
+                <option value="3">3. Gỗ công nghiệp vân gỗ (Match texture vân gỗ)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="c09_mau_thung_tu">Màu thùng tủ (Đồng bộ Thùng, Đợt &amp; Hậu)</label>
+              <div class="swatch-row" data-target="c09_mau_thung_tu">
+                <button type="button" class="swatch" style="background:#F2F0EB" title="Trắng kem gỗ (Mặc định)" onclick="pickColor('c09_mau_thung_tu','#F2F0EB')"></button>
+                <button type="button" class="swatch" style="background:#D4DCE4" title="Inox 304 bạc vân caro" onclick="pickColor('c09_mau_thung_tu','#D4DCE4')"></button>
+                <button type="button" class="swatch" style="background:#6E757C" title="Inox Titan xám" onclick="pickColor('c09_mau_thung_tu','#6E757C')"></button>
+                <button type="button" class="swatch" style="background:#383D44" title="Inox đen PVD" onclick="pickColor('c09_mau_thung_tu','#383D44')"></button>
+                <button type="button" class="swatch" style="background:#D7C3AA" title="Gỗ Sồi sáng" onclick="pickColor('c09_mau_thung_tu','#D7C3AA')"></button>
+                <button type="button" class="swatch" style="background:#7A5840" title="Gỗ Óc chó" onclick="pickColor('c09_mau_thung_tu','#7A5840')"></button>
+                <button type="button" class="swatch" style="background:#CFCBC4" title="Ghi vải / Xám nhạt" onclick="pickColor('c09_mau_thung_tu','#CFCBC4')"></button>
+                <button type="button" class="swatch" style="background:#F8F8F6" title="Trắng sứ" onclick="pickColor('c09_mau_thung_tu','#F8F8F6')"></button>
+                <input id="c09_mau_thung_tu" class="color-pick" type="color" value="#F2F0EB" title="Chọn màu thùng tủ tùy ý">
+                <span class="hex-tag" id="hex_c09">#F2F0EB</span>
+              </div>
+              <div class="hint" id="hint_vl_thung">Thùng gỗ công nghiệp trơn (MDF lõi xanh / Picomat) — có thể đổi màu hoặc chuyển sang Inox 304 vân caro / Gỗ vân gỗ.</div>
             </div>
           </div>
         </div>
@@ -1047,6 +1073,38 @@
                 <span class="range-val" id="lbl_kinh_alpha">100%</span>
               </div>
             </div>
+            <div class="field" style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);">
+              <label for="n45_kinh_son_vien">Kính sơn viền (Cho kính hở / kính trong suốt che khung &amp; chén bản lề)</label>
+              <select id="n45_kinh_son_vien">
+                <option value="0">0. Không sơn viền (Kính trong suốt toàn tấm)</option>
+                <option value="1">1. Bật Kính sơn viền 4 cạnh (Che khung nhôm &amp; bản lề)</option>
+              </select>
+            </div>
+            <div id="grp_kinh_son_vien" class="hidden" style="margin-top:6px;">
+              <div class="field">
+                <label for="n46_rong_son_vien">Bản rộng sơn viền mỗi cạnh (5–150mm)</label>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <div class="input-wrap" style="flex:1;"><input id="n46_rong_son_vien" type="number" step="1" min="5" max="150" value="55"><span class="unit">mm</span></div>
+                  <button type="button" class="btn-icon" style="padding:4px 7px;font-size:10px;" onclick="setVal('n46_rong_son_vien',25)" title="Hệ 20×20">25mm</button>
+                  <button type="button" class="btn-icon" style="padding:4px 7px;font-size:10px;" onclick="setVal('n46_rong_son_vien',55)" title="Hệ 53 tiêu chuẩn">55mm</button>
+                  <button type="button" class="btn-icon" style="padding:4px 7px;font-size:10px;" onclick="setVal('n46_rong_son_vien',65)" title="Bản rộng 65mm">65mm</button>
+                </div>
+              </div>
+              <div class="field">
+                <label for="c10_mau_son_vien">Màu sơn viền kính (Sơn kín mặt sau kính)</label>
+                <div class="swatch-row" data-target="c10_mau_son_vien">
+                  <button type="button" class="swatch" style="background:#1C1F24" title="Đen bóng (Mặc định)" onclick="pickColor('c10_mau_son_vien','#1C1F24')"></button>
+                  <button type="button" class="swatch" style="background:#EFECE4" title="Trắng kem" onclick="pickColor('c10_mau_son_vien','#EFECE4')"></button>
+                  <button type="button" class="swatch" style="background:#3F444C" title="Xám đậm / Ghi" onclick="pickColor('c10_mau_son_vien','#3F444C')"></button>
+                  <button type="button" class="swatch" style="background:#4A372B" title="Nâu cà phê" onclick="pickColor('c10_mau_son_vien','#4A372B')"></button>
+                  <button type="button" class="swatch" style="background:#B89F72" title="Champagne" onclick="pickColor('c10_mau_son_vien','#B89F72')"></button>
+                  <button type="button" class="swatch" style="background:#F8F8F6" title="Trắng sứ" onclick="pickColor('c10_mau_son_vien','#F8F8F6')"></button>
+                  <input id="c10_mau_son_vien" class="color-pick" type="color" value="#1C1F24" title="Chọn màu sơn viền kính tùy ý">
+                  <span class="hex-tag" id="hex_c10">#1C1F24</span>
+                </div>
+              </div>
+              <div class="hint" id="hint_son_vien">Dựng lớp sơn viền kín 4 cạnh ghép mòi 45° ngay sau tấm kính (55mm cho hệ 53, 25mm cho hệ 20×20) — tự đồng bộ 3D, bản vẽ 2D &amp; BOM.</div>
+            </div>
           </div>
         </div>
       </div>
@@ -1187,17 +1245,31 @@
             </div>
             <input type="hidden" id="n07_mo_cua" value="0">
           </div>
+          <div class="field" id="fld_net_dut_canh" style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);">
+            <label for="n44_hien_net_dut_canh">Hiển thị nét đứt chiều mở cánh trên 3D (Tag 04_Ky_Hieu_Chieu_Canh)</label>
+            <select id="n44_hien_net_dut_canh">
+              <option value="0">0. Tắt nét đứt 3D (Phối cảnh sạch — 2D vẫn tự xuất nét đứt)</option>
+              <option value="1">1. Bật nét đứt 3D (&lt; Mở trái · &gt; Mở phải · X Ngăn kéo · ^ Lật)</option>
+            </select>
+          </div>
         </div>
       </div>
 
       <!-- Chi hien khi che do co Ban le hoac Canh lat CNC -->
       <div class="card" id="card_banle">
-        <div class="card-hd"><span>Chi tiết Bản lề CNC (Đục khung nhôm &amp; hồi / nóc)</span></div>
+        <div class="card-hd"><span>Chi tiết Bản lề CNC (Blum / Häfele — Đục cánh &amp; hồi/nóc)</span></div>
         <div class="card-bd">
+          <div class="field">
+            <label for="n43_bl_hang">Hãng bản lề giảm chấn (Đồng bộ CNC chén cánh &amp; BOM)</label>
+            <select id="n43_bl_hang">
+              <option value="1">1. Blum CLIP top BLUMOTION 110° (71B3550 • Ø35×13 • Vít 45/9.5)</option>
+              <option value="2">2. Häfele METALLA 310 SM 110° (311.04.500 • Ø35×12 • Vít 48/6.0)</option>
+            </select>
+          </div>
           <div class="field">
             <label>Đục chén bản lề 3D &amp; lỗ đế 37/32mm</label>
             <select id="n08_bl_hien">
-              <option value="1">Bật — Đục lõm chén 12mm vào cánh + lỗ đế hồi/nóc</option>
+              <option value="1">Bật — Đục lõm chén CNC vào cánh + lỗ đế hồi/nóc</option>
               <option value="0">Tắt — Không đục lỗ bản lề</option>
             </select>
           </div>
@@ -1205,7 +1277,7 @@
             <label>Khoảng cách tâm chén bản lề tới mép khung</label>
             <div class="input-wrap"><input id="n09_bl_mep" type="number" step="1"><span class="unit">mm</span></div>
           </div>
-          <div class="hint">CK53 &amp; Cánh gỗ đục chén Ø35mm + 2 vít 45mm; CK20 đục chén gọn Ø15mm. Cánh lật tự bắt đế bản lề mặt dưới nóc/đợt.</div>
+          <div class="hint" id="hint_banle_brand">Blum 71B3550 + Đế 173L6100: CK53 &amp; Cánh gỗ đục chén Ø35×13mm + 2 vít 45/9.5mm (tâm K=21.5mm); CK20 đục chén gọn Ø15mm.</div>
         </div>
       </div>
 
@@ -1737,7 +1809,7 @@
       </label>
 
       <div id="updStatusBox" class="upd-box">
-        Phiên bản hiện tại: <b id="updCurVer">V51.2</b><br>
+        Phiên bản hiện tại: <b id="updCurVer">V51.3</b><br>
         Nhập địa chỉ GitHub Repo rồi bấm <b>Kiểm tra ngay</b>.
       </div>
 
@@ -1750,7 +1822,7 @@
   </div>
 </div>
 
-<!-- MODAL TAO MOI PHU KIEN & BO RAY NGAN KEO + DINH VI LO CNC (V51.2) -->
+<!-- MODAL TAO MOI PHU KIEN & BO RAY NGAN KEO + DINH VI LO CNC (V51.3) -->
 <div id="customHwModal" class="modal-bg hidden" onclick="if(event.target===this) closeCustomHwModal()">
   <div class="modal-box" style="max-width:390px;">
     <div class="modal-hd">
@@ -1859,15 +1931,16 @@
 <script>
   const KEYS = [
     "a01_ten_module","a02_he_tu","lenx","leny","lenz","m01_cao_chan","m02_day_van",
-    "m03_ket_cau","m04_so_xa","m05_so_dot","m06_rong_xa","m07_huong_xa","m08_bo_day_treo","m09_huong_xa_day","m10_cao_xa_day","m11_lo_lien_ket","m12_chan_lui_truoc","m13_chan_cach_tuong","m14_chan_lui_ben",
+    "m03_ket_cau","m04_so_xa","m05_so_dot","m06_rong_xa","m07_huong_xa","m08_bo_day_treo","m09_huong_xa_day","m10_cao_xa_day","m11_lo_lien_ket","m12_chan_lui_truoc","m13_chan_cach_tuong","m14_chan_lui_ben","m15_vl_thung",
     "n01_loai_canh","n02_tay_nam","n03_chieu_tay","n04_mau_kinh","n05_day_kinh",
     "n06_kieu_mo","n07_mo_cua","n08_bl_hien","n09_bl_mep","n10_nk_t1","n11_nk_t2",
     "n12_nk_t3","n13_pk_hang","n14_pk_loai","n15_pk_dong","n16_cao_cj","n17_loai_tay_cnc",
     "n18_tay_ck20","n19_kieu_tay_vuong_20","n20_kieu_kinh","n21_kinh_alpha","n22_vien_kinh","n23_rong_khung_bv","n24_day_khung_bv","n25_tru_kinh_20","n26_tay_nang","n27_blum_luc","n28_ty_le_hf","n29_goc_lat",
     "n30_nk_ray_loai","n31_nk_khe_ray","n32_nk_ket_cau_day","n33_nk_dai_ray","n34_nk_day_thanh","n35_pk_custom_id","n36_pk_custom_json","n37_pk_ten","n38_pk_kt","n39_nk_blum_tipon","n40_nk_blum_stab","n41_nk_legrabox_h","n42_nk_cao_tim_lo",
+    "n43_bl_hang","n44_hien_net_dut_canh","n45_kinh_son_vien","n46_rong_son_vien",
     "c01_mau_nhom_khung","c02_mau_nhom_tay","c03_mau_nhom_phao",
     "c04_mau_kinh_canh","c05_mau_kinh_phao","c06_mau_go_canh",
-    "c07_tay_dong_mau","c08_phao_dong_mau",
+    "c07_tay_dong_mau","c08_phao_dong_mau","c09_mau_thung_tu","c10_mau_son_vien",
     "w01_hang_go","w02_be_mat_go","w03_cot_van","w04_ma_mau_go","w05_bien_dang","w06_huong_soc","w07_tay_go",
     "o01_khau_xa","o02_khau_hoi_cao","o03_khau_hoi_sau","o04_khau_nk_cao","o05_khau_nk_sau","o06_khe_nk_vat",
     "p01_khe_tren","p02_khe_trai","p03_khe_phai","p04_khe_duoi","p05_khe_giua",
@@ -1886,6 +1959,7 @@
     "a01_ten_module",
     "c01_mau_nhom_khung","c02_mau_nhom_tay","c03_mau_nhom_phao",
     "c04_mau_kinh_canh","c05_mau_kinh_phao","c06_mau_go_canh",
+    "c09_mau_thung_tu","c10_mau_son_vien",
     "w01_hang_go","w02_be_mat_go","w03_cot_van","w04_ma_mau_go","w05_bien_dang","w07_tay_go",
     "t10_op_mau_kinh","t11_op_mau_nhom","k01_khoet_lo",
     "n35_pk_custom_id","n36_pk_custom_json","n37_pk_ten","n38_pk_kt"
@@ -2072,6 +2146,19 @@
     if (kk === 2 && isDefSolid) el("c04_mau_kinh_canh").value = "#A5D4D9";
     if (kk === 3 && isDefSolid) el("c04_mau_kinh_canh").value = "#41555F";
     if (kk === 4 && isDefSolid) el("c04_mau_kinh_canh").value = "#EFECE4";
+    syncVisualControls();
+    applyAll();
+  }
+
+  function onCarcassMatChange() {
+    const vl  = Number(el("m15_vl_thung").value) || 1;
+    const cur = (el("c09_mau_thung_tu").value || "").toUpperCase();
+    const defSet = new Set(["", "#F2F0EB", "#D4DCE4", "#D7C3AA"]);
+    if (defSet.has(cur)) {
+      if (vl === 2) el("c09_mau_thung_tu").value = "#D4DCE4";
+      else if (vl === 3) el("c09_mau_thung_tu").value = "#D7C3AA";
+      else el("c09_mau_thung_tu").value = "#F2F0EB";
+    }
     syncVisualControls();
     applyAll();
   }
@@ -2668,6 +2755,7 @@
     el("seg_mode").classList.toggle("hidden", !isStdMod || lc === 0);
     el("fld_kieu_mo_detail").classList.toggle("hidden", !isStdMod || lc === 0);
     el("fld_open_angle").classList.toggle("hidden", lc === 0);
+    if (el("fld_net_dut_canh")) el("fld_net_dut_canh").classList.toggle("hidden", lc === 0);
     el("card_tay_nang").classList.toggle("hidden", !hasTN);
     if (hasTN) {
       const wTn = Number(el("n26_tay_nang").value) || 2;
@@ -2708,6 +2796,12 @@
     el("fld_khe_nk_vat").classList.toggle("hidden", !((isGoBev || isLL1D) && hasNK && !isSingleNK));
     el("card_banle").classList.toggle("hidden", !hasBL);
     el("fld_bl_mep").classList.toggle("hidden", Number(el("n08_bl_hien").value) === 0);
+    if (el("hint_banle_brand")) {
+      const blHang = Number(el("n43_bl_hang") ? el("n43_bl_hang").value : 1) || 1;
+      el("hint_banle_brand").textContent = (blHang === 2)
+        ? "Häfele METALLA 310 SM 110° (311.04.500 + Đế 3D 311.71.500): CK53 & Cánh gỗ đục chén Ø35×12mm + 2 vít 48/6.0mm (K=21.5mm); CK20 đục Ø15mm."
+        : "Blum CLIP top BLUMOTION 110° (71B3550 + Đế 173L6100): CK53 & Cánh gỗ đục chén Ø35×13mm + 2 vít 45/9.5mm (K=21.5mm); CK20 đục Ø15mm.";
+    }
     el("card_nk").classList.toggle("hidden", !hasNK);
     if (el("fld_nk_t2")) el("fld_nk_t2").classList.toggle("hidden", isSingleNK);
     el("fld_nk_t3").classList.toggle("hidden", !(kmEff === 4 || (kmEff === 7 && pkNow === 2)));
@@ -2738,21 +2832,36 @@
         3: "★ Blum LEGRABOX 750/753 (40/70kg · Chuẩn 500/300mm): Thành thép 12.8mm • Đáy 16mm (LW−35×NL−10) KHẤU ĐÁY 38×8mm × 2 bên • Hậu 16mm • Tim lỗ Min 38mm (chỉnh được).",
         4: "★ Blum MOVENTO 760H/766H (40/70kg 4D · Chuẩn 500/300mm): Ván 16mm • Đáy thụt 13 + Hậu phủ 13, khấu 50×13 + Ø6 • Khóa T51.7601+298.7601 • Tim lỗ Min 38mm (chỉnh được).",
         5: "★ Blum TANDEMBOX Antaro (Chuẩn 500/300mm): Đáy 16mm (LW−75×NL−24) • Hậu 16mm (LW−87) • Tim lỗ Min 33mm (chỉnh được).",
-        6: "Häfele Matrix Runner UM A/S (433.09.50x): Ray âm 30–60kg • SKW=LW−42, đáy thụt 13 + hậu phủ 13 • Tim lỗ Min 37mm (chỉnh được).",
+        6: "Häfele Matrix Runner UM A/S (433.09.50x): Ray âm 30–60kg • Ván 16mm, SKW=LW−42, LT≥NL+18, đáy thụt 13 + hậu phủ 13 • Tim lỗ Min 37mm.",
         7: "Häfele Matrix Box Slim A30 (552.21.xxx): Thành thép 13mm • Đáy gỗ 16mm (LW−31) • Hậu gỗ (LW−42) • Tim lỗ Min 36.5mm (chỉnh được)."
       };
       el("hint_nk_slide").textContent = slideHints[rayLoai] || slideHints[1];
     }
     el("card_pk").classList.toggle("hidden", !hasPK);
 
-    // Color picker & swatch highlights
+    // Carcass material hint + Painted glass border visibility + Color picker & swatch highlights
+    if (el("hint_vl_thung")) {
+      const vlT = Number(el("m15_vl_thung") ? el("m15_vl_thung").value : 1) || 1;
+      el("hint_vl_thung").textContent = (vlT === 2)
+        ? "Inox 304 vân caro: Match texture caro 64×64mm trên 3D + màu chọn (#D4DCE4 Bạc / #6E757C Titan / #383D44 Đen PVD) + Hatch caro 2D SVG."
+        : (vlT === 3
+            ? "Gỗ công nghiệp vân gỗ: Match texture vân gỗ 280×280mm + màu chọn đồng bộ Thùng, Đợt & Hậu tủ."
+            : "Thùng gỗ công nghiệp trơn (Melamine / MDF lõi xanh / Picomat) — đổi màu tự do hoặc chuyển sang Inox 304 vân caro / Gỗ vân gỗ.");
+    }
     el("fld_mau_tay_rieng").classList.toggle("hidden", Number(el("c07_tay_dong_mau").value) === 1);
     el("fld_mau_phao_rieng").classList.toggle("hidden", Number(el("c08_phao_dong_mau").value) === 1);
     const kieuKinh = Number(el("n20_kieu_kinh").value) || 1;
     el("fld_kinh_alpha").classList.toggle("hidden", kieuKinh === 1);
     el("lbl_kinh_alpha").textContent = (kieuKinh === 1 ? 100 : (Number(el("n21_kinh_alpha").value) || 48)) + "%";
+    if (el("grp_kinh_son_vien")) {
+      const svOn = Number(el("n45_kinh_son_vien") ? el("n45_kinh_son_vien").value : 0) === 1;
+      el("grp_kinh_son_vien").classList.toggle("hidden", !svOn);
+    }
     [["c01_mau_nhom_khung","hex_c01"],["c02_mau_nhom_tay","hex_c02"],["c03_mau_nhom_phao","hex_c03"],
-     ["c04_mau_kinh_canh","hex_c04"],["c05_mau_kinh_phao","hex_c05"],["c06_mau_go_canh","hex_c06"],["t10_op_mau_kinh","hex_t10"],["t11_op_mau_nhom","hex_t11"]].forEach(([cid, hid]) => {
+     ["c04_mau_kinh_canh","hex_c04"],["c05_mau_kinh_phao","hex_c05"],["c06_mau_go_canh","hex_c06"],
+     ["c09_mau_thung_tu","hex_c09"],["c10_mau_son_vien","hex_c10"],
+     ["t10_op_mau_kinh","hex_t10"],["t11_op_mau_nhom","hex_t11"]].forEach(([cid, hid]) => {
+      if (!el(cid)) return;
       const hex = (el(cid).value || "").toUpperCase();
       if (el(hid)) el(hid).textContent = hex;
       const row = document.querySelector(`.swatch-row[data-target="${cid}"]`);
@@ -2921,12 +3030,17 @@
     const phaoTag = isKinh ? "[NK 19×19] " : "[Gỗ] ";
     const gcnInfo = isGoCn ? (" (" + (WOOD_CATALOG[wBrand] ? WOOD_CATALOG[wBrand].name : "") + " " + wSurf.toUpperCase() + " " + (el("w04_ma_mau_go").value || "") + " • " + wBd + " • " + dCanhGo + "mm)") : "";
     const doorModeLbl = isSingleNK ? " (NK 1 tầng mở đơn)" : (isWallPiston2 ? " (Lật đôi Piston 2 tầng)" : (isWallHF ? " (Blum HF gập đôi)" : (hasTN ? " (Lật mở đơn)" : (isDoubleD ? " (×2 cánh mở đôi)" : (kmEff === 13 ? " (1 cánh mở phải)" : "")))));
+    const vlThungNow  = Number(el("m15_vl_thung") ? el("m15_vl_thung").value : 1) || 1;
+    const vlThungTxt  = vlThungNow === 2 ? "Inox 304 vân caro" : (vlThungNow === 3 ? "Gỗ CN vân gỗ" : "Gỗ CN trơn");
+    const mauThungNow = (el("c09_mau_thung_tu") ? el("c09_mau_thung_tu").value : "#F2F0EB").toUpperCase();
+    const blHangTxt   = (Number(el("n43_bl_hang") ? el("n43_bl_hang").value : 1) === 2) ? "Häfele METALLA 310 (48/6)" : "Blum CLIP top (45/9.5)";
+    const svTxt       = (isKinh && Number(el("n45_kinh_son_vien") ? el("n45_kinh_son_vien").value : 0) === 1) ? (" • Sơn viền " + (Number(el("n46_rong_son_vien").value) || 55) + "mm (" + (el("c10_mau_son_vien").value || "#1C1F24").toUpperCase() + ")") : "";
     el("quickSpec").innerHTML =
       "• <b>Phủ bì (R×S×C):</b> " + rx + " × " + ry + " × " + rz + " mm<br>" +
-      "• <b>Thùng thực tế:</b> Rộng " + rx + " × Sâu " + sauThung + " × Cao " + Math.round(rz - hp - hc) + " mm<br>" +
-      "• <b>Chân tủ:</b> " + legs + (hc > 0 ? (" (Cao " + hc + "mm)") : "") + "<br>" +
+      "• <b>Thùng thực tế:</b> Rộng " + rx + " × Sâu " + sauThung + " × Cao " + Math.round(rz - hp - hc) + " mm (" + vlThungTxt + " " + mauThungNow + ")<br>" +
+      "• <b>Chân tủ:</b> " + legs + (hc > 0 ? (" (Cao " + hc + "mm)") : "") + (hasBL ? (" • <b>Bản lề:</b> " + blHangTxt) : "") + "<br>" +
       "• <b>Kích thước cánh:</b> " + (lc === 0 ? "Không lắp cánh" : (wCanh + " × " + (hasNK ? hNk1 : hCanh) + " mm" + doorModeLbl + gcnInfo)) + "<br>" +
-      (isKinh ? ("• <b>KT cắt kính (BOM):</b> " + wKinhCat + " × " + hKinhCat + " mm (Trừ " + truKinhEff.toFixed(1) + "mm • Phào 19 trừ " + (Number(el("s08_tru_kinh_phao19").value)||0) + "mm)<br>") : "") +
+      (isKinh ? ("• <b>KT cắt kính (BOM):</b> " + wKinhCat + " × " + hKinhCat + " mm (Trừ " + truKinhEff.toFixed(1) + "mm" + svTxt + " • Phào 19 trừ " + (Number(el("s08_tru_kinh_phao19").value)||0) + "mm)<br>") : "") +
       "• <b>Phào thoát cánh:</b> " + (ptcVt === 0 ? "Không" : (phaoTag + (ptcVt === 1 || ptcVt === 3 ? ("Trái " + el("s02_ptc_rong_trai").value + "×" + (Number(el("s03_ptc_cao_trai").value) > 0 ? el("s03_ptc_cao_trai").value : hCanh)) : "") + (ptcVt === 3 ? " • " : "") + (ptcVt === 2 || ptcVt === 3 ? ("Phải " + el("s04_ptc_rong_phai").value + "×" + (Number(el("s05_ptc_cao_phai").value) > 0 ? el("s05_ptc_cao_phai").value : hCanh)) : "") + " mm")) + "<br>" +
       "• <b>Phào nóc:</b> " + (pnocCur === 0 ? "Không" : (phaoTag + "Cao " + el("r02_cao_pthoat").value + "mm (" + (pnocCur === 1 ? "Lùi thùng" : "Bằng cánh") + ")")) + " • <b>Phào chân:</b> " + (pchanType === 0 ? "Không" : ((isKinh && pchanType === 1 ? "[NK 19×19] " : "") + "Cao " + (Number(el("q04_cao_pchan").value) > 0 ? el("q04_cao_pchan").value : hc) + "mm, giật " + el("q02_lui_pchan").value + "mm"));
   }
@@ -2952,7 +3066,7 @@
     renderCutoutsUI();
     syncVisualControls();
     area.scrollTop = savedScroll;
-    setStatus(data.a01_ten_module || "Tủ Bếp NB V51.2", true);
+    setStatus(data.a01_ten_module || "Tủ Bếp NB V51.3", true);
   }
 
   function collectData() {
@@ -3009,8 +3123,8 @@
     el("upd_branch").value = cfg.branch || "main";
     el("upd_token").value  = cfg.token || "";
     el("upd_auto").checked = !!cfg.auto_check;
-    el("updCurVer").textContent = "V" + (cfg.version || "51.2");
-    el("verBadge").textContent  = "V" + (cfg.version || "51.2");
+    el("updCurVer").textContent = "V" + (cfg.version || "51.3");
+    el("verBadge").textContent  = "V" + (cfg.version || "51.3");
     const pNote = cfg.persistent
       ? ("✓ Đang lưu cố định tại Plugins: " + cfg.install_dir)
       : ("⚠ Đang chạy bản lẻ tạm (" + cfg.install_dir + "). Hãy cài gói .zip/.rbz vào Plugins để bản cập nhật lưu vĩnh viễn.");
@@ -3086,7 +3200,7 @@
   });
   document.addEventListener("change", e => {
     if (e.target.closest("#updateModal") || e.target.closest("#customHwModal") || e.target.closest("#cutoutList")) return;
-    if (e.target.id === "n35_pk_custom_id") return; // Da xu ly rieng trong onCustomHwSelectChange
+    if (e.target.id === "n35_pk_custom_id" || e.target.id === "m15_vl_thung" || e.target.id === "n20_kieu_kinh") return; // Da xu ly rieng trong handler onchange
     if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") {
       syncVisualControls();
       scheduleApply(0);
