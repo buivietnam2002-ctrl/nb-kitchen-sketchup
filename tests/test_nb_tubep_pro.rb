@@ -938,7 +938,7 @@ class TestNBTuBepPro < Minitest::Test
     w1_spec = specs.find { |sp| sp[:name] == "W1_Blum_HF" }
     assert_equal %w[Canh_BlumHF_Duoi Canh_BlumHF_Tren], w1_spec[:geom_local][:doors].map { |d| d[:name] }.sort, "Blum HF must detect only its 2 real doors, never hardware boxes"
     payload = NB_TuBep_Pro.drawing_studio_payload({ "scope" => "all" })
-    assert_equal "51.0", payload[:version]
+    assert_equal "51.1", payload[:version]
     assert_equal 5, payload[:all_count]
     refute_empty payload[:preview_svg]
 
@@ -987,8 +987,8 @@ class TestNBTuBepPro < Minitest::Test
     assert_includes csv, "CK53"
     assert_includes csv, "Piston thủy lực cánh lật"
 
-    # 6. Verify V51.0 version & default GitHub Auto-Updater config
-    assert_equal "51.0", NB_TuBep_Pro::VERSION
+    # 6. Verify V51.1 version & default GitHub Auto-Updater config
+    assert_equal "51.1", NB_TuBep_Pro::VERSION
     assert_equal "buivietnam2002-ctrl/nb-kitchen-sketchup", NB_TuBep_Pro.updater_config["repo"]
   end
 
@@ -1584,27 +1584,39 @@ class TestNBTuBepPro < Minitest::Test
     assert_includes panel_html, 'id="t10_op_mau_kinh" class="color-pick" type="color" value="#EFECE4"'
     assert_includes extra_html, 'id="e17_mau_kinh" class="color-pick" type="color" value="#EFECE4"'
 
-    # 2. Customizable plastic leg setback (m12_chan_lui_truoc) & rear wall clearance (m13_chan_cach_tuong)
-    # 2a. Legacy default behavior (m12 = 0 -> Auto behind plinth + 8mm, m13 = 32 -> saupb - 84)
+    # 2. Customizable plastic leg setback (m12_chan_lui_truoc), rear wall clearance (m13_chan_cach_tuong), and V51.1 20mm side inset (m14_chan_lui_ben)
+    # 2a. Default behavior (m12 = 0 -> Auto behind plinth + 8mm, m13 = 32 -> saupb - 84, m14 = 20 -> 20mm inset from BOTH left & right outer edges!)
     inst_leg_def, _ = build_cab("lenx" => 800.0, "leny" => 600.0, "lenz" => 840.0, "n01_loai_canh" => 1, "m01_cao_chan" => 100.0, "q02_lui_pchan" => 50.0, "q03_day_pchan" => 18.0)
     y0_def = 20.0 # Wood door 18mm + 2mm gap
     leg_ft_def = find_part(inst_leg_def, "Chan_Truoc_Trai")
+    leg_fp_def = find_part(inst_leg_def, "Chan_Truoc_Phai")
     leg_st_def = find_part(inst_leg_def, "Chan_Sau_Trai")
+    leg_sp_def = find_part(inst_leg_def, "Chan_Sau_Phai")
     refute_nil leg_ft_def
+    refute_nil leg_fp_def
     refute_nil leg_st_def
+    refute_nil leg_sp_def
+    assert_in_delta 20.0, leg_ft_def.bounds.min.x.to_mm, 0.5, "V51.1 default left front leg must be inset 20mm from left outer edge"
+    assert_in_delta 780.0, leg_fp_def.bounds.max.x.to_mm, 0.5, "V51.1 default right front leg must be inset 20mm from right outer edge"
+    assert_in_delta 20.0, leg_st_def.bounds.min.x.to_mm, 0.5, "V51.1 default left rear leg must be inset 20mm from left outer edge"
+    assert_in_delta 780.0, leg_sp_def.bounds.max.x.to_mm, 0.5, "V51.1 default right rear leg must be inset 20mm from right outer edge"
     assert_in_delta y0_def + 50.0 + 18.0 + 8.0, leg_ft_def.bounds.min.y.to_mm, 1.0, "Default front leg must sit behind plinth + 8mm"
     assert_in_delta 600.0 - 84.0, leg_st_def.bounds.min.y.to_mm, 1.0, "Default rear leg must match legacy saupb - 84mm (32mm wall clearance)"
 
-    # 2b. Custom setback 120mm from front carcass edge & 80mm from back wall!
+    # 2b. Custom setback 120mm from front carcass edge, 80mm from back wall, and 35mm from left/right sides!
     inst_leg_cus, _ = build_cab(
       "a01_ten_module" => "Chan_TuyChinh_V50_2", "lenx" => 800.0, "leny" => 600.0, "lenz" => 840.0,
       "n01_loai_canh" => 1, "m01_cao_chan" => 100.0,
-      "m12_chan_lui_truoc" => 120.0, "m13_chan_cach_tuong" => 80.0
+      "m12_chan_lui_truoc" => 120.0, "m13_chan_cach_tuong" => 80.0, "m14_chan_lui_ben" => 35.0
     )
     leg_ft_cus = find_part(inst_leg_cus, "Chan_Truoc_Trai")
+    leg_fp_cus = find_part(inst_leg_cus, "Chan_Truoc_Phai")
     leg_st_cus = find_part(inst_leg_cus, "Chan_Sau_Trai")
     refute_nil leg_ft_cus
+    refute_nil leg_fp_cus
     refute_nil leg_st_cus
+    assert_in_delta 35.0, leg_ft_cus.bounds.min.x.to_mm, 0.5, "Custom left leg must honor m14_chan_lui_ben = 35mm"
+    assert_in_delta 765.0, leg_fp_cus.bounds.max.x.to_mm, 0.5, "Custom right leg must honor m14_chan_lui_ben = 35mm"
     assert_in_delta y0_def + 120.0, leg_ft_cus.bounds.min.y.to_mm, 1.0, "Custom front leg must be recessed 120mm behind front carcass edge"
     assert_in_delta 600.0 - 52.0 - 80.0, leg_st_cus.bounds.min.y.to_mm, 1.0, "Custom rear leg Y_min must be saupb - 52 - 80"
     assert_in_delta 600.0 - 80.0, leg_st_cus.bounds.max.y.to_mm, 1.0, "Custom rear leg back face must be exactly 80mm from rear wall"
@@ -1613,6 +1625,7 @@ class TestNBTuBepPro < Minitest::Test
     refute_nil leg_bom
     assert_includes leg_bom[:note], "Thu trước 120"
     assert_includes leg_bom[:note], "Cách tường 80"
+    assert_includes leg_bom[:note], "Thu 2 bên 35mm/bên"
 
     # 3. Customizable integrated cladding height (t13_op_cao) — standard cabinet AND special module
     inst_op_auto, _ = build_cab("lenz" => 840.0, "t01_op_hoi" => 1, "t03_op_loai" => 4, "t04_op_phu_chan" => 1, "t13_op_cao" => 0.0)
@@ -1666,7 +1679,7 @@ class TestNBTuBepPro < Minitest::Test
     assert_includes lm_names, "Lo_CNC_PK_LeMans", "Blind corner LeMans must drill CNC floor/top pivot holes"
   end
 
-  # ---------------- V51.0 BLUM (TANDEM / MOVENTO / LEGRABOX / TANDEMBOX) & HAFELE MATRIX 3D + 2D INTEGRATION ----------------
+  # ---------------- V51.0 / V51.1 BLUM (TANDEM / MOVENTO / LEGRABOX / TANDEMBOX) & HAFELE MATRIX 3D + 2D INTEGRATION ----------------
   def test_v51_blum_tandem_movento_legrabox_hafele_3d_and_2d_integration
     model = Sketchup.active_model
 
@@ -1680,10 +1693,10 @@ class TestNBTuBepPro < Minitest::Test
       acc
     end
 
-    # 1. BLUM TANDEM 560H (n30=2, 30kg, SKW=LW-42, SKL=NL-10, recessed 13mm, locking T51.1700.04)
+    # 1. BLUM TANDEM 560H (n30=2, 30kg, standard NL=500 auto on 600mm cabinet, 16mm sides/back/bottom, recessed 13mm, locking T51.1700.04)
     inst_td, _ = build_cab(
       "a01_ten_module" => "NK_Blum_TANDEM_560H", "lenx" => 800.0, "leny" => 600.0, "lenz" => 840.0,
-      "m02_day_van" => 18.0, "n06_kieu_mo" => 3, "n30_nk_ray_loai" => 2, "n33_nk_dai_ray" => 450.0, "n08_bl_hien" => 1
+      "m02_day_van" => 18.0, "n06_kieu_mo" => 3, "n30_nk_ray_loai" => 2, "n33_nk_dai_ray" => 0.0, "n08_bl_hien" => 1
     )
     nk1_td = find_part(inst_td, "Hop_NK1")
     refute_nil nk1_td
@@ -1700,17 +1713,19 @@ class TestNBTuBepPro < Minitest::Test
     refute_nil model.materials["NB_Blum_ThepKem"], "Blum Zinc Steel material must be created"
 
     sp_td = NB_TuBep_Pro.extract_cabinet_spec(inst_td, 1)
-    # LW = 800 - 36 = 764 -> SKW = 764 - 42 = 722mm, SKL = 450 - 10 = 440mm
+    # LW = 800 - 36 = 764 -> SKW = 764 - 42 = 722mm, auto NL = 500 -> SKL = 500 - 10 = 490mm
     td_front_bom = sp_td[:bom][:panels].find { |p| p[:part].include?("Thành hộp NK1 (Trước/Sau)") }
     td_side_bom  = sp_td[:bom][:panels].find { |p| p[:part].include?("Thành hộp NK1 (Trái/Phải)") }
+    td_bot_bom   = sp_td[:bom][:panels].find { |p| p[:part].include?("Đáy hộp NK1") }
     assert_in_delta 722.0, td_front_bom[:w], 0.5, "Blum TANDEM 560H SKW must equal LW - 42 = 722mm"
-    assert_in_delta 440.0, td_side_bom[:w],  0.5, "Blum TANDEM 560H SKL must equal NL - 10 = 440mm"
+    assert_in_delta 490.0, td_side_bom[:w],  0.5, "Blum TANDEM 560H auto NL=500 -> SKL must equal 490mm"
+    assert_in_delta 16.0,  td_bot_bom[:t],   0.1, "Blum TANDEM 560H bottom panel must be 16mm"
     td_hw_txt = sp_td[:bom][:hardware].map { |h| "#{h[:item]} #{h[:note]}" }.join(" | ")
-    assert_includes td_hw_txt, "560H4500B"
+    assert_includes td_hw_txt, "560H5000B"
     assert_includes td_hw_txt, "T51.1700.04"
     assert_includes td_hw_txt, "295.1000"
 
-    # 2. BLUM MOVENTO 760H (n30=4, W=800mm -> auto ZS7M side stabiliser LW-315=449mm + TIP-ON BLUMOTION)
+    # 2. BLUM MOVENTO 760H (n30=4, W=800mm -> auto NL=500, ZS7M600MU LW-315=449mm + TIP-ON T60L7540 + T60.1125W LW-267=497mm + 298.7601)
     inst_mv, _ = build_cab(
       "a01_ten_module" => "NK_Blum_MOVENTO_760H", "lenx" => 800.0, "leny" => 600.0, "lenz" => 840.0,
       "m02_day_van" => 18.0, "n06_kieu_mo" => 3, "n30_nk_ray_loai" => 4, "n33_nk_dai_ray" => 500.0,
@@ -1720,7 +1735,7 @@ class TestNBTuBepPro < Minitest::Test
     refute_nil nk1_mv
     mv_names = collect_names.call(nk1_mv)
     %w[
-      Khoa_Cam_Movento_4D_T Khoa_Cam_Movento_4D_P De_Khoa_T51_7601 BanhXe_ChinhNgang_4D Chinh_Sau_298_7600
+      Khoa_Cam_Movento_4D_T Khoa_Cam_Movento_4D_P De_Khoa_T51_7601 BanhXe_ChinhNgang_4D Chinh_Sau_298_7601
       Ray_Movento_Trai Ray_Movento_Phai GiamChan_BLUMOTION_S Chinh_Nghieng_Movento
       Thanh_OnDinh_Ngang_Movento Truc_DongBo_ZS7M Bo_TIPON_Blumotion Truc_DongBo_TIPON Lo_Moc_Hau_O6
     ].each do |part|
@@ -1730,16 +1745,17 @@ class TestNBTuBepPro < Minitest::Test
     mv_hw_txt = sp_mv[:bom][:hardware].map { |h| "#{h[:item]} #{h[:note]}" }.join(" | ")
     assert_includes mv_hw_txt, "760H5000S"
     assert_includes mv_hw_txt, "T51.7601"
-    assert_includes mv_hw_txt, "298.7600"
-    assert_includes mv_hw_txt, "ZS7M"
+    assert_includes mv_hw_txt, "298.7601"
+    assert_includes mv_hw_txt, "ZS7M600MU"
     assert_includes mv_hw_txt, "449mm" # LW(764) - 315 = 449mm
-    assert_includes mv_hw_txt, "T60L7"
+    assert_includes mv_hw_txt, "T60L7540"
     assert_includes mv_hw_txt, "T60.1125W"
+    assert_includes mv_hw_txt, "497mm" # LW(764) - 267 = 497mm
 
-    # 3. BLUM LEGRABOX 750 (n30=3, 12.8mm steel side, System C: side=177, back=148, bottom=LW-35=729, back=LW-38=726)
+    # 3. BLUM LEGRABOX 750 (n30=3, auto NL=500, 12.8mm steel side @ 6.2mm outer gap, System C: side=177, back=148, 16mm rebated bottom LW-35=729 with 38x8 rebate!)
     inst_lg, _ = build_cab(
       "a01_ten_module" => "NK_Blum_LEGRABOX_C", "lenx" => 800.0, "leny" => 600.0, "lenz" => 840.0,
-      "m02_day_van" => 18.0, "n06_kieu_mo" => 3, "n30_nk_ray_loai" => 3, "n33_nk_dai_ray" => 450.0,
+      "m02_day_van" => 18.0, "n06_kieu_mo" => 3, "n30_nk_ray_loai" => 3, "n33_nk_dai_ray" => 0.0,
       "n41_nk_legrabox_h" => 4, "n08_bl_hien" => 1
     )
     nk1_lg = find_part(inst_lg, "Hop_NK1")
@@ -1756,14 +1772,18 @@ class TestNBTuBepPro < Minitest::Test
     lg_bot_g  = nk1_lg.entities.grep(Sketchup::Group).find { |g| g.name == "Day_NK_RayHop" }
     lg_bk_g   = nk1_lg.entities.grep(Sketchup::Group).find { |g| g.name == "Thanh_Sau_RayHop" }
     assert_in_delta 12.8,  (lg_side_l.bounds.max.x - lg_side_l.bounds.min.x).to_mm, 0.3, "LEGRABOX metal side must be 12.8mm thick"
+    assert_in_delta 24.2,  lg_side_l.bounds.min.x.to_mm,                            0.3, "LEGRABOX left steel side must sit at X = day_van(18) + 6.2 = 24.2mm"
     assert_in_delta 729.0, (lg_bot_g.bounds.max.x  - lg_bot_g.bounds.min.x).to_mm,  0.5, "LEGRABOX bottom width must be LW - 35 = 729mm"
+    assert_in_delta 16.0,  (lg_bot_g.bounds.max.z  - lg_bot_g.bounds.min.z).to_mm,  0.2, "LEGRABOX bottom thickness must be 16mm"
+    assert_equal "38x8mm x 2 ben", lg_bot_g.get_attribute("nb_tu_bep_v46", "khau_day_legrabox"), "LEGRABOX bottom must carry 38x8mm rebate attribute"
     assert_in_delta 726.0, (lg_bk_g.bounds.max.x   - lg_bk_g.bounds.min.x).to_mm,   0.5, "LEGRABOX back width must be LW - 38 = 726mm"
     sp_lg = NB_TuBep_Pro.extract_cabinet_spec(inst_lg, 3)
     lg_hw_txt = sp_lg[:bom][:hardware].map { |h| "#{h[:item]} #{h[:note]}" }.join(" | ")
-    assert_includes lg_hw_txt, "750.4501S"
-    assert_includes lg_hw_txt, "770C4500S"
-    assert_includes lg_hw_txt, "ZSF.35A2"
+    assert_includes lg_hw_txt, "750.5001S"
+    assert_includes lg_hw_txt, "770C5002S"
+    assert_includes lg_hw_txt, "ZF7C70E2"
     assert_includes lg_hw_txt, "ZB7C000S"
+    assert_includes lg_hw_txt, "Z=38"
 
     # 4. HAFELE MATRIX RUNNER UM (n30=6) & MATRIX BOX SLIM A30 (n30=7)
     inst_hum, _ = build_cab("a01_ten_module" => "NK_Hafele_UM", "lenx" => 800.0, "leny" => 600.0, "m02_day_van" => 18.0, "n06_kieu_mo" => 3, "n30_nk_ray_loai" => 6, "n33_nk_dai_ray" => 450.0)
@@ -1784,9 +1804,12 @@ class TestNBTuBepPro < Minitest::Test
       assert_includes html_b, "NGĂN KÉO &amp; PHỤ KIỆN ĐÁY HỘP BLUM", "Drawing type #{dtype} must auto-include Blum detail sheet"
       assert_includes html_b, "T51.1700.04"
       assert_includes html_b, "T51.7601"
-      assert_includes html_b, "ZS7M"
-      assert_includes html_b, "ZSF.35A2"
-      assert_includes html_b, "33×15"
+      assert_includes html_b, "298.7601"
+      assert_includes html_b, "ZS7M600MU"
+      assert_includes html_b, "ZF7C70E2"
+      assert_includes html_b, "33×13"
+      assert_includes html_b, "109×13"
+      assert_includes html_b, "38×8"
       assert_includes html_b, "Ø6×10"
       svgs_b = html_b.scan(%r{<svg\b.*?</svg>}m)
       expected_cnt = case dtype
@@ -1806,10 +1829,124 @@ class TestNBTuBepPro < Minitest::Test
     # Gable CNC sheet for Blum MOVENTO must include Blum runner code & System 32 coords
     gable_mv_svg = NB_TuBep_Pro.render_gable_cnc_sheet(sp_mv, NB_TuBep_Pro::DRAWING_DEFAULTS, 1, 1)
     assert_includes gable_mv_svg, "Blum 760H5000S"
+    assert_includes gable_mv_svg, "Z=38"
     assert_equal "svg", REXML::Document.new(gable_mv_svg).root.name
 
     # Non-Blum cabinets (Hafele UM & Matrix Slim) must NOT inject the Blum-specific detail sheet
     html_hf = NB_TuBep_Pro.generate_drawing_html([sp_hum, sp_hslim], { "drawing_type" => "both" })
     refute_includes html_hf, "NGĂN KÉO &amp; PHỤ KIỆN ĐÁY HỘP BLUM", "Non-Blum drawers must not emit Blum-only sheet"
+  end
+
+  # ---------------- V51.1 VERIFIED GEOMETRY: 20MM LEG SIDE INSET + BLUM 500/300MM + LEGRABOX 38x8 REBATE + MOVENTO/TANDEM 16MM BOX & OVERHANGING BACK ----------------
+  def test_v51_1_leg_side_inset_blum_500_300_legrabox_rebate_and_16mm_box
+    # 1. Plastic legs auto-inset 20mm on standard, narrow (clamped safely), tall appliance, and blind corner cabinets
+    inst_narrow, _ = build_cab("lenx" => 210.0, "leny" => 600.0, "lenz" => 840.0, "m01_cao_chan" => 100.0)
+    nl_l = find_part(inst_narrow, "Chan_Truoc_Trai")
+    nl_r = find_part(inst_narrow, "Chan_Truoc_Phai")
+    refute_nil nl_l
+    refute_nil nl_r
+    assert nl_l.bounds.max.x.to_mm <= nl_r.bounds.min.x.to_mm + 0.5, "Ultra-narrow cabinet legs must safely clamp side inset without colliding"
+
+    inst_tall, _ = build_cab("a02_he_tu" => 3, "u01_loai_mod" => 4, "lenx" => 600.0, "leny" => 600.0, "lenz" => 2100.0, "m01_cao_chan" => 100.0)
+    tl_l = find_part(inst_tall, "Chan_TT")
+    tl_r = find_part(inst_tall, "Chan_TP")
+    refute_nil tl_l
+    refute_nil tl_r
+    assert_in_delta 20.0,  tl_l.bounds.min.x.to_mm, 0.5, "Tall appliance cabinet left leg must be inset 20mm"
+    assert_in_delta 580.0, tl_r.bounds.max.x.to_mm, 0.5, "Tall appliance cabinet right leg must be inset 20mm"
+
+    # 2. Blum standard lengths 500mm (deep 600mm cabinet) vs 300mm (shallow 420mm cabinet) with exact NL-specific System 32 hole coordinates!
+    [
+      [2, "560H5000B", "560H3000B", 37.0, [37.0, 69.0, 165.0, 261.0, 293.0, 357.0, 453.0], [37.0, 69.0, 165.0, 261.0]],
+      [4, "760H5000S", "760H3000S", 38.0, [37.0, 69.0, 165.0, 261.0, 293.0, 357.0, 453.0], [37.0, 69.0, 165.0, 261.0]],
+      [3, "750.5001S", "750.3001S", 38.0, [37.0, 69.0, 261.0, 293.0, 357.0, 453.0],        [37.0, 69.0, 197.0, 261.0]],
+      [5, "578.5001M", "578.3001M", 33.0, [37.0, 69.0, 165.0, 261.0, 357.0, 453.0],        [37.0, 69.0, 165.0, 261.0]]
+    ].each do |stype, code500, code300, z_exp, ys500, ys300|
+      d500 = NB_TuBep_Pro.resolve_drawer_slide_spec({ "n30_nk_ray_loai" => stype, "n33_nk_dai_ray" => 0.0, "lenx" => 800.0 }, 580.0, 18.0)
+      assert_in_delta 500.0, d500[:slide_len], 0.1, "Blum type #{stype} on 580mm carcass must auto-select 500mm"
+      assert_equal code500, d500[:runner_code]
+      assert_in_delta z_exp, d500[:rail_z_screw], 0.1
+      assert_equal ys500, d500[:holes].select { |h| h["panel"] == "both_sides" }.map { |h| h["y"] }
+
+      d300 = NB_TuBep_Pro.resolve_drawer_slide_spec({ "n30_nk_ray_loai" => stype, "n33_nk_dai_ray" => 0.0, "lenx" => 800.0 }, 400.0, 18.0)
+      assert_in_delta 300.0, d300[:slide_len], 0.1, "Blum type #{stype} on 400mm shallow carcass must auto-select 300mm"
+      assert_equal code300, d300[:runner_code]
+      assert_equal ys300, d300[:holes].select { |h| h["panel"] == "both_sides" }.map { |h| h["y"] }
+    end
+
+    # TANDEMBOX Antaro bottom depth = NL - 24mm (500 -> 476mm, 300 -> 276mm)
+    d_tb500 = NB_TuBep_Pro.resolve_drawer_slide_spec({ "n30_nk_ray_loai" => 5, "n33_nk_dai_ray" => 500.0 }, 580.0, 18.0)
+    assert_in_delta 476.0, d_tb500[:d_box], 0.1, "TANDEMBOX NL=500 bottom length must be NL - 24 = 476mm"
+    d_tb300 = NB_TuBep_Pro.resolve_drawer_slide_spec({ "n30_nk_ray_loai" => 5, "n33_nk_dai_ray" => 300.0 }, 400.0, 18.0)
+    assert_in_delta 276.0, d_tb300[:d_box], 0.1, "TANDEMBOX NL=300 bottom length must be NL - 24 = 276mm"
+
+    # 3. BLUM MOVENTO 500mm 3D geometry check:
+    #    - ALL 5 wooden panels (sides, front, back, AND bottom) = 16.0mm thick!
+    #    - Bottom recessed 13.0mm up from box bottom edge
+    #    - Back panel overhangs 13.0mm down flush with bottom of sides ("phu xuong")
+    #    - Rear hook bore Lo_Moc_Hau_O6 sits at Z = z_bot + 11.0 (= z_box + 24.0mm), strictly INSIDE solid 16mm wood of Thanh_Sau_Tren!
+    #    - Tier 1 runner sits cleanly ABOVE inner cabinet floor (cao_chan + day_van = 118mm) and CNC holes sit at 118 + 38 = 156mm!
+    inst_mv, _ = build_cab(
+      "a01_ten_module" => "V51_1_Movento_16mm", "lenx" => 800.0, "leny" => 600.0, "lenz" => 840.0,
+      "m01_cao_chan" => 100.0, "m02_day_van" => 18.0, "n06_kieu_mo" => 3, "n30_nk_ray_loai" => 4, "n33_nk_dai_ray" => 0.0, "n08_bl_hien" => 1
+    )
+    nk1_mv = find_part(inst_mv, "Hop_NK1")
+    side_l = nk1_mv.entities.grep(Sketchup::Group).find { |g| g.name == "Thanh_Trai" }
+    front  = nk1_mv.entities.grep(Sketchup::Group).find { |g| g.name == "Thanh_Truoc" }
+    back_t = nk1_mv.entities.grep(Sketchup::Group).find { |g| g.name == "Thanh_Sau_Tren" }
+    back_b = nk1_mv.entities.grep(Sketchup::Group).find { |g| g.name == "Thanh_Sau_Giua_Khau" }
+    bot_mv = nk1_mv.entities.grep(Sketchup::Group).find { |g| g.name == "Day_NK_RayAm_Thut13" }
+    pin_o6 = nk1_mv.entities.grep(Sketchup::Group).find { |g| g.name == "Lo_Moc_Hau_O6" }
+    run_l  = nk1_mv.entities.grep(Sketchup::Group).find { |g| g.name == "Ray_Movento_Trai" }
+
+    assert_in_delta 16.0, (side_l.bounds.max.x - side_l.bounds.min.x).to_mm, 0.2, "MOVENTO side must be 16mm"
+    assert_in_delta 16.0, (front.bounds.max.y  - front.bounds.min.y).to_mm,  0.2, "MOVENTO front must be 16mm"
+    assert_in_delta 16.0, (back_t.bounds.max.y - back_t.bounds.min.y).to_mm, 0.2, "MOVENTO back must be 16mm"
+    assert_in_delta 16.0, (bot_mv.bounds.max.z - bot_mv.bounds.min.z).to_mm, 0.2, "MOVENTO bottom must be 16mm (NOT 9mm!)"
+    assert_in_delta 13.0, (bot_mv.bounds.min.z - side_l.bounds.min.z).to_mm, 0.2, "MOVENTO bottom must be recessed 13mm upward"
+    assert_in_delta side_l.bounds.min.z.to_mm, back_b.bounds.min.z.to_mm,    0.2, "MOVENTO back must overhang 13mm flush with bottom of sides"
+    # Notch width without TIP-ON = 50mm per side -> Thanh_Sau_Giua_Khau width = SKW(722) - 2*50 = 622mm
+    assert_in_delta 622.0, (back_b.bounds.max.x - back_b.bounds.min.x).to_mm, 0.5, "MOVENTO back notch without TIP-ON must be 50mm/side (middle width 622mm)"
+    # Lo_Moc_Hau_O6 center Z must be z_bot + 11mm (= z_box + 24mm), strictly inside Thanh_Sau_Tren!
+    pin_cz = ((pin_o6.bounds.min.z + pin_o6.bounds.max.z) * 0.5).to_mm
+    assert_in_delta bot_mv.bounds.min.z.to_mm + 11.0, pin_cz, 0.4, "Lo_Moc_Hau_O6 must sit 11mm ABOVE the 13mm notch (inside solid 16mm back!)"
+    assert pin_o6.bounds.min.z.to_mm >= back_t.bounds.min.z.to_mm - 0.1, "Lo_Moc_Hau_O6 must NOT float in air inside rear notch"
+    # Tier 1 runner must NOT clip into Day_Tu (inner floor Z = 100 + 18 = 118mm)!
+    assert run_l.bounds.min.z.to_mm >= 117.5, "Tier 1 MOVENTO runner must sit cleanly above cabinet inner floor (118mm)"
+    # Tier 1 CNC holes on gable must sit at Z = 118 + 38 = 156mm!
+    cnc_t1 = find_part(inst_mv, "Lo_CNC_Hop_NK1")
+    refute_nil cnc_t1
+    cnc_cz = ((cnc_t1.bounds.min.z + cnc_t1.bounds.max.z) * 0.5).to_mm
+    assert_in_delta 156.0, cnc_cz, 0.5, "Tier 1 MOVENTO System 32 holes must sit at inner_floor(118) + 38 = 156mm"
+
+    # 4. BLUM LEGRABOX 300mm shallow cabinet: inverted-T 16mm bottom with 38x8mm rebate along BOTH edges + Z=38mm CNC holes!
+    inst_lg300, _ = build_cab(
+      "a01_ten_module" => "V51_1_Legrabox_300", "lenx" => 700.0, "leny" => 420.0, "lenz" => 840.0,
+      "m01_cao_chan" => 100.0, "m02_day_van" => 18.0, "n06_kieu_mo" => 3, "n30_nk_ray_loai" => 3, "n33_nk_dai_ray" => 0.0, "n41_nk_legrabox_h" => 3, "n08_bl_hien" => 1
+    )
+    nk1_lg3 = find_part(inst_lg300, "Hop_NK1")
+    lg3_bot = nk1_lg3.entities.grep(Sketchup::Group).find { |g| g.name == "Day_NK_RayHop" }
+    refute_nil lg3_bot
+    assert_in_delta 290.0, (lg3_bot.bounds.max.y - lg3_bot.bounds.min.y).to_mm, 0.5, "LEGRABOX 300mm bottom depth must be NL - 10 = 290mm"
+    assert_in_delta 629.0, (lg3_bot.bounds.max.x - lg3_bot.bounds.min.x).to_mm, 0.5, "LEGRABOX 700mm (LW=664) bottom width must be LW - 35 = 629mm"
+    assert_in_delta 16.0,  (lg3_bot.bounds.max.z - lg3_bot.bounds.min.z).to_mm, 0.2, "LEGRABOX bottom total thickness must be 16mm"
+    # Verify actual 8-vertex inverted-T profile geometry (outer rebate wings sit 8mm HIGHER than center bottom!)
+    z_min_b = lg3_bot.bounds.min.z.to_mm
+    x_min_b = lg3_bot.bounds.min.x.to_mm
+    x_max_b = lg3_bot.bounds.max.x.to_mm
+    outer_pts = lg3_bot.entities.grep(Sketchup::Face).flat_map { |f| f.vertices.map(&:position) }.select { |p| p.x.to_mm < x_min_b + 37.5 || p.x.to_mm > x_max_b - 37.5 }
+    refute_empty outer_pts, "Rebated LEGRABOX bottom must have vertices along outer 38mm wings"
+    assert_in_delta z_min_b + 8.0, outer_pts.map { |p| p.z.to_mm }.min, 0.3, "LEGRABOX outer 38mm rebate wings must be raised exactly 8mm above center underside!"
+    # Tier 1 LEGRABOX System 32 holes must sit at Z = 118 + 38 = 156mm!
+    cnc_lg1 = find_part(inst_lg300, "Lo_CNC_Hop_NK1")
+    refute_nil cnc_lg1
+    assert_in_delta 156.0, ((cnc_lg1.bounds.min.z + cnc_lg1.bounds.max.z) * 0.5).to_mm, 0.5, "LEGRABOX System 32 holes must sit at inner_floor(118) + 38 = 156mm"
+    sp_lg3 = NB_TuBep_Pro.extract_cabinet_spec(inst_lg300, 1)
+    lg3_txt = sp_lg3[:bom][:hardware].map { |h| "#{h[:item]} #{h[:note]}" }.join(" | ")
+    assert_includes lg3_txt, "750.3001S"
+    assert_includes lg3_txt, "770K3002S"
+    assert_includes lg3_txt, "Z=38"
+    lg3_bot_bom = sp_lg3[:bom][:panels].find { |p| p[:part].include?("LEGRABOX") && p[:part].include?("Đáy") }
+    assert_includes lg3_bot_bom[:note], "Khấu đáy 38×8mm"
   end
 end

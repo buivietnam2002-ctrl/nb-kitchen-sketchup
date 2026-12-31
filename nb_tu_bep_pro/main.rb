@@ -21,7 +21,7 @@ require 'json'
 module NB_TuBep_Pro
   extend self
 
-  VERSION             = "51.0".freeze
+  VERSION             = "51.1".freeze
   DEFAULT_GITHUB_REPO = "buivietnam2002-ctrl/nb-kitchen-sketchup".freeze
   PREF_SEC            = "NB_TuBep_Pro_Updater".freeze
   DICT       = "nb_tu_bep_v46".freeze
@@ -72,6 +72,7 @@ module NB_TuBep_Pro
     "m11_lo_lien_ket"  => 1,
     "m12_chan_lui_truoc"  => 0.0,
     "m13_chan_cach_tuong" => 32.0,
+    "m14_chan_lui_ben"    => 20.0,
     "n01_loai_canh"    => 4,
     "n02_tay_nam"      => 3,
     "n03_chieu_tay"    => 0,
@@ -1049,6 +1050,15 @@ module NB_TuBep_Pro
     ly_b   = saupb - 52.0 - cach_t
     ly_b   = [[ly_b, ly_f + 54.0].max, saupb - 52.0].min
     [ly_f, ly_b]
+  end
+
+  # V51.1: Tinh toa do X chan nhua — tu dong thu vao cach mep 2 ben day tu moi ben 20mm (2cm),
+  # khong nam sat ra mep ngoai phia 2 hoi! Co gioi han an toan cho tu sieu hep (< 220mm).
+  def compute_leg_x_positions(cfg, rong, leg_w = 86.0)
+    raw_in = cfg.key?("m14_chan_lui_ben") ? [cfg["m14_chan_lui_ben"].to_f, 0.0].max : 20.0
+    max_in = [(rong.to_f - 2.0 * leg_w - 4.0) * 0.5, 0.0].max
+    eff_in = [raw_in, max_in].min
+    [eff_in, rong.to_f - leg_w - eff_in]
   end
 
   # Dung Chan nhua 3D that (86 x 52mm): giu nguyen de duoi 19mm & dau bat vit/tai do hoi 20mm,
@@ -4282,9 +4292,10 @@ module NB_TuBep_Pro
         pc_nk19   = is_kinh && (loai_pc == 1 || loai_pc == 4)
         day_pc_e  = pc_nk19 ? 19.0 : day_pc
         ly_f, ly_b = compute_leg_y_positions(cfg, y0_thung, saupb, lui_pc, day_pc_e)
+        lx_l, lx_r = compute_leg_x_positions(cfg, rong)
         leg_list = [
-          ["Chan_TT", 0.0, ly_f, 0.0], ["Chan_TP", rong - 86.0, ly_f, 180.0],
-          ["Chan_ST", 0.0, ly_b, 0.0], ["Chan_SP", rong - 86.0, ly_b, 180.0]
+          ["Chan_TT", lx_l, ly_f, 0.0], ["Chan_TP", lx_r, ly_f, 180.0],
+          ["Chan_ST", lx_l, ly_b, 0.0], ["Chan_SP", lx_r, ly_b, 180.0]
         ]
         if rong >= 1000.0
           xm = rong / 2.0 - 52.0
@@ -4596,16 +4607,17 @@ module NB_TuBep_Pro
         ly_f1    = (lui_in_g > 0.1) ? [lui_in_g, saupb - 110.0].min : 32.0
         ly_r_off = (lui_in_g > 0.1) ? lui_in_g : 40.0
         ly_r_leg = (huong == 1) ? [saupb - sy + ly_r_off, ly_b_g].min : (saupb - sy + ly_r_off)
+        lx_l, lx_r = compute_leg_x_positions(cfg, rong)
         leg_list = if huong == 1
                      [
-                       ["Chan_1", 0.0, ly_b_g, 0.0], ["Chan_2", rong - 86.0, ly_b_g, 180.0],
-                       ["Chan_3", 0.0, ly_f1, 0.0],  ["Chan_4", rong - 86.0, [ly_r_leg, y2_in + 30.0].max, 180.0],
+                       ["Chan_1", lx_l, ly_b_g, 0.0], ["Chan_2", lx_r, ly_b_g, 180.0],
+                       ["Chan_3", lx_l, ly_f1, 0.0],  ["Chan_4", lx_r, [ly_r_leg, y2_in + 30.0].max, 180.0],
                        ["Chan_5", sx * 0.45 - 20.0, saupb * 0.45 - 26.0, 0.0]
                      ]
                    else
                      [
-                       ["Chan_1", 0.0, ly_b_g, 0.0], ["Chan_2", rong - 86.0, ly_b_g, 180.0],
-                       ["Chan_3", rong - 86.0, ly_f1, 180.0], ["Chan_4", 0.0, [ly_r_leg, y1_in + 30.0].max, 0.0],
+                       ["Chan_1", lx_l, ly_b_g, 0.0], ["Chan_2", lx_r, ly_b_g, 180.0],
+                       ["Chan_3", lx_r, ly_f1, 180.0], ["Chan_4", lx_l, [ly_r_leg, y1_in + 30.0].max, 0.0],
                        ["Chan_5", rong - sx * 0.45 - 66.0, saupb * 0.45 - 26.0, 180.0]
                      ]
                    end
@@ -4710,10 +4722,11 @@ module NB_TuBep_Pro
         lui_in_l = cfg["m12_chan_lui_truoc"].to_f
         ly_f_l   = (lui_in_l > 0.1) ? [lui_in_l, saupb - 110.0].min : 32.0
         ly_arm_l = (lui_in_l > 0.1) ? [y_arm + lui_in_l, ly_b_l - 54.0].min : (y_arm + 40.0)
+        lx_l, lx_r = compute_leg_x_positions(cfg, rong)
         leg_list = [
-          ["Chan_1", 0.0, ly_b_l, 0.0],     ["Chan_2", rong - 86.0, ly_b_l, 180.0],
-          ["Chan_3", 0.0, ly_f_l, 0.0],     ["Chan_4", sx_t - 105.0, ly_f_l, 180.0],
-          ["Chan_5", rong - 86.0, ly_arm_l, 180.0]
+          ["Chan_1", lx_l, ly_b_l, 0.0],     ["Chan_2", lx_r, ly_b_l, 180.0],
+          ["Chan_3", lx_l, ly_f_l, 0.0],     ["Chan_4", sx_t - 105.0, ly_f_l, 180.0],
+          ["Chan_5", lx_r, ly_arm_l, 180.0]
         ]
         leg_list.each { |ln, lx, ly, lr| add_plastic_leg(ents, ln, tags["03_Chan_Nhua"], mats[:chan_nhua], lx, ly, cao_chan, lr) }
         carve_leg_holes_on_bottom(g_dy, cao_chan, leg_list, mats[:cup_cnc])
@@ -4813,10 +4826,11 @@ module NB_TuBep_Pro
         lui_in_l = cfg["m12_chan_lui_truoc"].to_f
         ly_f_l   = (lui_in_l > 0.1) ? [lui_in_l, saupb - 110.0].min : 32.0
         ly_arm_l = (lui_in_l > 0.1) ? [y_arm + lui_in_l, ly_b_l - 54.0].min : (y_arm + 40.0)
+        lx_l, lx_r = compute_leg_x_positions(cfg, rong)
         leg_list = [
-          ["Chan_1", 0.0, ly_b_l, 0.0],       ["Chan_2", rong - 86.0, ly_b_l, 180.0],
-          ["Chan_3", rong - 86.0, ly_f_l, 180.0], ["Chan_4", x_arm + 20.0, ly_f_l, 0.0],
-          ["Chan_5", 0.0, ly_arm_l, 0.0]
+          ["Chan_1", lx_l, ly_b_l, 0.0],       ["Chan_2", lx_r, ly_b_l, 180.0],
+          ["Chan_3", lx_r, ly_f_l, 180.0], ["Chan_4", x_arm + 20.0, ly_f_l, 0.0],
+          ["Chan_5", lx_l, ly_arm_l, 0.0]
         ]
         leg_list.each { |ln, lx, ly, lr| add_plastic_leg(ents, ln, tags["03_Chan_Nhua"], mats[:chan_nhua], lx, ly, cao_chan, lr) }
         carve_leg_holes_on_bottom(g_dy, cao_chan, leg_list, mats[:cup_cnc])
@@ -5394,7 +5408,8 @@ module NB_TuBep_Pro
             end
           end
           ly_f, ly_b = compute_leg_y_positions(cfg, y0_thung, saupb, lui_pc, day_pc_e)
-          legs_m45 = [["Chan_TT", 0.0, ly_f, 0.0], ["Chan_TP", rong - 86.0, ly_f, 180.0], ["Chan_ST", 0.0, ly_b, 0.0], ["Chan_SP", rong - 86.0, ly_b, 180.0]]
+          lx_l, lx_r = compute_leg_x_positions(cfg, rong)
+          legs_m45 = [["Chan_TT", lx_l, ly_f, 0.0], ["Chan_TP", lx_r, ly_f, 180.0], ["Chan_ST", lx_l, ly_b, 0.0], ["Chan_SP", lx_r, ly_b, 180.0]]
           legs_m45 = filter_legs_for_notches(legs_m45, cao_chan, ly_f + 56.0, ctx[:notch_regs]) if ctx[:notch_regs] && !ctx[:notch_regs].empty?
           legs_m45.each { |ln, lx, ly, lr| add_plastic_leg(ents, ln, tags["03_Chan_Nhua"], mats[:chan_nhua], lx, ly, cao_chan, lr) }
           g_day_m45 = ents.grep(Sketchup::Group).find { |gg| gg.name == "Day_Tu" }
@@ -5660,11 +5675,12 @@ module NB_TuBep_Pro
 
     if cao_chan > 0.5
       ly_f, ly_b = compute_leg_y_positions(cfg, y0_thung, saupb, lui_pc, day_pc_eff)
+      lx_l, lx_r = compute_leg_x_positions(cfg, rong)
       legs = [
-        ["Chan_Truoc_Trai", 0.0,         ly_f, 0.0],
-        ["Chan_Truoc_Phai", rong - 86.0, ly_f, 180.0],
-        ["Chan_Sau_Trai",   0.0,         ly_b, 0.0],
-        ["Chan_Sau_Phai",   rong - 86.0, ly_b, 180.0]
+        ["Chan_Truoc_Trai", lx_l, ly_f, 0.0],
+        ["Chan_Truoc_Phai", lx_r, ly_f, 180.0],
+        ["Chan_Sau_Trai",   lx_l, ly_b, 0.0],
+        ["Chan_Sau_Phai",   lx_r, ly_b, 180.0]
       ]
       if rong >= 1000.0
         legs << ["Chan_Giua_Truoc", rong / 2.0 - 52.0, ly_f, 0.0]
@@ -5863,7 +5879,8 @@ module NB_TuBep_Pro
                  [ht - 35.0, 45.0].max
                end
           if d_spec_v50 && respond_to?(:add_drawer_box_v50_3d)
-            add_drawer_box_v50_3d(ents, "Hop_NK#{idx}", tags["05_Ngan_Keo"], tags["06_Ban_Le_CNC"], mats, day_van, y0_thung + 10.0, zt, rong - 2.0 * day_van, bh, d_spec_v50, pull_mm, hien_bl, y0_thung)
+            z_ref_nk = (idx == 1) ? (cao_chan + day_van) : (zt + 8.0)
+            add_drawer_box_v50_3d(ents, "Hop_NK#{idx}", tags["05_Ngan_Keo"], tags["06_Ban_Le_CNC"], mats, day_van, y0_thung + 10.0, z_ref_nk, rong - 2.0 * day_van, bh, d_spec_v50, pull_mm, hien_bl, y0_thung)
           else
             d_nk = [sauthung - 60.0 - day_van, 120.0].max
             add_drawer_box_3d(ents, "Hop_NK#{idx}", tags["05_Ngan_Keo"], mats[:keo], mats[:pk_inox], day_van + 13.0, y0_thung + 10.0 - pull_mm, zt + 15.0, rong - 2.0 * day_van - 26.0, d_nk, bh, day_van)

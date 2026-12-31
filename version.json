@@ -1,6 +1,6 @@
 {
-  "version": "51.0",
-  "notes": "NB Tu Bep Pro V51.0: (1) Phan tich & tich hop chuan 7 he ray ngan keo Blum (TANDEM 560H/560F, MOVENTO 760H/766H, LEGRABOX 750/753, TANDEMBOX Antaro) & Hafele (Matrix Runner UM A/S, Matrix Box Slim A30, Ray bi 494.02); (2) Ve 3D chi tiet phu kien day hop & ngan keo Blum: khoa cam T51.1700.04 / T51.7601 + 298.7600, ray am + giam chan BLUMOTION/S + chot moc hau O6, thanh on dinh ngang day hop ZS7M (truc LW-315), bo nhan mo TIP-ON BLUMOTION T60L7 + T60.1125W, thanh thep LEGRABOX 12.8mm + bas ZSF.35A2/ZB7; (3) Tu dong tich hop to ban ve ky thuat Blum 4 o (Mat cat A-A, Mat day nhin tu duoi len, Gia cong hau 33x15 + O6 / ZSF + Lo System 32, Bang cat van & ma phu kien Blum) va boc tach BOM chinh xac khi dung phu kien Blum.",
+  "version": "51.1",
+  "notes": "NB Tu Bep Pro V51.1: (1) Chan nhua he tu tu dong thu vao 2 ben cach mep hoi 20mm (2cm, tuy chinh m14_chan_lui_ben) kem dinh vi lo day tu va BOM; (2) Chuan hoa chieu dai ray Blum ve 2 loai tieu chuan 500mm va 300mm (tu dong chon 500/300 theo sau thung + toa do lo System 32 chuan theo tung NL); (3) Chuan hoa Blum LEGRABOX 750/753: day go 16mm co khau day 38x8mm doc 2 mep (3D khoi chu T nguoc + 2D + BOM), thanh thep 12.8mm ho ngoai 6.2mm, cao do ray Z=38mm, ma chinh hang 770[N/M/K/C/F][500/300]2S & ZF7; (4) Chuan hoa Blum MOVENTO 760H/766H & TANDEM 560H: toan bo hop go (thanh, day, hau) chuan van 16mm, day thut 13mm, hau 16mm phu xuong 13mm + khau goc (33x13 TANDEM / 50x13 MOVENTO / 109x13 TIP-ON) + lo moc hau O6x10 nam tren mep khau 11mm (Z=24mm tu day), ma chinh hang 298.7601, ZS7M400MU/600MU (LW-315), ZST.410TV/600TV (LW-254), T60L7140/7540/7570 + T60.1125W (LW-267).",
   "files": [
     {
       "remote": "nb_tu_bep_pro/main.rb",

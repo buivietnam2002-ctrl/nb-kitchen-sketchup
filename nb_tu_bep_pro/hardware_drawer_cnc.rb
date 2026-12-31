@@ -1,7 +1,8 @@
 # encoding: UTF-8
 # ==============================================================================
-# NB TU BEP PRO V51.0 — HE THONG RAY NGAN KEO BLUM (TANDEM / MOVENTO / LEGRABOX /
-# TANDEMBOX) & HAFELE (MATRIX UM / SLIM / RAY BI) + PHU KIEN DAY HOP 3D CHI TIET
+# NB TU BEP PRO V51.1 — HE THONG RAY NGAN KEO BLUM TIEU CHUAN 500 / 300mm
+# (TANDEM 560H / MOVENTO 760H-766H / LEGRABOX 750-753 / TANDEMBOX) & HAFELE
+# + KHAU DAY LEGRABOX 38x8mm + HOP GO MOVENTO/TANDEM 16mm HAU PHU XUONG 13mm
 # + DINH VI LO CNC SYSTEM 32 + THU VIEN PHU KIEN TU SETUP
 # ==============================================================================
 require "json"
@@ -13,21 +14,22 @@ module NB_TuBep_Pro
   PREF_HW_SEC = "NB_TuBep_Pro_CustomHW_V50".freeze
 
   BLUM_SLIDE_TYPES = [2, 3, 4, 5].freeze
+  BLUM_STD_LENGTHS = [300.0, 500.0].freeze
 
   DRAWER_SLIDE_LABELS = {
     1 => "Ray bi 3 tầng Häfele 494.02 (Hông 12.7mm/bên)",
-    2 => "Blum TANDEM 560H — Ray âm giảm chấn (30kg • Khóa T51.1700.04 • Thụt đáy 13mm)",
-    3 => "Blum LEGRABOX 750/753 — Thành thép siêu mảnh 12.8mm (40/70kg • Đáy LW−35)",
-    4 => "Blum MOVENTO 760H/766H — Ray âm đồng bộ 4D (40/70kg • Khóa T51.7601 • Ổn định ngang)",
-    5 => "Blum TANDEMBOX Antaro — Ray hộp thành kim loại (Đáy LW−75 • Lan can tròn)",
+    2 => "Blum TANDEM 560H (500/300mm • 30kg • Ván 16mm • Hậu phủ 13mm + Khấu 33×13)",
+    3 => "Blum LEGRABOX 750/753 (500/300mm • Thành 12.8mm • Đáy 16mm khấu 38×8 • Z=38)",
+    4 => "Blum MOVENTO 760H/766H (500/300mm • 40/70kg • Ván 16mm • Hậu phủ 13mm + 4D)",
+    5 => "Blum TANDEMBOX Antaro (500/300mm • Đáy 16mm LW−75×NL−24 • Hậu LW−87)",
     6 => "Häfele Matrix Runner UM A/S — Ray âm giảm chấn (30–60kg • 433.09.50x)",
     7 => "Häfele Matrix Box Slim A30 — Thành thép mảnh 13mm (552.21.xxx • Đáy LW−31)"
   }.freeze
 
   DRAWER_BOT_LABELS = {
     1 => "Đáy âm rãnh 9mm (cách đáy 10mm)",
-    2 => "Đáy thụt 13mm chuẩn Ray âm + Khấu hậu 33×15 + Lỗ móc Ø6",
-    3 => "Đáy lọt lòng ván 16/18mm (bắt vít ngang / Ray hộp)",
+    2 => "Đáy 16mm thụt lên 13mm + Hậu phủ xuống 13mm (Khấu góc + Ø6×10 cách khấu 11mm)",
+    3 => "Đáy ván 16mm lọt lòng (LEGRABOX khấu đáy 38×8mm / TANDEMBOX)",
     4 => "Đáy trùm phủ dưới 9mm"
   }.freeze
 
@@ -57,7 +59,7 @@ module NB_TuBep_Pro
     99 => "Phụ kiện tùy chỉnh (Tự tạo)"
   }.freeze
 
-  # Mau dinh vi lo khoan CNC tieu chuan System 32 cho cac he Ray Blum / Hafele & Phu kien
+  # Mau dinh vi lo khoan CNC tieu chuan System 32 cho cac he Ray Blum (500/300mm) / Hafele & Phu kien
   CNC_HOLE_PRESETS = {
     "ray_bi_450" => {
       "name" => "Ray Bi 3 tầng Häfele 494.02 (450mm)",
@@ -78,17 +80,17 @@ module NB_TuBep_Pro
       ]
     },
     "ray_am_blum_450" => {
-      "name" => "Blum TANDEM 560H (450mm • 30kg • Khóa T51.1700.04)",
+      "name" => "Blum TANDEM 560H (Tiêu chuẩn 500/300mm • 30kg • Ván 16mm)",
       "kind" => "drawer_slide",
       "brand" => "Blum",
       "slide_type" => 2,
       "side_gap" => 5.0,
       "box_thk" => 16.0,
-      "bot_thk" => 9.0,
+      "bot_thk" => 16.0,
       "bot_mode" => 2,
-      "slide_len" => 450.0,
+      "slide_len" => 500.0,
       "back_notch_w" => 33.0,
-      "back_notch_h" => 15.0,
+      "back_notch_h" => 13.0,
       "back_pin_d" => 6.0,
       "holes" => [
         { "panel" => "both_sides", "y" => 37.0,  "z" => 37.0, "d" => 5.0, "depth" => 12.0, "note" => "Blum 560H #1 (37)" },
@@ -97,21 +99,21 @@ module NB_TuBep_Pro
         { "panel" => "both_sides", "y" => 261.0, "z" => 37.0, "d" => 5.0, "depth" => 12.0, "note" => "Blum 560H #4 (+224)" },
         { "panel" => "both_sides", "y" => 293.0, "z" => 37.0, "d" => 5.0, "depth" => 12.0, "note" => "Blum 560H #5 (+256)" },
         { "panel" => "both_sides", "y" => 357.0, "z" => 37.0, "d" => 5.0, "depth" => 12.0, "note" => "Blum 560H #6 (+320)" },
-        { "panel" => "both_sides", "y" => 421.0, "z" => 37.0, "d" => 5.0, "depth" => 12.0, "note" => "Blum 560H #7 (+384)" }
+        { "panel" => "both_sides", "y" => 453.0, "z" => 37.0, "d" => 5.0, "depth" => 12.0, "note" => "Blum 560H #7 (+416)" }
       ]
     },
     "ray_am_movento_450" => {
-      "name" => "Blum MOVENTO 760H/766H (450mm • 40/70kg • Khóa 4D T51.7601)",
+      "name" => "Blum MOVENTO 760H/766H (Tiêu chuẩn 500/300mm • 40/70kg • Ván 16mm)",
       "kind" => "drawer_slide",
       "brand" => "Blum",
       "slide_type" => 4,
       "side_gap" => 5.0,
       "box_thk" => 16.0,
-      "bot_thk" => 9.0,
+      "bot_thk" => 16.0,
       "bot_mode" => 2,
-      "slide_len" => 450.0,
-      "back_notch_w" => 33.0,
-      "back_notch_h" => 15.0,
+      "slide_len" => 500.0,
+      "back_notch_w" => 50.0,
+      "back_notch_h" => 13.0,
       "back_pin_d" => 6.0,
       "holes" => [
         { "panel" => "both_sides", "y" => 37.0,  "z" => 38.0, "d" => 5.0, "depth" => 12.0, "note" => "MOVENTO 760H #1 (37)" },
@@ -124,7 +126,7 @@ module NB_TuBep_Pro
       ]
     },
     "ray_hop_legrabox_450" => {
-      "name" => "Blum LEGRABOX 750/753 (Thành mảnh 12.8mm • Đáy LW−35 • Hậu LW−38)",
+      "name" => "Blum LEGRABOX 750/753 (Tiêu chuẩn 500/300mm • Đáy 16mm khấu 38×8 • Z=38)",
       "kind" => "drawer_slide",
       "brand" => "Blum",
       "slide_type" => 3,
@@ -132,19 +134,19 @@ module NB_TuBep_Pro
       "box_thk" => 16.0,
       "bot_thk" => 16.0,
       "bot_mode" => 3,
-      "slide_len" => 450.0,
+      "slide_len" => 500.0,
       "holes" => [
-        { "panel" => "both_sides", "y" => 37.0,  "z" => 33.0, "d" => 5.0,  "depth" => 12.0, "note" => "LEGRABOX 750 #1 (37)" },
-        { "panel" => "both_sides", "y" => 69.0,  "z" => 33.0, "d" => 5.0,  "depth" => 12.0, "note" => "LEGRABOX 750 #2 (+32)" },
-        { "panel" => "both_sides", "y" => 261.0, "z" => 33.0, "d" => 5.0,  "depth" => 12.0, "note" => "LEGRABOX 750 #3 (+224)" },
-        { "panel" => "both_sides", "y" => 293.0, "z" => 33.0, "d" => 5.0,  "depth" => 12.0, "note" => "LEGRABOX 753 #4 (+256)" },
-        { "panel" => "both_sides", "y" => 357.0, "z" => 33.0, "d" => 5.0,  "depth" => 12.0, "note" => "LEGRABOX 750 #5 (+320)" },
-        { "panel" => "both_sides", "y" => 453.0, "z" => 33.0, "d" => 5.0,  "depth" => 12.0, "note" => "LEGRABOX 753 #6 (+416)" },
-        { "panel" => "door_back",  "y" => 32.0,  "z" => 45.5, "d" => 10.0, "depth" => 12.0, "note" => "Bas ZSF.35A2 (14+FA)" }
+        { "panel" => "both_sides", "y" => 37.0,  "z" => 38.0, "d" => 5.0,  "depth" => 12.0, "note" => "LEGRABOX 750 #1 (37)" },
+        { "panel" => "both_sides", "y" => 69.0,  "z" => 38.0, "d" => 5.0,  "depth" => 12.0, "note" => "LEGRABOX 750 #2 (+32)" },
+        { "panel" => "both_sides", "y" => 261.0, "z" => 38.0, "d" => 5.0,  "depth" => 12.0, "note" => "LEGRABOX 750 #3 (+224)" },
+        { "panel" => "both_sides", "y" => 293.0, "z" => 38.0, "d" => 5.0,  "depth" => 12.0, "note" => "LEGRABOX 753 #4 (+256)" },
+        { "panel" => "both_sides", "y" => 357.0, "z" => 38.0, "d" => 5.0,  "depth" => 12.0, "note" => "LEGRABOX 750 #5 (+320)" },
+        { "panel" => "both_sides", "y" => 453.0, "z" => 38.0, "d" => 5.0,  "depth" => 12.0, "note" => "LEGRABOX 753 #6 (+416)" },
+        { "panel" => "door_back",  "y" => 32.0,  "z" => 51.0, "d" => 10.0, "depth" => 12.0, "note" => "Bas ZSF/ZF7 (14+FA)" }
       ]
     },
     "ray_hop_tandembox" => {
-      "name" => "Blum TANDEMBOX Antaro (450mm • Đáy LW−75 • Hậu LW−87)",
+      "name" => "Blum TANDEMBOX Antaro (Tiêu chuẩn 500/300mm • Đáy LW−75×NL−24 • Hậu LW−87)",
       "kind" => "drawer_slide",
       "brand" => "Blum",
       "slide_type" => 5,
@@ -152,13 +154,14 @@ module NB_TuBep_Pro
       "box_thk" => 16.0,
       "bot_thk" => 16.0,
       "bot_mode" => 3,
-      "slide_len" => 450.0,
+      "slide_len" => 500.0,
       "holes" => [
         { "panel" => "both_sides", "y" => 37.0,  "z" => 33.0, "d" => 5.0,  "depth" => 12.0, "note" => "TANDEMBOX #1 (37)" },
         { "panel" => "both_sides", "y" => 69.0,  "z" => 33.0, "d" => 5.0,  "depth" => 12.0, "note" => "TANDEMBOX #2 (+32)" },
         { "panel" => "both_sides", "y" => 165.0, "z" => 33.0, "d" => 5.0,  "depth" => 12.0, "note" => "TANDEMBOX #3 (+128)" },
         { "panel" => "both_sides", "y" => 261.0, "z" => 33.0, "d" => 5.0,  "depth" => 12.0, "note" => "TANDEMBOX #4 (+224)" },
         { "panel" => "both_sides", "y" => 357.0, "z" => 33.0, "d" => 5.0,  "depth" => 12.0, "note" => "TANDEMBOX #5 (+320)" },
+        { "panel" => "both_sides", "y" => 453.0, "z" => 33.0, "d" => 5.0,  "depth" => 12.0, "note" => "TANDEMBOX #6 (+416)" },
         { "panel" => "door_back",  "y" => 32.0,  "z" => 47.5, "d" => 10.0, "depth" => 12.0, "note" => "Bas bắt mặt cánh ZSF" }
       ]
     },
@@ -405,6 +408,64 @@ module NB_TuBep_Pro
   end
 
   # ---------------- 2. TINH TOAN THONG SO KET CAU NGAN KEO & MA PHU KIEN BLUM / HAFELE ----------------
+  # Toa do lo khoan hoi System 32 chinh xac theo Catalog chinh hang Blum cho 2 chieu dai tieu chuan 500mm & 300mm
+  def blum_system32_holes(family, nl_i, is_heavy = false)
+    z_mm, ys, pfx, door_hole =
+      case family
+      when :tandem
+        # Blum TANDEM 560H (Catalog TD-127/3 & Blum Vietnam Manual tr.44: Y2 = 37mm)
+        arr = if nl_i <= 320
+                [37.0, 69.0, 165.0, 261.0]
+              elsif nl_i >= 480
+                [37.0, 69.0, 165.0, 261.0, 293.0, 357.0, 453.0]
+              else
+                [37.0, 69.0, 165.0, 261.0, 293.0, 357.0, 421.0]
+              end
+        [37.0, arr, "Blum 560H", nil]
+      when :movento
+        # Blum MOVENTO 760H/766H (Catalog TD-132/1 tr.13 & Blum Vietnam Manual tr.45: Y2 = 38mm)
+        arr = if nl_i <= 320
+                [37.0, 69.0, 165.0, 261.0]
+              elsif nl_i >= 480
+                [37.0, 69.0, 165.0, 261.0, 293.0, 357.0, 453.0]
+              else
+                [37.0, 69.0, 165.0, 261.0, 293.0, 357.0]
+              end
+        [38.0, arr, (is_heavy ? "MOVENTO 766H" : "MOVENTO 760H"), nil]
+      when :legrabox
+        # Blum LEGRABOX 750/753 (Catalog Blum Vietnam 03.2025 tr.38 & LEGRABOX tr.18/26: Y1 = day + 38mm!)
+        arr = if nl_i <= 320
+                [37.0, 69.0, 197.0, 261.0]
+              elsif nl_i >= 480
+                [37.0, 69.0, 261.0, 293.0, 357.0, 453.0]
+              else
+                [37.0, 69.0, 261.0, 293.0, 357.0]
+              end
+        dh = { "panel" => "door_back", "y" => 32.0, "z" => 51.0, "d" => 10.0, "depth" => 12.0, "note" => "Bas ZF7/ZSF (14+FA)" }
+        [38.0, arr, (is_heavy ? "LEGRABOX 753" : "LEGRABOX 750"), dh]
+      when :tandembox
+        # Blum TANDEMBOX Antaro (Y1 = day + 33mm)
+        arr = if nl_i <= 320
+                [37.0, 69.0, 165.0, 261.0]
+              elsif nl_i >= 480
+                [37.0, 69.0, 165.0, 261.0, 357.0, 453.0]
+              else
+                [37.0, 69.0, 165.0, 261.0, 357.0]
+              end
+        dh = { "panel" => "door_back", "y" => 32.0, "z" => 47.5, "d" => 10.0, "depth" => 12.0, "note" => "Bas bắt mặt cánh ZSF" }
+        [33.0, arr, "TANDEMBOX", dh]
+      else
+        return nil
+      end
+
+    holes = ys.each_with_index.map do |yv, idx|
+      off_lbl = (idx == 0) ? "37" : "+#{(yv - 37.0).round}"
+      { "panel" => "both_sides", "y" => yv, "z" => z_mm, "d" => 5.0, "depth" => 12.0, "note" => "#{pfx} ##{idx + 1} (#{off_lbl})" }
+    end
+    holes << door_hole if door_hole
+    holes
+  end
+
   def resolve_drawer_slide_spec(cfg, sauthung, day_van, custom_hw = nil)
     slide_type   = cfg["n30_nk_ray_loai"].to_i
     slide_type   = 1 unless (1..7).include?(slide_type)
@@ -437,7 +498,18 @@ module NB_TuBep_Pro
              else        :ball
              end
 
-    box_thk = if box_thk_in >= 12.0
+    # Chuan do day van hop ngan keo Blum:
+    # - Blum MOVENTO (760H/766H), LEGRABOX (750/753), TANDEMBOX: CHUAN VAN 16mm (khong dung 18mm!).
+    # - Blum TANDEM 560H: 11–16mm (mac dinh 16mm; cho phep 18/19mm khi dung ma 560F).
+    box_thk = if is_blum
+                if family == :tandem && box_thk_in >= 17.5
+                  box_thk_in
+                elsif box_thk_in >= 12.0 && box_thk_in <= 16.5
+                  box_thk_in
+                else
+                  16.0
+                end
+              elsif box_thk_in >= 12.0
                 box_thk_in
               elsif is_concealed || is_metal_box
                 16.0
@@ -448,10 +520,10 @@ module NB_TuBep_Pro
     # Chuan hoa khe hong (per side) theo catalog chinh hang Blum & Hafele:
     # - Blum TANDEM 560H (16mm): SKW = LW - 42 -> SKB = LW - 10 -> 5.0mm/ben (560F 19mm: SKW = LW - 49 -> 5.5mm/ben)
     # - Blum MOVENTO 760H/766H (16mm): SKW = LW - 42 -> SKB = LW - 10 -> 5.0mm/ben
-    # - Blum LEGRABOX 750/753: Day = LW - 35, Hau = LW - 38, Thanh thep 12.8mm
-    # - Blum TANDEMBOX Antaro: Day = LW - 75, Hau = LW - 87
+    # - Blum LEGRABOX 750/753: Day 16mm = LW - 35 (khau day 38x8), Hau 16mm = LW - 38, Thanh thep 12.8mm
+    # - Blum TANDEMBOX Antaro: Day 16mm = LW - 75 x NL - 24, Hau 16mm = LW - 87
     # - Hafele Matrix UM (16mm): SKW = LW - 42 -> 5.0mm/ben
-    # - Hafele Matrix Box Slim: Day = LW - 31, Hau = LW - 42, Thanh thep 13.0mm
+    # - Hafele Matrix Box Slim: Day 16mm = LW - 31, Hau 16mm = LW - 42, Thanh thep 13.0mm
     side_gap = if side_gap_in > 0.1
                  side_gap_in
                else
@@ -476,41 +548,55 @@ module NB_TuBep_Pro
                  1
                end
 
-    bot_thk    = (bot_mode == 3) ? (is_metal_box ? 16.0 : day_van) : 9.0
+    # V51.1: Tat ca cac dong Blum (MOVENTO, TANDEM, LEGRABOX, TANDEMBOX) dung tam DAY & HAU 16mm!
+    custom_bot_thk = (custom_hw && custom_hw["kind"] == "drawer_slide" && custom_hw["bot_thk"].to_f >= 5.0) ? custom_hw["bot_thk"].to_f : 0.0
+    bot_thk = if custom_bot_thk > 0.1
+                custom_bot_thk
+              elsif is_blum || is_metal_box
+                16.0
+              else
+                (bot_mode == 3) ? day_van : 9.0
+              end
     bot_recess = (bot_mode == 2 || is_concealed) ? 13.0 : (bot_mode == 1 ? 10.0 : 0.0)
 
-    # Chieu dai danh dinh NL theo chieu sau thung (LT min = NL + 3 cho Blum, NL + 18 cho Hafele UM)
-    lt_margin = (family == :hafele_um) ? 20.0 : 10.0
-    avail_nl  = [sauthung - day_van - lt_margin, 250.0].max
-    std_lens  = case family
-                when :legrabox then [270.0, 300.0, 350.0, 400.0, 450.0, 500.0, 550.0, 600.0, 650.0]
-                when :movento  then [250.0, 270.0, 300.0, 350.0, 400.0, 450.0, 500.0, 550.0, 600.0]
-                else                [250.0, 300.0, 350.0, 400.0, 450.0, 500.0, 550.0, 600.0]
-                end
-    slide_len = if slide_len_in >= 250.0
-                  [slide_len_in, avail_nl + 15.0].min
+    # V51.1: Blum tieu chuan 2 chieu dai chinh: 500mm (tu sau >=525mm) & 300mm (tu nong / chau rua)!
+    # LT min = NL + 3mm (Blum), +12mm neu gan thanh on dinh ngang ZS7M/ZST.
+    lt_margin = if is_blum
+                  (family == :movento && stab_mode == 1) ? 15.0 : 3.0
+                elsif family == :hafele_um
+                  20.0
                 else
-                  std_lens.select { |l| l <= avail_nl + 2.0 }.last || std_lens.first
+                  10.0
+                end
+    avail_nl  = [sauthung - day_van - lt_margin, 250.0].max
+    std_lens  = is_blum ? BLUM_STD_LENGTHS : [250.0, 300.0, 350.0, 400.0, 450.0, 500.0, 550.0, 600.0]
+    slide_len = if slide_len_in >= 250.0
+                  [slide_len_in, [avail_nl + 15.0, 300.0].max].min
+                else
+                  std_lens.select { |l| l <= avail_nl + 1.0 }.last || std_lens.first
                 end
 
-    # Chieu dai hop ngan keo SKL = NL - 10mm (Blum TANDEM / MOVENTO / LEGRABOX / Hafele UM & Slim!)
-    d_box = [slide_len - 10.0, [sauthung - day_van - 25.0, 180.0].max].min
+    # Chieu dai hop ngan keo SKL:
+    # - Blum TANDEM / MOVENTO / LEGRABOX / Hafele UM & Slim: SKL = NL - 10mm (500 -> 490mm, 300 -> 290mm)
+    # - Blum TANDEMBOX Antaro: Day = NL - 24mm (500 -> 476mm, 300 -> 276mm)
+    skl_deduct = (family == :tandembox) ? 24.0 : 10.0
+    d_box = [slide_len - skl_deduct, [sauthung - day_van - 13.0, 180.0].max].min
     nl_i  = slide_len.round
 
-    # Ma hang chinh thuc theo catalog Blum KA-150 & Hafele
+    # Ma hang chinh thuc theo catalog Blum KA-150 / Vietnam Manual 03.2025 & Hafele
     runner_code, lock_code, load_kg, metal_side_thk, bot_w_deduct, back_w_deduct =
       case family
       when :tandem
         rc = (box_thk >= 17.5) ? "560F#{nl_i}0B" : "560H#{nl_i}0B"
         [rc, "T51.1700.04", "30 kg", 0.0, 2.0 * (side_gap + box_thk), 2.0 * (side_gap + box_thk)]
       when :movento
-        rc = (nl_i >= 500 && cfg["lenx"].to_f >= 900.0) ? "766H#{nl_i}0S" : "760H#{nl_i}0S"
+        rc = (nl_i >= 450 && cfg["lenx"].to_f >= 900.0) ? "766H#{nl_i}0S" : "760H#{nl_i}0S"
         ld = rc.start_with?("766H") ? "70 kg" : "40 kg"
         [rc, "T51.7601", ld, 0.0, 2.0 * (side_gap + box_thk), 2.0 * (side_gap + box_thk)]
       when :legrabox
-        rc = (nl_i >= 500 && cfg["lenx"].to_f >= 900.0) ? "753.#{nl_i}1S" : "750.#{nl_i}1S"
+        rc = (nl_i >= 450 && cfg["lenx"].to_f >= 900.0) ? "753.#{nl_i}1S" : "750.#{nl_i}1S"
         ld = rc.start_with?("753.") ? "70 kg" : "40 kg"
-        [rc, "ZSF.35A2 + ZB7", ld, 12.8, 35.0, 38.0]
+        [rc, "ZF7/ZSF.35A2 + ZB7", ld, 12.8, 35.0, 38.0]
       when :tandembox
         ["578.#{nl_i}1M", "ZSF.35A2 + Z30B", "30/65 kg", 16.0, 75.0, 87.0]
       when :hafele_um
@@ -522,16 +608,48 @@ module NB_TuBep_Pro
         ["494.02.#{nl_i}", "Bắt vít hông", "35 kg", 0.0, 2.0 * (side_gap + box_thk), 2.0 * (side_gap + box_thk)]
       end
 
-    # Toa do lo khoan CNC tren 2 tam Hoi tu theo dung catalog System 32
+    is_heavy = runner_code.start_with?("766H", "753.")
+    rail_z_screw = case family
+                   when :movento, :legrabox then 38.0
+                   when :tandembox          then 33.0
+                   when :hafele_slim        then 36.5
+                   else                          37.0
+                   end
+
+    # Ma thanh on dinh ngang & TIP-ON chinh xac theo chieu dai NL (500 vs 300)
+    stab_code, stab_cut_deduct =
+      case family
+      when :movento then [(nl_i <= 400 ? "ZS7M400MU" : "ZS7M600MU"), 315.0]
+      when :tandem  then [(nl_i <= 410 ? "ZST.410TV" : "ZST.600TV"), 254.0]
+      else               [nil, 0.0]
+      end
+    tipon_code = if is_blum
+                   if nl_i <= 320
+                     "T60L7140"
+                   elsif is_heavy
+                     "T60L7570"
+                   else
+                     "T60L7540"
+                   end
+                 end
+
+    # Khau hau (Blum TANDEM 33x13, MOVENTO 50x13 / 109x13 khi co TIP-ON) & Khau day LEGRABOX (38x8)
+    b_notch_w = case family
+                when :movento   then tipon_on ? 109.0 : 50.0
+                when :tandem    then 33.0
+                when :hafele_um then 33.0
+                else                 0.0
+                end
+    b_notch_h = is_concealed ? bot_recess : 0.0
+
+    # Toa do lo khoan CNC tren 2 tam Hoi tu theo dung catalog System 32 (phan biet NL 500 & NL 300!)
     custom_holes = (custom_hw && custom_hw["kind"] == "drawer_slide" && custom_hw["holes"].is_a?(Array) && !custom_hw["holes"].empty?) ? custom_hw["holes"] : nil
     holes_tmpl = if custom_holes
                    custom_holes
+                 elsif is_blum
+                   blum_system32_holes(family, nl_i, is_heavy)
                  else
                    base_key = case family
-                              when :tandem      then "ray_am_blum_450"
-                              when :movento     then "ray_am_movento_450"
-                              when :legrabox    then "ray_hop_legrabox_450"
-                              when :tandembox   then "ray_hop_tandembox"
                               when :hafele_um   then "ray_am_hafele_um"
                               when :hafele_slim then "ray_hop_hafele_slim"
                               else                   "ray_bi_450"
@@ -540,39 +658,80 @@ module NB_TuBep_Pro
                  end
 
     {
-      slide_type:     slide_type,
-      family:         family,
-      is_blum:        is_blum,
-      is_concealed:   is_concealed,
-      is_metal_box:   is_metal_box,
-      brand:          is_blum ? "Blum" : "Häfele",
-      slide_label:    (custom_hw && custom_hw["kind"] == "drawer_slide") ? custom_hw["name"] : (DRAWER_SLIDE_LABELS[slide_type] || "Ray bi"),
-      runner_code:    runner_code,
-      lock_code:      lock_code,
-      load_kg:        load_kg,
-      side_gap:       side_gap,
-      box_thk:        box_thk,
-      bot_thk:        bot_thk,
-      bot_mode:       bot_mode,
-      bot_recess:     bot_recess,
-      slide_len:      slide_len,
-      d_box:          d_box,
-      metal_side_thk: metal_side_thk,
-      bot_w_deduct:   bot_w_deduct,
-      back_w_deduct:  back_w_deduct,
-      back_notch_w:   is_concealed ? 33.0 : 0.0,
-      back_notch_h:   is_concealed ? 15.0 : 0.0,
-      back_pin_d:     is_concealed ? 6.0 : 0.0,
-      back_pin_z:     is_concealed ? 11.0 : 0.0,
-      back_pin_x:     is_concealed ? 7.0 : 0.0,
-      tipon_on:       is_blum && tipon_on,
-      stab_mode:      stab_mode,
-      legrabox_h_opt: cfg["n41_nk_legrabox_h"].to_i,
-      holes:          holes_tmpl
+      slide_type:       slide_type,
+      family:           family,
+      is_blum:          is_blum,
+      is_concealed:     is_concealed,
+      is_metal_box:     is_metal_box,
+      brand:            is_blum ? "Blum" : "Häfele",
+      slide_label:      (custom_hw && custom_hw["kind"] == "drawer_slide") ? custom_hw["name"] : (DRAWER_SLIDE_LABELS[slide_type] || "Ray bi"),
+      runner_code:      runner_code,
+      lock_code:        lock_code,
+      depth_adj_code:   (family == :movento ? "298.7601" : nil),
+      stab_code:        stab_code,
+      stab_cut_deduct:  stab_cut_deduct,
+      tipon_code:       tipon_code,
+      tipon_sync_cut:   267.0,
+      load_kg:          load_kg,
+      side_gap:         side_gap,
+      box_thk:          box_thk,
+      bot_thk:          bot_thk,
+      bot_mode:         bot_mode,
+      bot_recess:       bot_recess,
+      bot_rebate_w:     (family == :legrabox) ? 38.0 : 0.0,
+      bot_rebate_h:     (family == :legrabox) ? 8.0  : 0.0,
+      slide_len:        slide_len,
+      d_box:            d_box,
+      rail_z_screw:     rail_z_screw,
+      metal_side_thk:   metal_side_thk,
+      bot_w_deduct:     bot_w_deduct,
+      back_w_deduct:    back_w_deduct,
+      back_notch_w:     b_notch_w,
+      back_notch_h:     b_notch_h,
+      back_pin_d:       is_concealed ? 6.0 : 0.0,
+      back_pin_z_notch: is_concealed ? 11.0 : 0.0,
+      back_pin_z:       is_concealed ? (bot_recess + 11.0) : 0.0,
+      back_pin_x:       is_concealed ? 7.0 : 0.0,
+      tipon_on:         is_blum && tipon_on,
+      stab_mode:        stab_mode,
+      legrabox_h_opt:   cfg["n41_nk_legrabox_h"].to_i,
+      holes:            holes_tmpl
     }
   end
 
   # ---------------- 3. HELPERS VE 3D PHU KIEN DAY HOP BLUM (TANDEM / MOVENTO / LEGRABOX) ----------------
+  # Ve tam day go 16mm BLUM LEGRABOX CO KHAU DAY 38 x 8mm doc 2 ben mep duoi (chuan may phay day M35.7200!)
+  def add_legrabox_rebated_bottom_3d(ents, name, tag, mat_box, x0, y0, z0, w_bot, d_bot_len, thk, reb_w = 38.0, reb_h = 8.0)
+    rw = [reb_w.to_f, (w_bot - 20.0) * 0.5].min
+    rh = [reb_h.to_f, thk * 0.5].min
+    return add_box(ents, name, tag, mat_box, x0, y0, z0, w_bot, d_bot_len, thk) if rw < 2.0 || rh < 1.0
+
+    grp = ents.add_group
+    grp.name  = name
+    grp.layer = tag
+    ge = grp.entities
+
+    # Mat cat chu T nguoc tren mat phang X-Z tai Y = y0 (2 mep ngoai phay bat duoi 38 x 8mm, giua day du 16mm)
+    pts = [
+      Geom::Point3d.new(x0.mm,                    y0.mm, (z0 + rh).mm),
+      Geom::Point3d.new((x0 + rw).mm,             y0.mm, (z0 + rh).mm),
+      Geom::Point3d.new((x0 + rw).mm,             y0.mm, z0.mm),
+      Geom::Point3d.new((x0 + w_bot - rw).mm,     y0.mm, z0.mm),
+      Geom::Point3d.new((x0 + w_bot - rw).mm,     y0.mm, (z0 + rh).mm),
+      Geom::Point3d.new((x0 + w_bot).mm,          y0.mm, (z0 + rh).mm),
+      Geom::Point3d.new((x0 + w_bot).mm,          y0.mm, (z0 + thk).mm),
+      Geom::Point3d.new(x0.mm,                    y0.mm, (z0 + thk).mm)
+    ]
+    face = ge.add_face(pts)
+    if face
+      face.reverse! if face.normal.y < 0
+      face.pushpull(d_bot_len.mm)
+    end
+    paint_ents(ge, mat_box) if mat_box
+    grp.set_attribute(DICT, "khau_day_legrabox", "#{rw.round}x#{rh.round}mm x 2 ben") if defined?(DICT)
+    grp
+  end
+
   def add_blum_locking_device_3d(ents, name, tag, mat_cam, mat_steel, x_corner, y_front_in, z_bot_under, side_sym, is_movento = false)
     grp = ents.add_group
     grp.name  = name
@@ -580,7 +739,7 @@ module NB_TuBep_Pro
     ge = grp.entities
 
     if is_movento
-      # Blum MOVENTO 4D Locking Device T51.7601 (mau cam Blum, rong 34 x dai 56 x cao 13mm)
+      # Blum MOVENTO 4D Locking Device T51.7601 (mau cam Blum, rong 34 x dai 56 x cao 13mm) + Chinh sau 298.7601
       bw = 34.0; bd = 56.0
       x0 = (side_sym == :left) ? x_corner : (x_corner - bw)
       # De bat vit vao mat duoi day hop
@@ -591,8 +750,8 @@ module NB_TuBep_Pro
       # Banh xe chinh ngang +-1.5mm (4D adjustment dial) & thanh truot chinh cao +3mm
       wx = (side_sym == :left) ? (x0 + 24.0) : (x0 + 2.0)
       add_box(ge, "BanhXe_ChinhNgang_4D", tag, mat_steel, wx, y_front_in + 10.0, z_bot_under - 11.5, 8.0, 14.0, 8.0)
-      # Cum chinh sau 298.7600 gan sat thanh truoc
-      add_box(ge, "Chinh_Sau_298_7600", tag, mat_cam, x0 + 4.0, y_front_in + 46.0, z_bot_under - 10.0, bw - 8.0, 10.0, 6.5)
+      # Cum chinh sau chinh hang 298.7601 (RAL 7037 / cam)
+      add_box(ge, "Chinh_Sau_298_7601", tag, mat_cam, x0 + 4.0, y_front_in + 46.0, z_bot_under - 10.0, bw - 8.0, 10.0, 6.5)
     else
       # Blum TANDEM Locking Device T51.1700.04 (mau cam Blum, rong 28 x dai 46 x cao 12mm)
       bw = 28.0; bd = 46.0
@@ -606,37 +765,37 @@ module NB_TuBep_Pro
     grp
   end
 
-  def add_blum_concealed_runner_3d(ents, name, tag, mat_steel, mat_orion, mat_cam, x_side_wall, yf, z_box, slide_len, d_box, side_sym, is_movento = false)
+  def add_blum_concealed_runner_3d(ents, name, tag, mat_steel, mat_orion, mat_cam, x_side_wall, yf, z_tier, z_bot_under, slide_len, d_box, side_sym, is_movento = false)
     grp = ents.add_group
     grp.name  = name
     grp.layer = tag
     ge = grp.entities
 
-    flange_h = is_movento ? 38.0 : 34.0
+    flange_h = is_movento ? 38.0 : 35.0
     track_w  = is_movento ? 23.0 : 21.0
-    track_h  = is_movento ? 13.0 : 12.0
-    z_rail0  = z_box - 12.0
+    track_h  = is_movento ? 12.5 : 11.5
+    z_rail0  = z_tier + 4.5 # Nam gon tren mat day tu (z_tier), khong cham van day; tam vit Z = z_tier + 37/38mm
 
     # 1. Ban ma thep bat vao thanh hoi tu (System 32)
     fx = (side_sym == :left) ? (x_side_wall + 0.4) : (x_side_wall - 3.4)
     add_box(ge, "Thanh_Bat_Hoi", tag, mat_steel, fx, yf + 6.0, z_rail0, 3.0, slide_len, flange_h)
 
-    # 2. Ray truot ngang am duoi day hop ngan keo (profile chu L)
+    # 2. Ray truot ngang am duoi mat duoi day hop (nam gon trong khoang thut 13mm)
     tx = (side_sym == :left) ? (x_side_wall + 3.0) : (x_side_wall - 3.0 - track_w)
-    add_box(ge, "Ray_Truot_Day", tag, mat_steel, tx, yf + 8.0, z_box - 1.5, track_w, [slide_len - 10.0, 160.0].max, track_h)
+    add_box(ge, "Ray_Truot_Day", tag, mat_steel, tx, yf + 8.0, z_bot_under - track_h, track_w, [slide_len - 10.0, 160.0].max, track_h)
 
     # 3. Xi-lanh giam chan BLUMOTION / BLUMOTION S nam doc than ray
     dx = (side_sym == :left) ? (x_side_wall + 6.0) : (x_side_wall - 14.0)
     damper_l = is_movento ? 115.0 : 95.0
-    add_box(ge, is_movento ? "GiamChan_BLUMOTION_S" : "GiamChan_BLUMOTION", tag, mat_orion, dx, yf + 48.0, z_rail0 + 6.0, 8.0, damper_l, 11.0)
+    add_box(ge, is_movento ? "GiamChan_BLUMOTION_S" : "GiamChan_BLUMOTION", tag, mat_orion, dx, yf + 48.0, z_rail0 + 5.0, 8.0, damper_l, 11.0)
 
-    # 4. Chot moc dinh vi hau O6mm (an khop lo khoan tren Thanh_Sau)
-    hx = (side_sym == :left) ? (x_side_wall + 14.0) : (x_side_wall - 20.0)
-    add_box(ge, "Chot_Moc_Hau_O6", tag, mat_steel, hx, yf + d_box - 18.0, z_box + 4.0, 6.0, 12.0, 14.0)
+    # 4. Chot moc dinh vi hau O6mm (vuon len an khop truc tiep vao lo O6 tai Z = z_bot_under + 11mm, X = 7mm tu trong thanh!)
+    hx = (side_sym == :left) ? (x_side_wall + 25.0) : (x_side_wall - 31.0)
+    add_box(ge, "Chot_Moc_Hau_O6", tag, mat_steel, hx, yf + d_box - 10.0, z_bot_under - 4.0, 6.0, 14.0, 18.0)
 
     # 5. Rieng MOVENTO: Bo chinh nghieng duoi ray (+5mm) mau cam/orion
     if is_movento
-      add_box(ge, "Chinh_Nghieng_Movento", tag, mat_cam, tx + 2.0, yf + [slide_len - 46.0, 120.0].max, z_box + 2.0, track_w - 4.0, 28.0, 10.0)
+      add_box(ge, "Chinh_Nghieng_Movento", tag, mat_cam, tx + 2.0, yf + [slide_len - 46.0, 120.0].max, z_bot_under - track_h + 1.0, track_w - 4.0, 28.0, 10.0)
     end
     grp
   end
@@ -649,15 +808,15 @@ module NB_TuBep_Pro
     grp.layer = tag
     ge = grp.entities
 
-    # Thanh rang dan huong trai/phai gan duoi day hop (Blum ZS7M)
-    rack_l = [d_box - 80.0, 160.0].max
+    # Thanh rang dan huong trai/phai gan duoi day hop (Blum ZS7M / ZST)
+    rack_l = [d_box - 80.0, 140.0].max
     add_box(ge, "ThanhRang_OnDinh_T", tag, mat_orion, x_in_l + 6.0,  yf + 58.0, z_bot_under - 11.0, 12.0, rack_l, 10.0)
     add_box(ge, "ThanhRang_OnDinh_P", tag, mat_orion, x_in_r - 18.0, yf + 58.0, z_bot_under - 11.0, 12.0, rack_l, 10.0)
     # 2 hop banh rang ket noi truc (duoi day hop, gan phia sau)
-    y_shaft = yf + [d_box - 65.0, 140.0].max
+    y_shaft = yf + [d_box - 65.0, 120.0].max
     add_box(ge, "BanhRang_OnDinh_T", tag, mat_orion, x_in_l + 18.0, y_shaft - 12.0, z_bot_under - 12.0, 28.0, 26.0, 11.0)
     add_box(ge, "BanhRang_OnDinh_P", tag, mat_orion, x_in_r - 46.0, y_shaft - 12.0, z_bot_under - 12.0, 28.0, 26.0, 11.0)
-    # Truc dong bo ngang cat theo cong thuc Blum: LW - 315mm (hoac khit giua 2 hop banh rang)
+    # Truc dong bo ngang (MOVENTO ZS7M: LW-315mm, TANDEM ZST: LW-254mm)
     shaft_l = [x_in_r - x_in_l - 92.0, 80.0].max
     add_box(ge, "Truc_DongBo_ZS7M", tag, mat_steel, x_in_l + 46.0, y_shaft - 4.0, z_bot_under - 10.0, shaft_l, 8.0, 8.0)
     grp
@@ -676,7 +835,7 @@ module NB_TuBep_Pro
     add_box(ge, "Cum_TIPON_Phai", tag, mat_orion, x_in_r - 28.0, yf + 68.0, z_bot_under - 13.0, 24.0, 88.0, 12.0)
     add_box(ge, "Chot_Kich_TIPON_T", tag, mat_cam, x_in_l + 10.0, yf + 54.0, z_bot_under - 11.0, 12.0, 14.0, 9.0)
     add_box(ge, "Chot_Kich_TIPON_P", tag, mat_cam, x_in_r - 22.0, yf + 54.0, z_bot_under - 11.0, 12.0, 14.0, 9.0)
-    # Thanh dong bo TIP-ON T60.1125W noi giua 2 cum nha nhan
+    # Thanh dong bo TIP-ON T60.1125W (cat theo LW - 267mm)
     rod_l = [w_span - 56.0, 60.0].max
     add_box(ge, "Truc_DongBo_TIPON", tag, mat_steel, x_in_l + 28.0, yf + 104.0, z_bot_under - 10.0, rod_l, 8.0, 8.0)
     grp
@@ -693,7 +852,17 @@ module NB_TuBep_Pro
     d_box   = spec[:d_box]
     recess  = spec[:bot_recess]
     yf      = y_front - pull_mm
-    z_box   = z_tier + (spec[:is_concealed] ? 24.0 : 16.0)
+
+    # V51.1: z_tier la mat san trong cua khoang tu (T1 = cao_chan + day_van).
+    # Dat cao do hop & ray dung chuan khoang ho day Blum (MOVENTO Y1=28.5, TANDEM Y1=27.5, LEGRABOX Z_box=+14):
+    z_box = case fam
+            when :movento   then z_tier + (28.5 - recess) # +15.5mm -> mat duoi day = +28.5mm!
+            when :tandem    then z_tier + (27.5 - recess) # +14.5mm -> mat duoi day = +27.5mm!
+            when :hafele_um then z_tier + (27.5 - recess)
+            when :legrabox  then z_tier + 14.0            # mat duoi day giua = +14mm, mep khau 8mm = +22mm!
+            when :tandembox, :hafele_slim then z_tier + 15.0
+            else                 z_tier + 16.0
+            end
 
     grp = parent_ents.add_group
     grp.name  = name
@@ -707,7 +876,7 @@ module NB_TuBep_Pro
     mat_cnc   = mats[:cup_cnc]
 
     if fam == :legrabox
-      # === BLUM LEGRABOX 750/753 (THANH THEP SIEU MANH 12.8mm • DAY LW-35 • HAU LW-38) ===
+      # === BLUM LEGRABOX 750/753 (THANH THEP 12.8mm • DAY 16mm KHAU DAY 38x8mm • HAU 16mm LW-38 • Z=38mm) ===
       lg_prof = LEGRABOX_HEIGHTS[spec[:legrabox_h_opt].to_i] ||
                 (h_box >= 230.0 ? LEGRABOX_HEIGHTS[5] : (h_box >= 165.0 ? LEGRABOX_HEIGHTS[4] : (h_box >= 120.0 ? LEGRABOX_HEIGHTS[3] : (h_box >= 84.0 ? LEGRABOX_HEIGHTS[2] : LEGRABOX_HEIGHTS[1]))))
       side_h  = [lg_prof[:side_h], [h_box + 8.0, 66.5].max].min
@@ -717,30 +886,31 @@ module NB_TuBep_Pro
       x_bot   = x_lot0 + (w_lot - w_bot) * 0.5
       x_bk    = x_lot0 + (w_lot - w_bk) * 0.5
       sthk    = 12.8
-      # 2 thanh thep hop sieu manh 12.8mm (Blum 770N/M/K/C/F Orion Grey)
-      add_box(ents, "ThanhKimLoai_Trai", tag_nk, mat_metal, x_lot0 + 7.2, yf, z_box, sthk, d_box, side_h)
-      add_box(ents, "ThanhKimLoai_Phai", tag_nk, mat_metal, x_lot0 + w_lot - 7.2 - sthk, yf, z_box, sthk, d_box, side_h)
-      # Day go 16mm (LW - 35 x NL - 10) & Thanh hau go 16mm (LW - 38 x H_back)
-      add_box(ents, "Day_NK_RayHop",     tag_nk, mat_box, x_bot, yf + 2.0, z_box + 4.0, w_bot, d_box, d_bot)
-      add_box(ents, "Thanh_Sau_RayHop",  tag_nk, mat_box, x_bk,  yf + d_box - dv, z_box + 4.0 + d_bot, w_bk, dv, back_h)
-      # Bas bat mat canh Blum ZSF.35A2 (Trai & Phai)
-      add_box(ents, "Bas_MatCanh_ZSF_T", tag_nk, mat_rail, x_lot0 + 8.0, yf - 2.0, z_box + 12.0, 11.0, 16.0, [side_h - 22.0, 44.0].min)
-      add_box(ents, "Bas_MatCanh_ZSF_P", tag_nk, mat_rail, x_lot0 + w_lot - 19.0, yf - 2.0, z_box + 12.0, 11.0, 16.0, [side_h - 22.0, 44.0].min)
+      # 2 thanh thep hop sieu manh 12.8mm (6.2mm khe ngoai + 12.8mm thanh = 19.0mm/ben -> lot trong DUNG LW - 38mm!)
+      add_box(ents, "ThanhKimLoai_Trai", tag_nk, mat_metal, x_lot0 + 6.2, yf, z_box, sthk, d_box, side_h)
+      add_box(ents, "ThanhKimLoai_Phai", tag_nk, mat_metal, x_lot0 + w_lot - 6.2 - sthk, yf, z_box, sthk, d_box, side_h)
+      # Day go 16mm (LW - 35 x NL - 10) CO KHAU DAY 38 x 8mm doc 2 ben mep duoi (chuan Blum M35.7200!)
+      add_legrabox_rebated_bottom_3d(ents, "Day_NK_RayHop", tag_nk, mat_box, x_bot, yf + 2.0, z_box, w_bot, d_box, d_bot, spec[:bot_rebate_w], spec[:bot_rebate_h])
+      # Thanh hau go 16mm (LW - 38 x H_back) tua sat mat tren day 16mm & lot khit giua 2 thanh thep
+      add_box(ents, "Thanh_Sau_RayHop",  tag_nk, mat_box, x_bk, yf + d_box - dv, z_box + d_bot, w_bk, dv, back_h)
+      # Bas bat mat canh Blum ZF7 / ZSF.35A2 (Trai & Phai)
+      add_box(ents, "Bas_MatCanh_ZSF_T", tag_nk, mat_rail, x_lot0 + 7.0, yf - 2.0, z_box + 14.0, 11.0, 16.0, [side_h - 22.0, 44.0].min)
+      add_box(ents, "Bas_MatCanh_ZSF_P", tag_nk, mat_rail, x_lot0 + w_lot - 18.0, yf - 2.0, z_box + 14.0, 11.0, 16.0, [side_h - 22.0, 44.0].min)
       # Bas bat hau go Blum ZB7 (Trai & Phai)
-      add_box(ents, "Bas_Hau_ZB7_T",     tag_nk, mat_metal, x_lot0 + 18.0, yf + d_box - dv - 2.0, z_box + 4.0 + d_bot, 14.0, dv + 2.0, back_h)
-      add_box(ents, "Bas_Hau_ZB7_P",     tag_nk, mat_metal, x_lot0 + w_lot - 32.0, yf + d_box - dv - 2.0, z_box + 4.0 + d_bot, 14.0, dv + 2.0, back_h)
-      # Khoa gai day hop LEGRABOX (duoi day hop)
-      add_box(ents, "Khoa_Gai_Day_Legrabox_T", tag_nk, mat_cam, x_bot + 4.0, yf + 12.0, z_box - 5.0, 22.0, 38.0, 9.0)
-      add_box(ents, "Khoa_Gai_Day_Legrabox_P", tag_nk, mat_cam, x_bot + w_bot - 26.0, yf + 12.0, z_box - 5.0, 22.0, 38.0, 9.0)
-      # 2 ray tu Blum LEGRABOX 750.xxx1S / 753.xxx1S (40/70kg)
-      add_box(ents, "Ray_Hop_Trai", tag_nk, mat_rail, x_lot0 + 0.4, yf + 4.0, z_box - 10.0, 24.0, spec[:slide_len], 15.0)
-      add_box(ents, "Ray_Hop_Phai", tag_nk, mat_rail, x_lot0 + w_lot - 24.4, yf + 4.0, z_box - 10.0, 24.0, spec[:slide_len], 15.0)
+      add_box(ents, "Bas_Hau_ZB7_T",     tag_nk, mat_metal, x_lot0 + 19.0, yf + d_box - dv - 2.0, z_box + d_bot, 14.0, dv + 2.0, back_h)
+      add_box(ents, "Bas_Hau_ZB7_P",     tag_nk, mat_metal, x_lot0 + w_lot - 33.0, yf + d_box - dv - 2.0, z_box + d_bot, 14.0, dv + 2.0, back_h)
+      # Khoa gai day hop LEGRABOX (nam gon trong ranh khau day 38x8mm phia truoc)
+      add_box(ents, "Khoa_Gai_Day_Legrabox_T", tag_nk, mat_cam, x_bot + 4.0, yf + 12.0, z_box - 4.0, 24.0, 38.0, 11.5)
+      add_box(ents, "Khoa_Gai_Day_Legrabox_P", tag_nk, mat_cam, x_bot + w_bot - 28.0, yf + 12.0, z_box - 4.0, 24.0, 38.0, 11.5)
+      # 2 ray tu Blum LEGRABOX 750.xxx1S / 753.xxx1S (om gon trong ranh khau day 38x8mm, tam vit Z = z_tier + 38mm!)
+      add_box(ents, "Ray_Hop_Trai", tag_nk, mat_rail, x_lot0 + 0.4, yf + 4.0, z_tier + 6.0, 34.0, spec[:slide_len], 15.5)
+      add_box(ents, "Ray_Hop_Phai", tag_nk, mat_rail, x_lot0 + w_lot - 34.4, yf + 4.0, z_tier + 6.0, 34.0, spec[:slide_len], 15.5)
       if spec[:tipon_on]
-        add_blum_tipon_unit_3d(ents, "Bo_TIPON_Blumotion", tag_nk, mat_metal, mat_cam, mat_rail, x_bot, x_bot + w_bot, yf, z_box + 4.0)
+        add_blum_tipon_unit_3d(ents, "Bo_TIPON_Blumotion", tag_nk, mat_metal, mat_cam, mat_rail, x_bot + 38.0, x_bot + w_bot - 38.0, yf, z_box)
       end
 
     elsif fam == :tandembox || fam == :hafele_slim
-      # === BLUM TANDEMBOX ANTARO (LW-75 / LW-87) HOAC HAFELE MATRIX BOX SLIM (13mm, LW-31 / LW-42) ===
+      # === BLUM TANDEMBOX ANTARO (LW-75 x NL-24 / HAU LW-87) HOAC HAFELE MATRIX BOX SLIM (13mm, LW-31 / LW-42) ===
       is_slim = (fam == :hafele_slim)
       w_bot   = [w_lot - (is_slim ? 31.0 : 75.0), 60.0].max
       w_bk    = [w_lot - (is_slim ? 42.0 : 87.0), 50.0].max
@@ -748,50 +918,55 @@ module NB_TuBep_Pro
       x_bk    = x_lot0 + (w_lot - w_bk) * 0.5
       sthk    = is_slim ? 13.0 : 14.0
       side_h  = is_slim ? [[h_box, 175.0].min, 89.0].max : [h_box, 92.0].min
-      add_box(ents, "ThanhKimLoai_Trai", tag_nk, mat_metal, x_lot0 + (is_slim ? 8.0 : 14.0), yf, z_box, sthk, d_box, side_h)
-      add_box(ents, "ThanhKimLoai_Phai", tag_nk, mat_metal, x_lot0 + w_lot - (is_slim ? 8.0 : 14.0) - sthk, yf, z_box, sthk, d_box, side_h)
+      side_l  = is_slim ? d_box : [spec[:slide_len] - 10.0, d_box].max
+      add_box(ents, "ThanhKimLoai_Trai", tag_nk, mat_metal, x_lot0 + (is_slim ? 8.0 : 14.0), yf, z_box, sthk, side_l, side_h)
+      add_box(ents, "ThanhKimLoai_Phai", tag_nk, mat_metal, x_lot0 + w_lot - (is_slim ? 8.0 : 14.0) - sthk, yf, z_box, sthk, side_l, side_h)
       if !is_slim && h_box > 115.0
-        add_box(ents, "LanCan_Trai", tag_nk, mat_rail, x_lot0 + 18.0, yf + 8.0, z_box + h_box - 14.0, 6.0, d_box - 16.0, 6.0)
-        add_box(ents, "LanCan_Phai", tag_nk, mat_rail, x_lot0 + w_lot - 24.0, yf + 8.0, z_box + h_box - 14.0, 6.0, d_box - 16.0, 6.0)
+        add_box(ents, "LanCan_Trai", tag_nk, mat_rail, x_lot0 + 18.0, yf + 8.0, z_box + h_box - 14.0, 6.0, side_l - 16.0, 6.0)
+        add_box(ents, "LanCan_Phai", tag_nk, mat_rail, x_lot0 + w_lot - 24.0, yf + 8.0, z_box + h_box - 14.0, 6.0, side_l - 16.0, 6.0)
       end
-      add_box(ents, "Day_NK_RayHop",    tag_nk, mat_box, x_bot, yf + 2.0, z_box + 4.0, w_bot, d_box - (is_slim ? 0.0 : 10.0), d_bot)
-      add_box(ents, "Thanh_Sau_RayHop", tag_nk, mat_box, x_bk,  yf + d_box - dv, z_box + 4.0 + d_bot, w_bk, dv, [h_box - d_bot - 4.0, 40.0].max)
+      add_box(ents, "Day_NK_RayHop",    tag_nk, mat_box, x_bot, yf + 2.0, z_box + 4.0, w_bot, d_box, d_bot)
+      add_box(ents, "Thanh_Sau_RayHop", tag_nk, mat_box, x_bk,  yf + d_box + 2.0 - dv, z_box + 4.0 + d_bot, w_bk, dv, [h_box - d_bot - 4.0, 40.0].max)
       add_box(ents, "Bas_MatCanh_ZSF_T", tag_nk, mat_rail, x_lot0 + 14.0, yf - 2.0, z_box + 10.0, 12.0, 14.0, 42.0)
       add_box(ents, "Bas_MatCanh_ZSF_P", tag_nk, mat_rail, x_lot0 + w_lot - 26.0, yf - 2.0, z_box + 10.0, 12.0, 14.0, 42.0)
-      add_box(ents, "Ray_Hop_Trai", tag_nk, mat_rail, x_lot0 + 0.5, yf + 4.0, z_box - 8.0, 26.0, spec[:slide_len], 14.0)
-      add_box(ents, "Ray_Hop_Phai", tag_nk, mat_rail, x_lot0 + w_lot - 26.5, yf + 4.0, z_box - 8.0, 26.0, spec[:slide_len], 14.0)
+      add_box(ents, "Ray_Hop_Trai", tag_nk, mat_rail, x_lot0 + 0.5, yf + 4.0, z_tier + 6.0, 26.0, spec[:slide_len], 14.0)
+      add_box(ents, "Ray_Hop_Phai", tag_nk, mat_rail, x_lot0 + w_lot - 26.5, yf + 4.0, z_tier + 6.0, 26.0, spec[:slide_len], 14.0)
 
     elsif spec[:is_concealed]
-      # === RAY AM GIAM CHAN CHO HOP GO: BLUM TANDEM 560H / BLUM MOVENTO 760H-766H / HAFELE MATRIX UM ===
+      # === RAY AM GIAM CHAN CHO HOP GO 16mm: BLUM TANDEM 560H / BLUM MOVENTO 760H-766H / HAFELE MATRIX UM ===
       is_movento = (fam == :movento)
       is_tandem  = (fam == :tandem)
       w_box = [w_lot - 2.0 * gap, 80.0].max
       x_in  = x_lot0 + gap
       w_mid = [w_box - 2.0 * dv, 24.0].max
-      z_bot = z_box + recess
+      z_bot = z_box + recess # Mat duoi tam day 16mm (thut len 13mm so voi mep duoi thanh & hau phu xuong!)
 
-      # 1. Hop go ngan keo chuan Blum/Hafele (Thanh 16mm, SKW = LW - 42, SKL = NL - 10)
+      # 1. Hop go 16mm dong bo chuan Blum (2 thanh ben 16mm, thanh truoc 16mm, tam hau 16mm PHU XUONG 13mm, tam day 16mm!)
       add_box(ents, "Thanh_Trai",  tag_nk, mat_box, x_in,              yf, z_box, dv, d_box, h_box)
       add_box(ents, "Thanh_Phai",  tag_nk, mat_box, x_in + w_box - dv, yf, z_box, dv, d_box, h_box)
       add_box(ents, "Thanh_Truoc", tag_nk, mat_box, x_in + dv,         yf, z_box, w_mid, dv, h_box)
-      # Thanh hau khau 2 goc duoi 33 x 15mm (chuan catalog Blum 560H / 760H!)
-      nw = [spec[:back_notch_w], w_mid * 0.28].min
-      nh = [spec[:back_notch_h], recess + 2.0].max
+      # Tam hau 16mm PHU XUONG 13mm bang mep duoi 2 thanh ben, khau 2 goc duoi bang dung chieu cao thut day 13mm
+      # (TANDEM: 33x13mm; MOVENTO: 50x13mm hoac 109x13mm khi co TIP-ON) -> ray truot lot gon qua goc khau!
+      nw = [spec[:back_notch_w], [w_mid * 0.34, 24.0].max].min
+      nh = [spec[:back_notch_h], recess].max
       add_box(ents, "Thanh_Sau_Tren", tag_nk, mat_box, x_in + dv, yf + d_box - dv, z_box + nh, w_mid, dv, [h_box - nh, 30.0].max)
       if w_mid > 2.0 * nw + 20.0
         add_box(ents, "Thanh_Sau_Giua_Khau", tag_nk, mat_box, x_in + dv + nw, yf + d_box - dv, z_box, w_mid - 2.0 * nw, dv, nh)
       end
-      # Day hop thut len 13mm (12-15mm) chua ray am & khoa cam ben duoi!
+      # Tam day 16mm thut len 13mm (12-15mm) chua ray am & khoa cam ben duoi!
       add_box(ents, "Day_NK_RayAm_Thut13", tag_nk, mat_box, x_in + dv, yf + dv, z_bot, w_mid, [d_box - 2.0 * dv, 20.0].max, d_bot)
 
-      # 2. Lo khoan moc dinh vi hau O6 x 10mm (tam cach day 11mm, cach thanh trong 7mm)
+      # 2. Lo khoan moc dinh vi hau O6 x 10mm:
+      #    - X = 7mm tu mat trong thanh ben (x_in + dv + 7.0)
+      #    - Z = 11mm PHIA TREN goc khau / mat duoi tam day (z_bot + 11.0 = z_box + 24.0mm -> nam 100% TRONG GO DAC 16mm!)
       if show_cnc
         g_pin = ents.add_group
         g_pin.name  = "Lo_Moc_Hau_O6"
         g_pin.layer = tag_cnc
         pe = g_pin.entities
+        z_pin_center = z_bot + spec[:back_pin_z_notch].to_f
         [x_in + dv + 7.0, x_in + w_box - dv - 7.0].each do |px_h|
-          fh = pe.add_face(pe.add_circle([px_h.mm, (yf + d_box).mm, (z_box + 11.0).mm], [0, -1, 0], 3.0.mm, 8))
+          fh = pe.add_face(pe.add_circle([px_h.mm, (yf + d_box).mm, z_pin_center.mm], [0, -1, 0], 3.0.mm, 8))
           if fh
             fh.reverse! if fh.normal.y > 0
             fh.pushpull(10.0.mm)
@@ -802,12 +977,12 @@ module NB_TuBep_Pro
 
       # 3. Phu kien DAY HOP & NGAN KEO (Blum TANDEM / MOVENTO / Hafele UM)
       if is_movento
-        # Khoa cam 4D MOVENTO T51.7601 (Trai & Phai — mau cam Blum) + Chinh sau 298.7600
+        # Khoa cam 4D MOVENTO T51.7601 (Trai & Phai — mau cam Blum) + Chinh sau 298.7601
         add_blum_locking_device_3d(ents, "Khoa_Cam_Movento_4D_T", tag_nk, mat_cam, mat_rail, x_in + dv + 1.0, yf + dv, z_bot, :left, true)
         add_blum_locking_device_3d(ents, "Khoa_Cam_Movento_4D_P", tag_nk, mat_cam, mat_rail, x_in + w_box - dv - 1.0, yf + dv, z_bot, :right, true)
         # Cap ray am dong bo Blum MOVENTO 760H/766H + BLUMOTION S + Chinh nghieng duoi ray
-        add_blum_concealed_runner_3d(ents, "Ray_Movento_Trai", tag_nk, mat_rail, mat_metal, mat_cam, x_lot0, yf, z_box, spec[:slide_len], d_box, :left, true)
-        add_blum_concealed_runner_3d(ents, "Ray_Movento_Phai", tag_nk, mat_rail, mat_metal, mat_cam, x_lot0 + w_lot, yf, z_box, spec[:slide_len], d_box, :right, true)
+        add_blum_concealed_runner_3d(ents, "Ray_Movento_Trai", tag_nk, mat_rail, mat_metal, mat_cam, x_lot0, yf, z_tier, z_bot, spec[:slide_len], d_box, :left, true)
+        add_blum_concealed_runner_3d(ents, "Ray_Movento_Phai", tag_nk, mat_rail, mat_metal, mat_cam, x_lot0 + w_lot, yf, z_tier, z_bot, spec[:slide_len], d_box, :right, true)
         # Bas chinh mat canh Blum 295.1000
         add_box(ents, "Bas_Chinh_Canh_Blum_T", tag_nk, mat_rail, x_in + dv + 12.0, yf - 1.5, z_box + h_box * 0.45, 22.0, 5.0, 34.0)
         add_box(ents, "Bas_Chinh_Canh_Blum_P", tag_nk, mat_rail, x_in + w_box - dv - 34.0, yf - 1.5, z_box + h_box * 0.45, 22.0, 5.0, 34.0)
@@ -824,12 +999,12 @@ module NB_TuBep_Pro
         add_blum_locking_device_3d(ents, "Khoa_Cam_RayAm_T", tag_nk, mat_cam, mat_rail, x_in + dv + 1.0, yf + dv, z_bot, :left, false)
         add_blum_locking_device_3d(ents, "Khoa_Cam_RayAm_P", tag_nk, mat_cam, mat_rail, x_in + w_box - dv - 1.0, yf + dv, z_bot, :right, false)
         # Cap ray am Blum TANDEM 560H/560F + BLUMOTION + Chot moc hau O6
-        add_blum_concealed_runner_3d(ents, "Ray_Am_Trai", tag_nk, mat_rail, mat_metal, mat_cam, x_lot0, yf, z_box, spec[:slide_len], d_box, :left, false)
-        add_blum_concealed_runner_3d(ents, "Ray_Am_Phai", tag_nk, mat_rail, mat_metal, mat_cam, x_lot0 + w_lot, yf, z_box, spec[:slide_len], d_box, :right, false)
+        add_blum_concealed_runner_3d(ents, "Ray_Am_Trai", tag_nk, mat_rail, mat_metal, mat_cam, x_lot0, yf, z_tier, z_bot, spec[:slide_len], d_box, :left, false)
+        add_blum_concealed_runner_3d(ents, "Ray_Am_Phai", tag_nk, mat_rail, mat_metal, mat_cam, x_lot0 + w_lot, yf, z_tier, z_bot, spec[:slide_len], d_box, :right, false)
         # Bas chinh mat canh Blum 295.1000
         add_box(ents, "Bas_Chinh_Canh_Blum_T", tag_nk, mat_rail, x_in + dv + 12.0, yf - 1.5, z_box + h_box * 0.45, 22.0, 5.0, 34.0)
         add_box(ents, "Bas_Chinh_Canh_Blum_P", tag_nk, mat_rail, x_in + w_box - dv - 34.0, yf - 1.5, z_box + h_box * 0.45, 22.0, 5.0, 34.0)
-        # Tuy chon Thanh on dinh ngang / TIP-ON duoi day hop TANDEM
+        # Tuy chon Thanh on dinh ngang ZST / TIP-ON duoi day hop TANDEM
         if spec[:stab_mode] == 1
           add_blum_side_stabiliser_3d(ents, "Thanh_OnDinh_Ngang_Day", tag_nk, mat_metal, mat_rail, x_in + dv, x_in + w_box - dv, yf, z_bot, d_box, w_lot)
         end
@@ -840,8 +1015,8 @@ module NB_TuBep_Pro
         # Hafele Matrix Runner UM A/S (433.09.50x)
         add_blum_locking_device_3d(ents, "Khoa_Cam_RayAm_T", tag_nk, mat_metal, mat_rail, x_in + dv + 1.0, yf + dv, z_bot, :left, false)
         add_blum_locking_device_3d(ents, "Khoa_Cam_RayAm_P", tag_nk, mat_metal, mat_rail, x_in + w_box - dv - 1.0, yf + dv, z_bot, :right, false)
-        add_blum_concealed_runner_3d(ents, "Ray_Am_Trai", tag_nk, mat_rail, mat_metal, mat_metal, x_lot0, yf, z_box, spec[:slide_len], d_box, :left, false)
-        add_blum_concealed_runner_3d(ents, "Ray_Am_Phai", tag_nk, mat_rail, mat_metal, mat_metal, x_lot0 + w_lot, yf, z_box, spec[:slide_len], d_box, :right, false)
+        add_blum_concealed_runner_3d(ents, "Ray_Am_Trai", tag_nk, mat_rail, mat_metal, mat_metal, x_lot0, yf, z_tier, z_bot, spec[:slide_len], d_box, :left, false)
+        add_blum_concealed_runner_3d(ents, "Ray_Am_Phai", tag_nk, mat_rail, mat_metal, mat_metal, x_lot0 + w_lot, yf, z_tier, z_bot, spec[:slide_len], d_box, :right, false)
       end
 
     else
@@ -963,13 +1138,15 @@ module NB_TuBep_Pro
     if spec[:nk_cnt].to_i >= 1 && !spec[:has_pk]
       dspec = resolve_drawer_slide_spec(cfg, spec[:sauthung], spec[:day_van], custom_hw)
       zc = spec[:z_canh].to_f
+      z_floor = spec[:cao_chan].to_f + spec[:day_van].to_f
       (spec[:nk_heights] || []).each_with_index do |ht, idx|
+        z_ref_nk = (idx == 0) ? z_floor : (zc + 8.0)
         (dspec[:holes] || []).each do |h|
           next unless %w[both_sides left right].include?(h["panel"].to_s)
           list << {
             panel: h["panel"].to_s,
             y: h["y"].to_f,
-            z: zc + h["z"].to_f,
+            z: z_ref_nk + h["z"].to_f,
             d: h["d"].to_f,
             label: "NK#{idx + 1} #{h['note']}"
           }

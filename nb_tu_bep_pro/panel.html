@@ -177,7 +177,7 @@
   <!-- TOP HEADER -->
   <div class="header">
     <div class="brand-row">
-      <div class="brand">NB Tủ Bếp Pro <span class="badge" id="verBadge">V51.0</span><button type="button" class="upd-pill" id="btnAuthBadge" onclick="sketchup.open_login()" title="Đăng nhập & đồng bộ phân quyền Google Sheet" style="color:#fcd34d;border-color:rgba(245,158,11,0.45);">🔐 TK</button><button type="button" class="upd-pill" id="btnUpdateBadge" onclick="openUpdateModal(false)" title="Kiểm tra & cập nhật trực tuyến từ GitHub">↻ GitHub</button></div>
+      <div class="brand">NB Tủ Bếp Pro <span class="badge" id="verBadge">V51.1</span><button type="button" class="upd-pill" id="btnAuthBadge" onclick="sketchup.open_login()" title="Đăng nhập & đồng bộ phân quyền Google Sheet" style="color:#fcd34d;border-color:rgba(245,158,11,0.45);">🔐 TK</button><button type="button" class="upd-pill" id="btnUpdateBadge" onclick="openUpdateModal(false)" title="Kiểm tra & cập nhật trực tuyến từ GitHub">↻ GitHub</button></div>
       <div class="status-text" id="statusWrap"><span class="status-dot" id="statusDot"></span><span id="statusTxt">Sẵn sàng</span></div>
     </div>
 
@@ -243,14 +243,18 @@
               <div class="input-wrap"><input id="m01_cao_chan" type="number" step="1"><span class="unit">mm</span></div>
             </div>
           </div>
-          <div class="grid2" id="grp_chan_pos" style="margin-top:6px;">
+          <div class="grid3" id="grp_chan_pos" style="margin-top:6px;">
             <div class="field">
-              <label>Chân thu vào trước (0=Auto)</label>
+              <label>Thu trước (0=Auto)</label>
               <div class="input-wrap"><input id="m12_chan_lui_truoc" type="number" step="1" min="0" max="300" value="0"><span class="unit">mm</span></div>
             </div>
             <div class="field">
-              <label>Chân cách tường sau</label>
+              <label>Cách tường sau</label>
               <div class="input-wrap"><input id="m13_chan_cach_tuong" type="number" step="1" min="0" max="250" value="32"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label>Thu 2 bên mép</label>
+              <div class="input-wrap"><input id="m14_chan_lui_ben" type="number" step="1" min="0" max="150" value="20"><span class="unit">mm</span></div>
             </div>
           </div>
           <div class="hint" id="lbl_carcass_depth">Sâu thùng thực tế: <b>577 mm</b></div>
@@ -1254,10 +1258,10 @@
               <label>Loại Ray ngăn kéo (Blum / Häfele)</label>
               <select id="n30_nk_ray_loai">
                 <option value="1">1. Ray Bi 3 tầng Häfele 494.02 (12.7mm/bên)</option>
-                <option value="2">2. Blum TANDEM 560H — Ray âm 30kg (Khóa T51.1700.04)</option>
-                <option value="3">3. Blum LEGRABOX 750/753 — Thành thép 12.8mm (Đáy LW−35)</option>
-                <option value="4">4. Blum MOVENTO 760H/766H — Ray âm 4D 40/70kg (T51.7601)</option>
-                <option value="5">5. Blum TANDEMBOX Antaro — Ray hộp (Đáy LW−75)</option>
+                <option value="2">2. Blum TANDEM 560H — Ray âm 30kg (500/300 · Đáy &amp; Hậu 16mm)</option>
+                <option value="3">3. Blum LEGRABOX 750/753 — Thành 12.8mm (500/300 · Khấu đáy 38×8)</option>
+                <option value="4">4. Blum MOVENTO 760H/766H — Ray âm 4D (500/300 · Đáy &amp; Hậu 16mm)</option>
+                <option value="5">5. Blum TANDEMBOX Antaro — Ray hộp (500/300 · Đáy LW−75×NL−24)</option>
                 <option value="6">6. Häfele Matrix Runner UM A/S — Ray âm 433.09.50x</option>
                 <option value="7">7. Häfele Matrix Box Slim A30 — Thành thép 13mm (LW−31)</option>
               </select>
@@ -1267,28 +1271,28 @@
               <select id="n32_nk_ket_cau_day">
                 <option value="0">Tự động theo loại Ray</option>
                 <option value="1">Đáy âm rãnh 9mm (cách 10mm)</option>
-                <option value="2">Đáy thụt 13mm + Khấu hậu 33×15 + Ø6 (Ray âm)</option>
-                <option value="3">Đáy lọt lòng ván 16/18mm (Ray hộp)</option>
+                <option value="2">Đáy 16mm thụt 13 + Hậu phủ 13 &amp; Khấu góc + Ø6 (Ray âm)</option>
+                <option value="3">Đáy 16mm (LEGRABOX khấu đáy 38×8 / Ray hộp)</option>
                 <option value="4">Đáy trùm phủ dưới 9mm</option>
               </select>
             </div>
           </div>
           <!-- Tuy chon phu kien DAY HOP BLUM (chi hien khi dung Blum 2,3,4,5) -->
           <div id="grp_nk_blum_opts" class="hidden" style="background:rgba(249,115,22,0.08);border:1px solid rgba(249,115,22,0.34);border-radius:6px;padding:6px 7px;margin-bottom:6px;">
-            <div style="font-size:10.5px;font-weight:700;color:#fdba74;margin-bottom:5px;">⚙ Phụ kiện đáy hộp &amp; tùy chọn Blum (Tự vẽ 3D + Bản vẽ 2D Blum)</div>
+            <div style="font-size:10.5px;font-weight:700;color:#fdba74;margin-bottom:5px;">⚙ Phụ kiện đáy hộp &amp; tùy chọn Blum (Chuẩn 500/300mm · Ván 16mm · Bản vẽ 2D)</div>
             <div class="grid2">
               <div class="field">
                 <label>Cơ cấu mở Blum</label>
                 <select id="n39_nk_blum_tipon">
                   <option value="0">BLUMOTION giảm chấn tiêu chuẩn</option>
-                  <option value="1">+ TIP-ON BLUMOTION (Nhấn mở T60L7 + Trục T60.1125W)</option>
+                  <option value="1">+ TIP-ON BLUMOTION (T60L7540/7140 + T60.1125W)</option>
                 </select>
               </div>
               <div class="field" id="fld_nk_blum_stab">
-                <label>Thanh ổn định ngang đáy (ZS7M)</label>
+                <label>Thanh ổn định ngang đáy (ZS7M/ZST)</label>
                 <select id="n40_nk_blum_stab">
                   <option value="0">Tự động (MOVENTO khi rộng ≥600mm)</option>
-                  <option value="1">Luôn lắp thanh ổn định ZS7M (Trục LW−315)</option>
+                  <option value="1">Luôn lắp (ZS7M LW−315 / ZST LW−254)</option>
                   <option value="2">Không lắp thanh ổn định ngang</option>
                 </select>
               </div>
@@ -1311,11 +1315,20 @@
               <div class="input-wrap"><input id="n31_nk_khe_ray" type="number" step="0.5" min="0" value="0"><span class="unit">mm</span></div>
             </div>
             <div class="field">
-              <label>Dài ray (0=Auto)</label>
-              <div class="input-wrap"><input id="n33_nk_dai_ray" type="number" step="50" min="0" max="650" value="0"><span class="unit">mm</span></div>
+              <label>Dài ray (Blum 500/300)</label>
+              <select id="n33_nk_dai_ray">
+                <option value="0">Auto (500 / 300)</option>
+                <option value="500">500 mm (Chuẩn)</option>
+                <option value="300">300 mm (Chuẩn)</option>
+                <option value="450">450 mm</option>
+                <option value="400">400 mm</option>
+                <option value="350">350 mm</option>
+                <option value="550">550 mm</option>
+                <option value="600">600 mm</option>
+              </select>
             </div>
             <div class="field">
-              <label>Dày thành (0=Auto)</label>
+              <label>Dày thành (0=16mm)</label>
               <div class="input-wrap"><input id="n34_nk_day_thanh" type="number" step="1" min="0" max="22" value="0"><span class="unit">mm</span></div>
             </div>
           </div>
@@ -1333,7 +1346,7 @@
               <div class="input-wrap"><input id="n12_nk_t3" type="number" step="1" min="0"><span class="unit">mm</span></div>
             </div>
           </div>
-          <div class="hint" id="hint_nk_slide">Tự động dựng kết cấu hộp theo loại Ray (Blum TANDEM/MOVENTO tự thụt đáy 13mm + khấu hậu 33×15 + lỗ Ø6 + khóa cam dưới đáy; LEGRABOX thành thép 12.8mm) &amp; tích hợp tờ bản vẽ kỹ thuật Blum 2D!</div>
+          <div class="hint" id="hint_nk_slide">Blum tiêu chuẩn 500/300mm • Ván đáy &amp; hậu 16mm (MOVENTO/TANDEM đáy thụt 13 + hậu phủ xuống 13 + lỗ Ø6 trên mép khấu; LEGRABOX khấu đáy 38×8mm × 2 bên &amp; Z=38mm).</div>
           <div class="hint hidden" id="hint_nk_single">Ngăn kéo mở đơn: Nhập <b>0</b> để cánh kéo full chiều cao tủ; nhập <b>150–450mm</b> để tạo ngăn kéo dưới + tự thêm đợt ngăn trên.</div>
           <div style="margin-top:7px;">
             <button type="button" class="btn-icon" style="width:100%;border-color:#38bdf8;color:#7dd3fc;padding:6px;" onclick="openCustomHwModal('drawer_slide')">＋ Tạo mới Bộ Ray / Kết cấu Ngăn kéo &amp; Định vị lỗ CNC</button>
@@ -1720,7 +1733,7 @@
       </label>
 
       <div id="updStatusBox" class="upd-box">
-        Phiên bản hiện tại: <b id="updCurVer">V51.0</b><br>
+        Phiên bản hiện tại: <b id="updCurVer">V51.1</b><br>
         Nhập địa chỉ GitHub Repo rồi bấm <b>Kiểm tra ngay</b>.
       </div>
 
@@ -1733,7 +1746,7 @@
   </div>
 </div>
 
-<!-- MODAL TAO MOI PHU KIEN & BO RAY NGAN KEO + DINH VI LO CNC (V51.0) -->
+<!-- MODAL TAO MOI PHU KIEN & BO RAY NGAN KEO + DINH VI LO CNC (V51.1) -->
 <div id="customHwModal" class="modal-bg hidden" onclick="if(event.target===this) closeCustomHwModal()">
   <div class="modal-box" style="max-width:390px;">
     <div class="modal-hd">
@@ -1776,8 +1789,8 @@
             <select id="chw_slide_type">
               <option value="1">1. Ray Bi 3 tầng Häfele 494.02</option>
               <option value="2">2. Blum TANDEM 560H (Ray âm 30kg)</option>
-              <option value="3">3. Blum LEGRABOX 750/753 (12.8mm)</option>
-              <option value="4">4. Blum MOVENTO 760H/766H (4D)</option>
+              <option value="3">3. Blum LEGRABOX 750/753 (12.8mm · Khấu đáy 38×8)</option>
+              <option value="4">4. Blum MOVENTO 760H/766H (4D · Ván 16mm)</option>
               <option value="5">5. Blum TANDEMBOX Antaro</option>
               <option value="6">6. Häfele Matrix Runner UM A/S</option>
               <option value="7">7. Häfele Matrix Box Slim A30</option>
@@ -1787,8 +1800,8 @@
             <label>Kiểu Đáy hộp</label>
             <select id="chw_bot_mode">
               <option value="1">Đáy âm rãnh 9mm</option>
-              <option value="2">Đáy thụt 13mm + Khấu 33×15 (Ray âm)</option>
-              <option value="3">Đáy lọt 16/18mm (Ray hộp)</option>
+              <option value="2">Đáy 16mm thụt 13 + Hậu phủ 13 &amp; Khấu góc (Ray âm)</option>
+              <option value="3">Đáy 16mm (LEGRABOX khấu 38×8 / Ray hộp)</option>
               <option value="4">Đáy trùm dưới 9mm</option>
             </select>
           </div>
@@ -1796,7 +1809,7 @@
         <div class="grid3">
           <div class="field"><label>Khe/bên</label><input id="chw_side_gap" type="number" step="0.5" value="5.0"></div>
           <div class="field"><label>Dày thành</label><input id="chw_box_thk" type="number" step="1" value="16"></div>
-          <div class="field"><label>Dài ray</label><input id="chw_slide_len" type="number" step="50" value="450"></div>
+          <div class="field"><label>Dài ray</label><input id="chw_slide_len" type="number" step="50" value="500"></div>
         </div>
       </div>
 
@@ -1807,14 +1820,14 @@
           <button type="button" class="btn-icon" style="padding:2px 7px;font-size:10.5px;" onclick="addChwHole()">+ Thêm lỗ</button>
         </div>
         <div class="field" style="margin-bottom:5px;">
-          <label>Nạp nhanh mẫu lỗ chuẩn xưởng (Blum / Häfele / Eurogold)</label>
+          <label>Nạp nhanh mẫu lỗ chuẩn xưởng (Blum 500/300 · Häfele · Eurogold)</label>
           <select id="chw_preset_sel" onchange="applyChwPreset(this.value)">
             <option value="">-- Chọn mẫu chuẩn để nạp nhanh --</option>
             <option value="ray_bi_450">Ray Bi 3 tầng Häfele 494.02 (Ø5: 37, 133, 229, 325, 421)</option>
-            <option value="ray_am_blum_450">Blum TANDEM 560H 450mm (Z=37 • Khóa T51.1700.04)</option>
-            <option value="ray_am_movento_450">Blum MOVENTO 760H/766H 450mm (Z=38 • Khóa 4D T51.7601)</option>
-            <option value="ray_hop_legrabox_450">Blum LEGRABOX 750/753 (Z=33 • 12.8mm • Bas ZSF.35A2)</option>
-            <option value="ray_hop_tandembox">Blum TANDEMBOX Antaro 450mm (Z=33 • Đáy LW−75)</option>
+            <option value="ray_am_blum_450">Blum TANDEM 560H 500mm (Z=37 • Ván 16mm • T51.1700.04)</option>
+            <option value="ray_am_movento_450">Blum MOVENTO 760H/766H 500mm (Z=38 • Ván 16mm • T51.7601+298.7601)</option>
+            <option value="ray_hop_legrabox_450">Blum LEGRABOX 750/753 500mm (Z=38 • Khấu đáy 38×8 • 12.8mm)</option>
+            <option value="ray_hop_tandembox">Blum TANDEMBOX Antaro 500mm (Z=33 • Đáy LW−75×NL−24)</option>
             <option value="ray_am_hafele_um">Häfele Matrix Runner UM A/S 450mm (433.09.504)</option>
             <option value="ray_hop_hafele_slim">Häfele Matrix Box Slim A30 450mm (552.21 • 13mm)</option>
             <option value="pk_gia_dao_thot">Giá dao thớt / Gia vị (Ray dưới + Dẫn hướng trên)</option>
@@ -1842,7 +1855,7 @@
 <script>
   const KEYS = [
     "a01_ten_module","a02_he_tu","lenx","leny","lenz","m01_cao_chan","m02_day_van",
-    "m03_ket_cau","m04_so_xa","m05_so_dot","m06_rong_xa","m07_huong_xa","m08_bo_day_treo","m09_huong_xa_day","m10_cao_xa_day","m11_lo_lien_ket","m12_chan_lui_truoc","m13_chan_cach_tuong",
+    "m03_ket_cau","m04_so_xa","m05_so_dot","m06_rong_xa","m07_huong_xa","m08_bo_day_treo","m09_huong_xa_day","m10_cao_xa_day","m11_lo_lien_ket","m12_chan_lui_truoc","m13_chan_cach_tuong","m14_chan_lui_ben",
     "n01_loai_canh","n02_tay_nam","n03_chieu_tay","n04_mau_kinh","n05_day_kinh",
     "n06_kieu_mo","n07_mo_cua","n08_bl_hien","n09_bl_mep","n10_nk_t1","n11_nk_t2",
     "n12_nk_t3","n13_pk_hang","n14_pk_loai","n15_pk_dong","n16_cao_cj","n17_loai_tay_cnc",
@@ -2705,11 +2718,11 @@
     if (el("hint_nk_slide")) {
       const slideHints = {
         1: "Häfele 494.02 (Ray bi 3 tầng): Khe 12.7mm/bên • Tự động khoan 5 lỗ Ø5mm chuẩn System 32 trên 2 hồi.",
-        2: "★ Blum TANDEM 560H (30kg): SKW=LW−42, SKL=NL−10, đáy thụt 13mm, khấu hậu 33×15 + Ø6×10 • Tự vẽ 3D khóa T51.1700.04 & tờ bản vẽ kỹ thuật Blum 2D.",
-        3: "★ Blum LEGRABOX 750/753 (40/70kg): Thành thép siêu mảnh 12.8mm • Đáy gỗ 16mm (LW−35×NL−10) • Hậu gỗ (LW−38) • Tự vẽ Bas ZSF.35A2/ZB7 & tờ bản vẽ Blum 2D.",
-        4: "★ Blum MOVENTO 760H/766H (40/70kg 4D): SKW=LW−42, đáy thụt 13mm, khóa cam 4D T51.7601 + 298.7600 • Tự vẽ thanh ổn định ngang ZS7M (LW−315) & tờ bản vẽ Blum 2D.",
-        5: "★ Blum TANDEMBOX Antaro: Đáy gỗ 16mm (LW−75) • Hậu gỗ (LW−87) • Kèm lan can tròn & tờ bản vẽ Blum 2D.",
-        6: "Häfele Matrix Runner UM A/S (433.09.50x): Ray âm 30–60kg • SKW=LW−42, đáy thụt 13mm + khấu hậu 33×15 + khóa cam dưới đáy.",
+        2: "★ Blum TANDEM 560H (30kg · Chuẩn 500/300mm): Ván thành/đáy/hậu 16mm • Đáy thụt 13 + Hậu phủ xuống 13, khấu 33×13 + Ø6 (Z=11 trên khấu) • Khóa T51.1700.04 • Z=37mm.",
+        3: "★ Blum LEGRABOX 750/753 (40/70kg · Chuẩn 500/300mm): Thành thép 12.8mm (hở 6.2) • Đáy 16mm (LW−35×NL−10) PHẢI KHẤU ĐÁY 38×8mm × 2 bên • Hậu 16mm (LW−38) • Ray Z=38mm.",
+        4: "★ Blum MOVENTO 760H/766H (40/70kg 4D · Chuẩn 500/300mm): Ván thành/đáy/hậu 16mm • Đáy thụt 13 + Hậu phủ xuống 13, khấu 50×13 (109×13 TIP-ON) + Ø6 • Khóa T51.7601+298.7601 • ZS7M (LW−315) • Z=38mm.",
+        5: "★ Blum TANDEMBOX Antaro (Chuẩn 500/300mm): Đáy 16mm (LW−75×NL−24) • Hậu 16mm (LW−87) • Ray Z=33mm • Kèm tờ bản vẽ Blum 2D.",
+        6: "Häfele Matrix Runner UM A/S (433.09.50x): Ray âm 30–60kg • SKW=LW−42, đáy thụt 13mm + hậu phủ 13mm, khấu 33×13 + khóa cam dưới đáy.",
         7: "Häfele Matrix Box Slim A30 (552.21.xxx): Thành thép siêu mảnh 13mm • Đáy gỗ 16mm (LW−31) • Hậu gỗ (LW−42)."
       };
       el("hint_nk_slide").textContent = slideHints[rayLoai] || slideHints[1];
@@ -2923,7 +2936,7 @@
     renderCutoutsUI();
     syncVisualControls();
     area.scrollTop = savedScroll;
-    setStatus(data.a01_ten_module || "Tủ Bếp NB V51.0", true);
+    setStatus(data.a01_ten_module || "Tủ Bếp NB V51.1", true);
   }
 
   function collectData() {
@@ -2980,8 +2993,8 @@
     el("upd_branch").value = cfg.branch || "main";
     el("upd_token").value  = cfg.token || "";
     el("upd_auto").checked = !!cfg.auto_check;
-    el("updCurVer").textContent = "V" + (cfg.version || "51.0");
-    el("verBadge").textContent  = "V" + (cfg.version || "51.0");
+    el("updCurVer").textContent = "V" + (cfg.version || "51.1");
+    el("verBadge").textContent  = "V" + (cfg.version || "51.1");
     const pNote = cfg.persistent
       ? ("✓ Đang lưu cố định tại Plugins: " + cfg.install_dir)
       : ("⚠ Đang chạy bản lẻ tạm (" + cfg.install_dir + "). Hãy cài gói .zip/.rbz vào Plugins để bản cập nhật lưu vĩnh viễn.");
@@ -3076,7 +3089,7 @@
     if (e.key === "Enter") { e.preventDefault(); scheduleApply(0); }
   });
 
-  // === V51.0: THU VIEN PHU KIEN & BO RAY NGAN KEO BLUM / HAFELE + DINH VI LO CNC ===
+  // === V51.1: THU VIEN PHU KIEN & BO RAY NGAN KEO BLUM (500/300mm) / HAFELE + DINH VI LO CNC ===
   let customHwLibrary = [];
   let customHwPresets = {};
   let chwEditingHoles = [];
@@ -3098,11 +3111,11 @@
     el("chw_bot_mode").value   = isConc ? 2 : (isMetal ? 3 : 1);
     el("chw_side_gap").value   = isConc ? 5.0 : (curSlide === 3 ? 17.5 : (curSlide === 7 ? 15.5 : (curSlide === 5 ? 37.5 : 12.7)));
     el("chw_box_thk").value    = (isConc || isMetal) ? 16 : 18;
-    el("chw_slide_len").value  = 450;
+    el("chw_slide_len").value  = [2, 3, 4, 5].includes(curSlide) ? 500 : 450;
     el("chw_preset_sel").value = "";
-    const zDef = (curSlide === 4) ? 38 : (isMetal ? 33 : 37);
+    const zDef = (curSlide === 3 || curSlide === 4) ? 38 : (curSlide === 5 ? 33 : 37);
     chwEditingHoles = (defaultKind === "drawer_slide")
-      ? [{ panel:"both_sides", y:37, z:zDef, d:5, depth:12, note:"Vít ray #1 (37)" }, { panel:"both_sides", y:165, z:zDef, d:5, depth:12, note:"Vít ray #2 (+128)" }, { panel:"both_sides", y:357, z:zDef, d:5, depth:12, note:"Vít ray #3 (+320)" }]
+      ? [{ panel:"both_sides", y:37, z:zDef, d:5, depth:12, note:"Vít ray #1 (37)" }, { panel:"both_sides", y:165, z:zDef, d:5, depth:12, note:"Vít ray #2 (+128)" }, { panel:"both_sides", y:293, z:zDef, d:5, depth:12, note:"Vít ray #3 (+256)" }, { panel:"both_sides", y:453, z:zDef, d:5, depth:12, note:"Vít ray #4 (+416)" }]
       : [{ panel:"both_sides", y:37, z:45, d:5, depth:12, note:"Ray dưới trước" }, { panel:"both_sides", y:261, z:45, d:5, depth:12, note:"Ray dưới giữa" }];
     toggleChwKindUI();
     renderChwHoles();
